@@ -251,9 +251,15 @@ class TransportValidationService
         $prevId = $asalKecId ?: $wonosoboId;
 
         $sum = 0.0;
+        $visitedKecIds = [];
         foreach ($ruteTujuanIds as $nextId) {
             $nextId = (int) $nextId;
             if (!$nextId || !$prevId) continue;
+            // Jika >1 desa/lokasi di kecamatan yang sama dalam 1 hari, hanya pakai rate tunggal ke kecamatan tersebut
+            if (in_array($nextId, $visitedKecIds, true)) {
+                continue;
+            }
+            $visitedKecIds[] = $nextId;
             $tarif = (float) MasterTransport::where('kecamatan_asal_id', $prevId)
                 ->where('kecamatan_tujuan_id', $nextId)
                 ->value('nominal');

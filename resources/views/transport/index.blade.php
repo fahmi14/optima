@@ -74,7 +74,7 @@
                         <th class="py-3 px-4">Kecamatan</th>
                         <th class="py-3 px-4">Nominal</th>
                         <th class="py-3 px-4">Status SPJ</th>
-                        @if(auth()->user()->hasAnyRole(['admin', 'keuangan']))
+                        @if(auth()->user()->hasAnyRole(['admin', 'katim', 'keuangan']))
                             <th class="py-3 px-4 text-right">Verifikasi SPJ</th>
                         @endif
                     </tr>
@@ -109,7 +109,7 @@
                                     <p class="text-[10px] text-slate-400 mt-1">{{ $item->catatan_spj }}</p>
                                 @endif
                             </td>
-                            @if(auth()->user()->hasAnyRole(['admin', 'keuangan']))
+                            @if(auth()->user()->hasAnyRole(['admin', 'katim', 'keuangan']))
                                 <td class="py-3 px-4 text-right">
                                     <button @click="editSpj = {{ $item->toJson() }}" class="px-2.5 py-1 text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg cursor-pointer">
                                         Verifikasi
@@ -127,7 +127,7 @@
 
     <!-- Modal Verifikasi SPJ -->
     <div x-show="editSpj" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-        <div @click.away="editSpj = null" class="bg-white rounded-2xl max-w-md w-full p-6 space-y-4" x-if="editSpj">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 space-y-4" x-if="editSpj">
             <h3 class="text-sm font-bold text-slate-800">Verifikasi Kelayakan SPJ Transport</h3>
             <form method="POST" :action="'/transport/' + editSpj.id + '/status'" class="space-y-3 text-xs">
                 @csrf

@@ -48,7 +48,7 @@
 
     <!-- Modal Add -->
     <div x-show="openAdd" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-        <div @click.away="openAdd = false" class="bg-white rounded-2xl max-w-md w-full p-6 space-y-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 space-y-4">
             <h3 class="text-sm font-bold text-slate-800">Tambah Tim Kerja</h3>
             <form method="POST" action="{{ route('tim.store') }}" class="space-y-3 text-xs">
                 @csrf
@@ -65,7 +65,7 @@
 
     <!-- Modal Edit -->
     <div x-show="editTim" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-        <div @click.away="editTim = null" class="bg-white rounded-2xl max-w-md w-full p-6 space-y-4" x-if="editTim">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 space-y-4" x-if="editTim">
             <h3 class="text-sm font-bold text-slate-800">Edit Tim Kerja</h3>
             <form method="POST" :action="'/master/tim/' + editTim.id" class="space-y-3 text-xs">
                 @csrf @method('PUT')

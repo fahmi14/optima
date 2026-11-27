@@ -52,7 +52,6 @@
                         <th class="py-3 px-4">Jabatan &amp; Pangkat/Gol</th>
                         <th class="py-3 px-4">Kontak &amp; Alamat</th>
                         <th class="py-3 px-4">Tim Kerja &amp; Role</th>
-                        <th class="py-3 px-4">Beban Kerja</th>
                         <th class="py-3 px-4 text-right">Aksi</th>
                     </tr>
                 </thead>
@@ -63,6 +62,9 @@
                             <td class="py-3 px-4">
                                 <p class="font-semibold text-slate-800">{{ $p->name }}</p>
                                 <p class="text-[11px] text-slate-400">NIP: {{ $p->nip ?? '-' }}</p>
+                                @if($p->nip_lama)
+                                    <p class="text-[10px] text-slate-400">NIP Lama: {{ $p->nip_lama }}</p>
+                                @endif
                             </td>
                             <td class="py-3 px-4">
                                 <p class="font-medium text-slate-700">{{ $p->jabatan ?? '-' }}</p>
@@ -79,15 +81,6 @@
                                 <span class="inline-block px-2 py-0.5 text-[10px] font-semibold rounded-md bg-slate-100 text-slate-700">{{ $p->roleLabel() }}</span>
                                 <p class="text-[11px] text-slate-500 mt-1">{{ $p->timKerja?->nama ?? '-' }}</p>
                             </td>
-                            <td class="py-3 px-4 min-w-[150px]">
-                                <div class="flex items-center justify-between text-[11px] mb-1">
-                                    <span class="font-semibold">{{ $w['total_poin'] }}/{{ $w['kapasitas_maks'] }}</span>
-                                    <span class="px-1.5 py-0.5 rounded-full text-[10px] font-semibold border {{ $w['badge_class'] }}">{{ $w['status'] }}</span>
-                                </div>
-                                <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                                    <div class="h-full {{ $w['bar_class'] }}" style="width: {{ $w['bar_persen'] }}%"></div>
-                                </div>
-                            </td>
                             <td class="py-3 px-4 text-right space-x-1 whitespace-nowrap">
                                 <button @click="editPegawai = {{ $p->toJson() }}" class="px-2.5 py-1 text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg cursor-pointer">Edit</button>
                                 @if($p->id !== auth()->id())
@@ -99,7 +92,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="6" class="py-8 text-center text-slate-400">Belum ada data pegawai.</td></tr>
+                        <tr><td colspan="5" class="py-8 text-center text-slate-400">Belum ada data pegawai.</td></tr>
                     @endforelse
                 </tbody>
             </table>
@@ -109,16 +102,17 @@
 
     <!-- Modal Tambah Pegawai -->
     <div x-show="openAdd" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-        <div @click.away="openAdd = false" class="bg-white rounded-2xl max-w-xl w-full p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+        <div class="bg-white rounded-2xl max-w-xl w-full p-6 space-y-4 max-h-[90vh] overflow-y-auto">
             <div class="flex items-center justify-between">
                 <h3 class="text-sm font-bold text-slate-800">Tambah Pegawai Organik</h3>
                 <button @click="openAdd = false" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-4 h-4"></i></button>
             </div>
             <form method="POST" action="{{ route('pegawai.store') }}" class="space-y-3 text-xs">
                 @csrf
-                <div class="grid grid-cols-2 gap-3">
-                    <div><label class="block font-semibold mb-1">Nama Lengkap</label><input type="text" name="name" required class="w-full border border-slate-200 rounded-xl px-3 py-2"></div>
+                <div class="grid grid-cols-3 gap-3">
+                    <div class="col-span-3 sm:col-span-1"><label class="block font-semibold mb-1">Nama Lengkap</label><input type="text" name="name" required class="w-full border border-slate-200 rounded-xl px-3 py-2"></div>
                     <div><label class="block font-semibold mb-1">NIP</label><input type="text" name="nip" class="w-full border border-slate-200 rounded-xl px-3 py-2"></div>
+                    <div><label class="block font-semibold mb-1">NIP Lama</label><input type="text" name="nip_lama" class="w-full border border-slate-200 rounded-xl px-3 py-2"></div>
                 </div>
                 <div class="grid grid-cols-2 gap-3">
                     <div><label class="block font-semibold mb-1">Email</label><input type="email" name="email" required class="w-full border border-slate-200 rounded-xl px-3 py-2"></div>
@@ -130,7 +124,7 @@
                 </div>
                 <div class="grid grid-cols-2 gap-3">
                     <div><label class="block font-semibold mb-1">Nomor HP</label><input type="text" name="no_hp" placeholder="0812xxxxxxxx" class="w-full border border-slate-200 rounded-xl px-3 py-2"></div>
-                    <div><label class="block font-semibold mb-1">Password</label><input type="password" name="password" value="bps3307" required class="w-full border border-slate-200 rounded-xl px-3 py-2"></div>
+                    <div><label class="block font-semibold mb-1">Password</label><input type="password" name="password" value="123456" required class="w-full border border-slate-200 rounded-xl px-3 py-2"></div>
                 </div>
                 <div>
                     <label class="block font-semibold mb-1">Alamat</label>
@@ -166,16 +160,17 @@
 
     <!-- Modal Edit Pegawai -->
     <div x-show="editPegawai" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-        <div @click.away="editPegawai = null" class="bg-white rounded-2xl max-w-xl w-full p-6 space-y-4 max-h-[90vh] overflow-y-auto" x-if="editPegawai">
+        <div class="bg-white rounded-2xl max-w-xl w-full p-6 space-y-4 max-h-[90vh] overflow-y-auto" x-if="editPegawai">
             <div class="flex items-center justify-between">
                 <h3 class="text-sm font-bold text-slate-800">Edit Data Pegawai</h3>
                 <button @click="editPegawai = null" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-4 h-4"></i></button>
             </div>
             <form method="POST" :action="'/pegawai/' + editPegawai.id" class="space-y-3 text-xs">
                 @csrf @method('PUT')
-                <div class="grid grid-cols-2 gap-3">
-                    <div><label class="block font-semibold mb-1">Nama Lengkap</label><input type="text" name="name" x-model="editPegawai.name" required class="w-full border border-slate-200 rounded-xl px-3 py-2"></div>
+                <div class="grid grid-cols-3 gap-3">
+                    <div class="col-span-3 sm:col-span-1"><label class="block font-semibold mb-1">Nama Lengkap</label><input type="text" name="name" x-model="editPegawai.name" required class="w-full border border-slate-200 rounded-xl px-3 py-2"></div>
                     <div><label class="block font-semibold mb-1">NIP</label><input type="text" name="nip" x-model="editPegawai.nip" class="w-full border border-slate-200 rounded-xl px-3 py-2"></div>
+                    <div><label class="block font-semibold mb-1">NIP Lama</label><input type="text" name="nip_lama" x-model="editPegawai.nip_lama" class="w-full border border-slate-200 rounded-xl px-3 py-2"></div>
                 </div>
                 <div class="grid grid-cols-2 gap-3">
                     <div><label class="block font-semibold mb-1">Email</label><input type="email" name="email" x-model="editPegawai.email" required class="w-full border border-slate-200 rounded-xl px-3 py-2"></div>
@@ -223,7 +218,7 @@
 
     <!-- Modal Import Pegawai -->
     <div x-show="openImport" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-        <div @click.away="openImport = false" class="bg-white rounded-2xl max-w-md w-full p-6 space-y-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 space-y-4">
             <h3 class="text-sm font-bold text-slate-800">Import Excel Pegawai Organik</h3>
             <p class="text-xs text-slate-500">Unduh template Excel (`nip`, `nama_lengkap`, `email`, `jabatan`, `pangkat_golongan`, `no_hp`, `alamat`, `nama_tim_kerja`, `kapasitas_maks_poin`, `password_default`).</p>
             <a href="{{ route('pegawai.template') }}" class="inline-flex items-center gap-2 px-3 py-2 text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-xl hover:bg-emerald-100">

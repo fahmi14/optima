@@ -55,7 +55,125 @@
             box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.02), 0 1px 2px -1px rgba(0, 0, 0, 0.03);
             border-radius: 1.25rem;
         }
+        /* Tema Pastel Kalem & Lega untuk Semua Datepicker (Flatpickr) */
+        .flatpickr-calendar {
+            font-family: 'Plus Jakarta Sans', system-ui, sans-serif !important;
+            border-radius: 1.25rem !important;
+            border: 1px solid #e2e8f0 !important;
+            box-shadow: 0 20px 40px -12px rgba(15, 23, 42, 0.14) !important;
+            padding: 0.85rem !important;
+            background: #ffffff !important;
+            width: 336px !important;
+            box-sizing: border-box !important;
+            z-index: 9999 !important;
+        }
+        .flatpickr-innerContainer,
+        .flatpickr-rContainer,
+        .flatpickr-weekdays,
+        .flatpickr-weekdaycontainer,
+        .flatpickr-days,
+        .dayContainer {
+            width: 100% !important;
+            min-width: 100% !important;
+            max-width: 100% !important;
+            box-sizing: border-box !important;
+        }
+        .flatpickr-months {
+            padding-bottom: 0.5rem !important;
+            border-bottom: 1px solid #f1f5f9;
+            margin-bottom: 0.5rem;
+        }
+        .flatpickr-current-month {
+            font-size: 0.85rem !important;
+            font-weight: 700 !important;
+            color: #1e293b !important;
+        }
+        .flatpickr-weekdays {
+            margin-bottom: 0.25rem;
+        }
+        span.flatpickr-weekday {
+            font-size: 0.7rem !important;
+            font-weight: 700 !important;
+            color: #94a3b8 !important;
+            text-transform: uppercase;
+            flex: 1 0 14.2857% !important;
+            max-width: 14.2857% !important;
+        }
+        .flatpickr-day {
+            border-radius: 0.75rem !important;
+            font-size: 0.78rem !important;
+            font-weight: 600 !important;
+            color: #334155 !important;
+            height: 36px !important;
+            line-height: 36px !important;
+            margin: 1px 0 !important;
+            flex: 1 0 14.2857% !important;
+            max-width: 14.2857% !important;
+            transition: all 0.15s ease;
+        }
+        .flatpickr-day:hover {
+            background: #f0f9ff !important;
+            border-color: #bae6fd !important;
+            color: #0369a1 !important;
+        }
+        .flatpickr-day.today {
+            background: #fef3c7 !important;
+            border-color: #fde68a !important;
+            color: #92400e !important;
+        }
+        .flatpickr-day.selected,
+        .flatpickr-day.selected:hover {
+            background: #e0f2fe !important;
+            border-color: #7dd3fc !important;
+            color: #0c4a6e !important;
+            font-weight: 700 !important;
+        }
+        .flatpickr-day.flatpickr-disabled,
+        .flatpickr-day.prevMonthDay,
+        .flatpickr-day.nextMonthDay {
+            color: #cbd5e1 !important;
+        }
+        /* MonthSelect Plugin Pastel */
+        .flatpickr-monthSelect-months {
+            display: grid !important;
+            grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+            gap: 0.45rem !important;
+            padding: 0.25rem 0 !important;
+        }
+        .flatpickr-monthSelect-month {
+            border-radius: 0.75rem !important;
+            padding: 0.55rem 0.4rem !important;
+            font-size: 0.75rem !important;
+            font-weight: 600 !important;
+            color: #334155 !important;
+            border: 1px solid #f1f5f9 !important;
+            background: #f8fafc !important;
+            margin: 0 !important;
+            width: 100% !important;
+            transition: all 0.15s ease;
+        }
+        .flatpickr-monthSelect-month:hover {
+            background: #f0f9ff !important;
+            border-color: #bae6fd !important;
+            color: #0369a1 !important;
+        }
+        .flatpickr-monthSelect-month.selected {
+            background: #e0f2fe !important;
+            border-color: #7dd3fc !important;
+            color: #0c4a6e !important;
+            font-weight: 700 !important;
+        }
+        .optima-date-alt {
+            background-color: #f8fafc !important;
+            cursor: pointer !important;
+        }
+        .optima-date-alt:hover {
+            background-color: #f0f9ff !important;
+            border-color: #bae6fd !important;
+        }
     </style>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/plugins/monthSelect/style.css">
     @stack('styles')
 </head>
 <body class="h-full flex overflow-hidden bg-[#F8FAFC] text-slate-700 antialiased" x-data="{ sidebarOpen: false }">
@@ -66,7 +184,7 @@
     <!-- Sidebar -->
     <aside :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full'" class="fixed inset-y-0 left-0 z-40 w-68 bg-white border-r border-slate-200/70 flex flex-col shrink-0 transition-transform duration-200 ease-in-out lg:static lg:translate-x-0">
         <!-- Brand -->
-        <div class="h-18 flex items-center justify-between px-6 border-b border-slate-100">
+        <div class="min-h-[76px] py-4 flex items-center justify-between px-6 border-b border-slate-100">
             <div class="flex items-center gap-3.5">
                 <div class="w-9 h-9 rounded-xl bg-slate-800 text-white flex items-center justify-center font-bold text-sm shadow-xs">
                     <i data-lucide="layers" class="w-4 h-4"></i>
@@ -100,6 +218,11 @@
                         <i data-lucide="check-square" class="w-4 h-4 {{ request()->routeIs('tugas-saya.*') ? 'text-white' : 'text-slate-400' }}"></i>
                         <span>Tugas Saya</span>
                     </a>
+
+                    <a href="{{ route('daftar-pekerjaan.index') }}" class="flex items-center gap-3 px-3.5 py-2.5 text-xs font-semibold rounded-xl transition-all {{ request()->routeIs('daftar-pekerjaan.*') ? 'bg-slate-800 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
+                        <i data-lucide="clipboard-list" class="w-4 h-4 {{ request()->routeIs('daftar-pekerjaan.*') ? 'text-white' : 'text-slate-400' }}"></i>
+                        <span>Daftar Pekerjaan</span>
+                    </a>
                 </div>
             </div>
 
@@ -108,6 +231,10 @@
                 <p class="px-3 text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2.5">Kegiatan &amp; SPJ</p>
                 <div class="space-y-1">
                     @if(auth()->user()->hasAnyRole(['admin', 'katim']))
+                    <a href="{{ route('rencana-kegiatan.index') }}" class="flex items-center gap-3 px-3.5 py-2.5 text-xs font-semibold rounded-xl transition-all {{ request()->routeIs('rencana-kegiatan.*') ? 'bg-slate-800 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
+                        <i data-lucide="calendar-range" class="w-4 h-4 {{ request()->routeIs('rencana-kegiatan.*') ? 'text-white' : 'text-slate-400' }}"></i>
+                        <span>Rencana Kegiatan</span>
+                    </a>
                     <a href="{{ route('kegiatan.index') }}" class="flex items-center gap-3 px-3.5 py-2.5 text-xs font-semibold rounded-xl transition-all {{ request()->routeIs('kegiatan.*') ? 'bg-slate-800 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
                         <i data-lucide="folder-kanban" class="w-4 h-4 {{ request()->routeIs('kegiatan.*') ? 'text-white' : 'text-slate-400' }}"></i>
                         <span>Kegiatan &amp; Penugasan</span>
@@ -183,7 +310,7 @@
     <!-- Main Area -->
     <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
         <!-- Topbar -->
-        <header class="h-18 bg-white border-b border-slate-200/70 flex items-center justify-between px-6 sm:px-10 shrink-0">
+        <header class="min-h-[76px] py-4 bg-white border-b border-slate-200/70 flex items-center justify-between px-6 sm:px-10 shrink-0">
             <div class="flex items-center gap-3">
                 <button @click="sidebarOpen = true" class="lg:hidden p-2 -ml-2 text-slate-500 hover:text-slate-800 rounded-xl hover:bg-slate-100">
                     <i data-lucide="menu" class="w-5 h-5"></i>
@@ -274,9 +401,91 @@
     @include('components.chat-widget')
     @include('components.confirm-modal')
 
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/id.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/plugins/monthSelect/index.js"></script>
     <script>
+        function initPastelDatepicker(el) {
+            if (!el || el._flatpickr || el.dataset.fpSkip === 'true') return;
+            const origClass = (el.getAttribute('class') || 'w-full border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-semibold').trim();
+            const isMonth = el.getAttribute('type') === 'month';
+
+            const options = {
+                locale: 'id',
+                disableMobile: true,
+                allowInput: false,
+                defaultDate: el.value || null,
+                onChange(selectedDates, dateStr) {
+                    el.value = dateStr;
+                    el.dispatchEvent(new Event('input', { bubbles: true }));
+                    el.dispatchEvent(new Event('change', { bubbles: true }));
+                    if (isMonth && el.form && el.getAttribute('onchange')) {
+                        el.form.submit();
+                    }
+                }
+            };
+
+            if (isMonth && typeof monthSelectPlugin !== 'undefined') {
+                options.plugins = [
+                    new monthSelectPlugin({
+                        shorthand: true,
+                        dateFormat: 'Y-m',
+                        altFormat: 'F Y',
+                    })
+                ];
+                options.altInput = true;
+                options.altInputClass = origClass + ' optima-date-alt min-w-[130px]';
+            } else {
+                options.dateFormat = 'Y-m-d';
+                options.altInput = true;
+                options.altFormat = 'd M Y';
+                options.altInputClass = origClass + ' optima-date-alt';
+                options.minDate = el.getAttribute('min') || null;
+                options.maxDate = el.getAttribute('max') || null;
+            }
+
+            const fp = flatpickr(el, options);
+            if (fp.altInput) {
+                fp.altInput.placeholder = el.getAttribute('placeholder') || (isMonth ? 'Pilih bulan...' : 'Pilih tanggal...');
+            }
+
+            if (!isMonth) {
+                const attrObs = new MutationObserver(() => {
+                    fp.set('minDate', el.getAttribute('min') || null);
+                    fp.set('maxDate', el.getAttribute('max') || null);
+                });
+                attrObs.observe(el, { attributes: true, attributeFilter: ['min', 'max'] });
+
+                el.addEventListener('change', () => {
+                    const cur = fp.selectedDates[0] ? fp.formatDate(fp.selectedDates[0], 'Y-m-d') : '';
+                    if (el.value !== cur) {
+                        fp.setDate(el.value || null, false);
+                    }
+                });
+            }
+        }
+
+        function scanPastelDatepickers(root = document) {
+            root.querySelectorAll('input[type="date"], input[type="month"]').forEach(initPastelDatepicker);
+        }
+
         document.addEventListener('DOMContentLoaded', () => {
             lucide.createIcons();
+            scanPastelDatepickers();
+            const domObs = new MutationObserver((mutations) => {
+                for (const m of mutations) {
+                    m.addedNodes.forEach(node => {
+                        if (node.nodeType === 1) {
+                            if (node.matches && node.matches('input[type="date"], input[type="month"]')) {
+                                initPastelDatepicker(node);
+                            } else if (node.querySelectorAll) {
+                                scanPastelDatepickers(node);
+                            }
+                        }
+                    });
+                }
+            });
+            domObs.observe(document.body, { childList: true, subtree: true });
         });
     </script>
     @stack('scripts')

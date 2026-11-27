@@ -43,11 +43,29 @@ class KegiatanController extends Controller
                 $q->orderBy('tgl_mulai');
             },
             'periodes.subKegiatans.penugasans',
+            'periodes.subKegiatans.timKerja',
             'periodes.alokasiTransports',
         ]);
 
+        $auth = auth()->user();
+        if ($auth->hasRole('katim')) {
+            $katimTeamIds = $auth->managedTimKerjaIds();
+            $query->where(function ($q) use ($katimTeamIds) {
+                if (empty($katimTeamIds)) {
+                    $q->whereRaw('1 = 0');
+                    return;
+                }
+                $q->whereIn('tim_kerja_id', $katimTeamIds)
+                    ->orWhereHas('periodes.subKegiatans', fn ($sq) => $sq->whereIn('tim_kerja_id', $katimTeamIds));
+            });
+        }
+
         if ($request->filled('tim_kerja_id')) {
-            $query->where('tim_kerja_id', $request->tim_kerja_id);
+            $filterTimId = (int) $request->tim_kerja_id;
+            $query->where(function ($q) use ($filterTimId) {
+                $q->where('tim_kerja_id', $filterTimId)
+                    ->orWhereHas('periodes.subKegiatans', fn ($sq) => $sq->where('tim_kerja_id', $filterTimId));
+            });
         }
 
         if ($request->filled('tahun')) {
@@ -84,10 +102,11 @@ class KegiatanController extends Controller
 
         $kegiatans = $query->orderByDesc('tahun')->orderBy('nama')->get();
         $timKerjas = TimKerja::orderBy('nama')->get();
+        $defaultTimKerjaId = $auth->hasRole('katim') ? ($auth->managedTimKerjaIds()[0] ?? $auth->tim_kerja_id) : null;
         $tahunList = MasterKegiatan::select('tahun')->distinct()->orderByDesc('tahun')->pluck('tahun');
         $periodeList = PeriodeKegiatan::select('nama_periode')->distinct()->orderBy('nama_periode')->pluck('nama_periode');
 
-        return view('kegiatan.index', compact('kegiatans', 'timKerjas', 'tahunList', 'periodeList'));
+        return view('kegiatan.index', compact('kegiatans', 'timKerjas', 'defaultTimKerjaId', 'tahunList', 'periodeList'));
     }
 
     public function storeMaster(Request $request): RedirectResponse
@@ -170,11 +189,25 @@ class KegiatanController extends Controller
         $periode->load([
             'masterKegiatan.timKerja',
             'masterKegiatan.periodes',
+            'subKegiatans.timKerja',
             'subKegiatans.penugasans.user',
             'subKegiatans.penugasans.pengawas',
             'subKegiatans.penugasans.kecamatan',
             'subKegiatans.penugasans.alokasiTransports',
         ]);
+
+        $auth = auth()->user();
+        if ($auth->hasRole('katim')) {
+            $katimTeamIds = $auth->managedTimKerjaIds();
+            $isParentOwner = in_array((int) $periode->masterKegiatan?->tim_kerja_id, $katimTeamIds, true);
+            if (!$isParentOwner) {
+                $filteredSubs = $periode->subKegiatans
+                    ->filter(fn ($sub) => in_array((int) $sub->tim_kerja_id, $katimTeamIds, true))
+                    ->values();
+                abort_if($filteredSubs->isEmpty(), 403, 'Anda tidak terlibat pada tahapan kegiatan ini.');
+                $periode->setRelation('subKegiatans', $filteredSubs);
+            }
+        }
 
         $otherPeriodes = PeriodeKegiatan::with('masterKegiatan')
             ->where('id', '!=', $periode->id)
@@ -187,6 +220,7 @@ class KegiatanController extends Controller
             ->get();
 
         $kecamatans = Kecamatan::orderBy('nama')->get();
+        $timKerjas = TimKerja::orderBy('nama')->get();
 
         $terpakaiTransport = $periode->totalTerpakaiTransport();
         $sisaPagu = $periode->sisaPaguTransport();
@@ -196,6 +230,7 @@ class KegiatanController extends Controller
             'otherPeriodes',
             'petugasList',
             'kecamatans',
+            'timKerjas',
             'terpakaiTransport',
             'sisaPagu'
         ));
@@ -206,13 +241,16 @@ class KegiatanController extends Controller
         $data = $request->validate([
             'nama' => ['required', 'string', 'max:255'],
             'no_surat_tugas' => ['nullable', 'string', 'max:100'],
-            'jenis_tahapan' => ['required', 'in:Teknis,Lapangan,Administrasi'],
+            'tim_kerja_id' => ['nullable', 'exists:tim_kerjas,id'],
+            'jenis_tahapan' => ['required', 'in:Persiapan,Pelaksanaan,Monev,Pengolahan,Diseminasi,Teknis,Lapangan,Administrasi'],
+            'kategori_sbml' => ['required', 'in:pendataan,pengawasan,pengolahan'],
             'level_wilayah' => ['nullable', 'in:kecamatan,desa,sls,sub_sls,nks'],
             'deadline_tahapan' => ['nullable', 'date'],
-            'estimasi_jam_per_satuan' => ['nullable', 'numeric', 'min:0.1'],
+            'estimasi_jam_per_satuan' => ['nullable', 'numeric', 'gt:0'],
             'honor_per_satuan' => ['nullable', 'numeric', 'min:0'],
         ]);
 
+        $data['tim_kerja_id'] = $data['tim_kerja_id'] ?? $periode->masterKegiatan?->tim_kerja_id;
         $data['urutan'] = $periode->subKegiatans()->count() + 1;
         $data['estimasi_jam_per_satuan'] = $data['estimasi_jam_per_satuan'] ?? 1.0;
         $data['honor_per_satuan'] = $data['honor_per_satuan'] ?? 0;
@@ -227,13 +265,16 @@ class KegiatanController extends Controller
         $data = $request->validate([
             'nama' => ['required', 'string', 'max:255'],
             'no_surat_tugas' => ['nullable', 'string', 'max:100'],
-            'jenis_tahapan' => ['required', 'in:Teknis,Lapangan,Administrasi'],
+            'tim_kerja_id' => ['nullable', 'exists:tim_kerjas,id'],
+            'jenis_tahapan' => ['required', 'in:Persiapan,Pelaksanaan,Monev,Pengolahan,Diseminasi,Teknis,Lapangan,Administrasi'],
+            'kategori_sbml' => ['required', 'in:pendataan,pengawasan,pengolahan'],
             'level_wilayah' => ['nullable', 'in:kecamatan,desa,sls,sub_sls,nks'],
             'deadline_tahapan' => ['nullable', 'date'],
-            'estimasi_jam_per_satuan' => ['nullable', 'numeric', 'min:0.1'],
+            'estimasi_jam_per_satuan' => ['nullable', 'numeric', 'gt:0'],
             'honor_per_satuan' => ['nullable', 'numeric', 'min:0'],
         ]);
 
+        $data['tim_kerja_id'] = $data['tim_kerja_id'] ?? $sub->periodeKegiatan?->masterKegiatan?->tim_kerja_id;
         $sub->update($data);
 
         return back()->with('success', 'Tahapan berhasil diperbarui.');

@@ -140,15 +140,16 @@
                 </div>
             </div>
 
-            <!-- Jika memilih Excel: Tampilkan Bagian Download Template & Form Upload -->
-            <div x-show="metode === 'excel'" class="max-w-3xl mx-auto p-6 bg-slate-50/80 rounded-3xl border border-slate-200 space-y-4">
-                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-slate-200">
+            <!-- Jika memilih Excel: Tampilkan Bagian Download Template & Form Upload (Kalem & Pastel) -->
+            <div x-show="metode === 'excel'" x-data="{ fileName: '' }" class="max-w-3xl mx-auto p-6 sm:p-7 bg-gradient-to-br from-emerald-50/40 via-white to-sky-50/40 rounded-3xl border border-emerald-200/70 space-y-5 shadow-2xs">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-emerald-100/80">
                     <div>
+                        <span class="inline-block px-2.5 py-0.5 text-[10px] font-bold rounded-full bg-sky-100/80 text-sky-800 border border-sky-200/70 mb-1">Langkah 1 &bull; Template</span>
                         <h4 class="text-sm font-bold text-slate-800">Template File Excel Penugasan</h4>
-                        <p class="text-xs text-slate-500">Download template resmi untuk tahapan ini, isi data petugas, lalu upload kembali di bawah.</p>
+                        <p class="text-xs text-slate-500 mt-0.5">Download template resmi untuk tahapan ini, isi data petugas, lalu unggah kembali di bawah.</p>
                     </div>
-                    <a href="{{ route('penugasan.wizard.template', $sub) }}" class="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold bg-emerald-600 text-white rounded-xl hover:bg-emerald-700 transition shadow-2xs shrink-0">
-                        <i data-lucide="download" class="w-4 h-4"></i>
+                    <a href="{{ route('penugasan.wizard.template', $sub) }}" class="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-bold bg-sky-100 hover:bg-sky-200 text-sky-900 border border-sky-200 rounded-2xl transition shadow-2xs shrink-0">
+                        <i data-lucide="download" class="w-4 h-4 text-sky-700"></i>
                         <span>Download Template (.xlsx)</span>
                     </a>
                 </div>
@@ -156,12 +157,27 @@
                 <form method="POST" action="{{ route('penugasan.import', $periode) }}" enctype="multipart/form-data" class="space-y-4 text-xs">
                     @csrf
                     <div>
-                        <label class="block font-semibold text-slate-700 mb-1.5">Pilih Berkas Excel Hasil Pengisian (.xlsx / .csv)</label>
-                        <input type="file" name="file" accept=".xlsx,.csv,.xls" required class="w-full border border-slate-200 rounded-xl p-3 bg-white file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-slate-800 file:text-white cursor-pointer">
+                        <label class="block font-semibold text-slate-700 mb-2">Unggah Berkas Excel Hasil Pengisian (.xlsx / .csv)</label>
+                        <label class="flex flex-col items-center justify-center gap-2 p-6 rounded-2xl border-2 border-dashed border-emerald-200 bg-emerald-50/30 hover:bg-emerald-50/60 hover:border-emerald-300 transition cursor-pointer text-center">
+                            <span class="w-11 h-11 rounded-2xl bg-emerald-100/80 text-emerald-700 flex items-center justify-center">
+                                <i data-lucide="upload-cloud" class="w-5 h-5"></i>
+                            </span>
+                            <span class="text-xs font-bold text-slate-700" x-text="fileName ? fileName : 'Klik untuk memilih berkas Excel (.xlsx / .csv)'"></span>
+                            <span class="text-[11px] text-slate-400">Maksimal ukuran file 10 MB</span>
+                            <input
+                                type="file"
+                                name="file"
+                                accept=".xlsx,.csv,.xls"
+                                required
+                                @change="fileName = $event.target.files[0] ? $event.target.files[0].name : ''"
+                                class="hidden"
+                            >
+                        </label>
                     </div>
                     <div class="flex justify-end pt-2">
-                        <button type="submit" class="px-6 py-2.5 rounded-xl bg-emerald-700 text-white font-semibold hover:bg-emerald-800 transition shadow-2xs cursor-pointer">
-                            Upload &amp; Jalankan Distribusi
+                        <button type="submit" class="inline-flex items-center gap-2 px-6 py-2.5 rounded-2xl bg-emerald-100 hover:bg-emerald-200 text-emerald-900 border border-emerald-200 font-bold transition shadow-2xs cursor-pointer">
+                            <i data-lucide="sparkles" class="w-4 h-4 text-emerald-700"></i>
+                            <span>Upload &amp; Jalankan Distribusi</span>
                         </button>
                     </div>
                 </form>
@@ -440,40 +456,95 @@
                     </div>
                 </div>
 
+                <!-- PERTANYAAN METODE ALOKASI WILAYAH & BEBAN (TEMPLATE vs MANUAL) -->
+                <div class="p-4 sm:p-5 rounded-2xl bg-slate-50/70 border border-slate-200/80 space-y-3">
+                    <div>
+                        <h4 class="text-xs font-bold text-slate-800">Metode Pengisian Alokasi Wilayah &amp; Beban Petugas</h4>
+                        <p class="text-[11px] text-slate-500 mt-0.5">Pilih apakah ingin mengisi alokasi petugas menggunakan Template Excel atau secara Manual.</p>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                        <button
+                            type="button"
+                            @click="alokasiMode = 'manual'"
+                            :class="alokasiMode === 'manual' ? 'bg-indigo-50/80 border-indigo-300 ring-2 ring-indigo-100 text-indigo-900' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'"
+                            class="p-3.5 rounded-2xl border text-left transition cursor-pointer flex items-center gap-3"
+                        >
+                            <span class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" :class="alokasiMode === 'manual' ? 'bg-indigo-100 text-indigo-700' : 'bg-slate-100 text-slate-500'">
+                                <i data-lucide="edit-3" class="w-4 h-4"></i>
+                            </span>
+                            <div>
+                                <p class="font-bold">Input Manual</p>
+                                <p class="text-[11px] opacity-75">Isi wilayah dan beban langsung per petugas di layar.</p>
+                            </div>
+                        </button>
+                        <button
+                            type="button"
+                            @click="alokasiMode = 'template'"
+                            :class="alokasiMode === 'template' ? 'bg-emerald-50/80 border-emerald-300 ring-2 ring-emerald-100 text-emerald-900' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'"
+                            class="p-3.5 rounded-2xl border text-left transition cursor-pointer flex items-center gap-3"
+                        >
+                            <span class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" :class="alokasiMode === 'template' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500'">
+                                <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+                            </span>
+                            <div>
+                                <p class="font-bold">Gunakan Template Excel</p>
+                                <p class="text-[11px] opacity-75">Download template berisi petugas terpilih, lalu upload kembali.</p>
+                            </div>
+                        </button>
+                    </div>
+                </div>
+
                 <!-- IMPORT ALOKASI EXCEL (TEMPLATE OTOMATIS BERISI PETUGAS TERPILIH) -->
-                <div class="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-2xs space-y-3">
-                    <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-                        <div>
-                            <h4 class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                                <i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-600"></i>
-                                <span>Import Alokasi Wilayah via Excel</span>
-                            </h4>
-                            <p class="text-[11px] text-slate-500 mt-0.5">
-                                Template otomatis terisi <strong>email</strong> &amp; <strong>nama</strong> petugas yang sudah dipilih, lengkap dengan sheet Referensi <strong>id_wilayah</strong> level <strong class="text-indigo-700" x-text="levelWilayahLabel(levelWilayah)"></strong>.
-                            </p>
+                <div x-show="alokasiMode === 'template'" x-cloak x-data="{ alokasiFileName: '' }" class="p-5 sm:p-6 rounded-3xl bg-gradient-to-br from-sky-50/50 via-white to-emerald-50/50 border border-emerald-200/70 shadow-2xs space-y-4">
+                    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3.5 border-b border-emerald-100/80">
+                        <div class="flex items-start gap-3">
+                            <div class="w-10 h-10 rounded-2xl bg-emerald-100/80 text-emerald-700 flex items-center justify-center shrink-0">
+                                <i data-lucide="file-spreadsheet" class="w-5 h-5"></i>
+                            </div>
+                            <div>
+                                <h4 class="text-sm font-bold text-slate-800">Import Alokasi Wilayah via Excel</h4>
+                                <p class="text-xs text-slate-500 mt-0.5 leading-relaxed">
+                                    Template otomatis terisi <strong>email</strong> &amp; <strong>nama</strong> petugas terpilih, lengkap dengan sheet Referensi <strong>id_wilayah</strong> level <strong class="text-indigo-700" x-text="levelWilayahLabel(levelWilayah)"></strong>.
+                                </p>
+                            </div>
                         </div>
-                        <div class="flex flex-wrap items-center gap-2">
-                            <button
-                                type="button"
-                                @click="downloadAlokasiTemplate()"
-                                class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 rounded-xl transition cursor-pointer"
-                            >
-                                <i data-lucide="download" class="w-3.5 h-3.5"></i>
-                                <span>Download Template (<span x-text="selectedPetugasIds.length"></span> Petugas)</span>
-                            </button>
+                        <button
+                            type="button"
+                            @click="downloadAlokasiTemplate()"
+                            class="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-bold bg-sky-100 hover:bg-sky-200 text-sky-900 border border-sky-200 rounded-2xl transition shadow-2xs cursor-pointer shrink-0 self-start sm:self-auto"
+                        >
+                            <i data-lucide="download" class="w-4 h-4 text-sky-700"></i>
+                            <span>Download Template (<span x-text="selectedPetugasIds.length"></span> Petugas)</span>
+                        </button>
+                    </div>
 
-                            <input type="file" x-ref="alokasiFile" accept=".xlsx,.csv,.xls" class="text-[11px] bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 max-w-[210px]">
-
-                            <button
-                                type="button"
-                                @click="importAlokasiExcel()"
-                                :disabled="alokasiImporting"
-                                class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-slate-800 hover:bg-slate-900 disabled:opacity-50 text-white rounded-xl transition cursor-pointer"
+                    <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-stretch">
+                        <label class="md:col-span-8 flex items-center gap-3 px-4 py-3 rounded-2xl border-2 border-dashed border-emerald-200 bg-emerald-50/30 hover:bg-emerald-50/60 hover:border-emerald-300 transition cursor-pointer">
+                            <span class="w-9 h-9 rounded-xl bg-white border border-emerald-100 text-emerald-600 flex items-center justify-center shrink-0 shadow-2xs">
+                                <i data-lucide="upload-cloud" class="w-4 h-4"></i>
+                            </span>
+                            <div class="min-w-0 flex-1">
+                                <p class="text-xs font-bold text-slate-700 truncate" x-text="alokasiFileName ? alokasiFileName : 'Pilih berkas Excel (.xlsx / .csv / .xls)'"></p>
+                                <p class="text-[11px] text-slate-400" x-text="alokasiFileName ? 'Berkas siap diimport ke tabel alokasi' : 'Klik di sini untuk menelusuri file dari komputer'"></p>
+                            </div>
+                            <input
+                                type="file"
+                                x-ref="alokasiFile"
+                                accept=".xlsx,.csv,.xls"
+                                @change="alokasiFileName = $event.target.files[0] ? $event.target.files[0].name : ''"
+                                class="hidden"
                             >
-                                <i data-lucide="upload" class="w-3.5 h-3.5"></i>
-                                <span x-text="alokasiImporting ? 'Memproses...' : 'Import Alokasi'"></span>
-                            </button>
-                        </div>
+                        </label>
+
+                        <button
+                            type="button"
+                            @click="importAlokasiExcel()"
+                            :disabled="alokasiImporting"
+                            class="md:col-span-4 inline-flex items-center justify-center gap-2 px-5 py-3 text-xs font-bold bg-emerald-100 hover:bg-emerald-200 disabled:opacity-50 text-emerald-900 border border-emerald-200 rounded-2xl transition shadow-2xs cursor-pointer"
+                        >
+                            <i data-lucide="sparkles" class="w-4 h-4 text-emerald-700"></i>
+                            <span x-text="alokasiImporting ? 'Memproses...' : 'Import Alokasi'"></span>
+                        </button>
                     </div>
 
                     <div x-show="alokasiImportResult" x-cloak class="p-3 rounded-xl border text-xs space-y-1" :class="alokasiImportResult?.errors?.length ? 'bg-amber-50/80 border-amber-200 text-amber-900' : 'bg-emerald-50/80 border-emerald-200 text-emerald-900'">
@@ -551,8 +622,8 @@
                     </div>
                 </div>
 
-                <!-- DAFTAR KARTU PETUGAS TERPILIH (DEFAULT AWAL MERAH KARENA WILAYAH BELUM KEISI) -->
-                <div class="space-y-4">
+                <!-- DAFTAR KARTU PETUGAS TERPILIH (TAMPIL SAAT MANUAL ATAU SETELAH IMPORT TEMPLATE) -->
+                <div x-show="alokasiMode === 'manual' || (alokasiImportResult && alokasiImportResult.success_rows > 0)" class="space-y-4">
                     <template x-for="(assign, index) in assignments" :key="assign.user_id">
                         <div
                             class="p-5 rounded-2xl border transition space-y-4 shadow-2xs"
@@ -605,19 +676,11 @@
                                 </button>
                             </div>
 
-                            <!-- Baris 2: Kecamatan Induk & PENGISIAN WILAYAH TUGAS (BISA >1) SESUAI LEVEL -->
-                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
-                                <div>
-                                    <label class="block font-semibold text-slate-700 mb-1.5">Kecamatan Induk / Domisili</label>
-                                    <select :name="'assignments[' + index + '][kecamatan_id]'" x-model="assign.kecamatan_id" class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 bg-white focus:outline-none focus:ring-1 focus:ring-slate-400">
-                                        <option value="">- Pilih Kecamatan -</option>
-                                        @foreach($kecamatans as $kec)
-                                            <option value="{{ $kec->id }}">Kec. {{ $kec->nama }}</option>
-                                        @endforeach
-                                    </select>
-                                </div>
+                            <!-- Baris 2: PENGISIAN WILAYAH TUGAS (BISA >1) SESUAI LEVEL -->
+                            <div class="text-xs">
+                                <input type="hidden" :name="'assignments[' + index + '][kecamatan_id]'" :value="assign.kecamatan_id">
 
-                                <div class="sm:col-span-2">
+                                <div>
                                     <div class="flex items-center justify-between mb-1.5">
                                         <label class="block font-semibold text-slate-700">
                                             Daftar Wilayah Tugas (<span class="capitalize text-indigo-700" x-text="levelWilayahLabel(levelWilayah)"></span>) <span class="text-rose-500">*</span>
@@ -1050,80 +1113,154 @@
                     <div>
                         <span class="inline-block px-3 py-1 text-[11px] font-bold rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-100">Langkah 4</span>
                         <h2 class="text-xl font-bold text-slate-800 tracking-tight mt-1">Alokasi Pengawas Lapangan (PML / Supervisor)</h2>
-                        <p class="text-xs text-slate-500 mt-0.5">Tentukan pengawas untuk setiap petugas yang telah dipilih di langkah sebelumnya. Anda juga dapat mengatur pengawas secara serentak.</p>
-                    </div>
-
-                    <!-- Quick Bulk Supervisor (Autocomplete) -->
-                    <div class="flex flex-wrap items-center gap-2 bg-slate-50 p-2.5 rounded-2xl border border-slate-200/80 text-xs"
-                         x-data="{
-                            bulkSearch: '',
-                            bulkOpen: false,
-                            selectBulk(pml) {
-                                bulkPengawasId = pml.id;
-                                this.bulkSearch = pml.name;
-                                this.bulkOpen = false;
-                            }
-                         }">
-                        <span class="font-bold text-slate-600 text-[11px]">Set Pengawas Serentak:</span>
-                        <div class="relative w-64">
-                            <input
-                                type="text"
-                                x-model="bulkSearch"
-                                @focus="bulkOpen = true"
-                                @input="bulkOpen = true; if(!bulkSearch) bulkPengawasId = ''"
-                                @click.outside="bulkOpen = false"
-                                placeholder="Ketik nama pengawas (Organik / Mitra)..."
-                                class="w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-indigo-300"
-                            >
-                            <div x-show="bulkOpen" x-cloak class="absolute z-40 left-0 right-0 mt-1 max-h-60 overflow-y-auto bg-white rounded-2xl border border-slate-200 shadow-xl py-1 divide-y divide-slate-100">
-                                <template x-for="pml in filterPengawas(bulkSearch)" :key="pml.id">
-                                    <div @click="selectBulk(pml)" class="px-3 py-2 hover:bg-indigo-50/60 cursor-pointer flex items-center justify-between gap-2 transition">
-                                        <div class="min-w-0">
-                                            <p class="font-bold text-slate-800 truncate" x-text="pml.name"></p>
-                                            <p class="text-[10px] text-slate-400 truncate" x-text="'Kec. ' + pml.kecamatan_nama"></p>
-                                        </div>
-                                        <span
-                                            class="px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 border"
-                                            :class="pml.tipe === 'organik' ? 'bg-sky-50 text-sky-700 border-sky-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200'"
-                                            x-text="pml.tipe === 'organik' ? 'Organik' : 'Mitra'"
-                                        ></span>
-                                    </div>
-                                </template>
-                                <div x-show="filterPengawas(bulkSearch).length === 0" class="px-3 py-2 text-[11px] text-slate-400 italic text-center">
-                                    Tidak ditemukan
-                                </div>
-                            </div>
-                        </div>
-                        <button type="button" @click="applyBulkPengawas()" class="px-3 py-1.5 bg-slate-800 text-white font-semibold rounded-lg hover:bg-slate-900 transition cursor-pointer">Terapkan Semua</button>
+                        <p class="text-xs text-slate-500 mt-0.5">Tentukan metode alokasi pengawas: menggunakan Template Excel atau secara Manual melalui dialog alokasi.</p>
                     </div>
                 </div>
 
-                <!-- Info Panduan Langkah 4 -->
-                <div class="p-4 bg-indigo-50/50 border border-indigo-100 rounded-2xl text-xs text-indigo-900 flex items-start gap-3">
-                    <i data-lucide="info" class="w-4 h-4 text-indigo-600 shrink-0 mt-0.5"></i>
+                <!-- PERTANYAAN METODE ALOKASI PENGAWAS (TEMPLATE vs MANUAL) -->
+                <div class="p-4 sm:p-5 rounded-2xl bg-slate-50/70 border border-slate-200/80 space-y-3">
                     <div>
-                        <p class="font-bold">Pengawasan Penugasan</p>
-                        <p class="text-indigo-700/80 text-[11px] mt-0.5">
-                            Pengawas bertugas memverifikasi hasil entri dokumen / data lapangan dari petugas pendata yang diawasinya. Jika petugas tidak memerlukan pengawas, opsi ini dapat dikosongkan.
-                        </p>
+                        <h4 class="text-xs font-bold text-slate-800">Apakah Pengawas Dialokasikan Menggunakan Template atau Manual?</h4>
+                        <p class="text-[11px] text-slate-500 mt-0.5">Pilih metode yang paling mudah untuk memetakan pengawas ke petugas pendata.</p>
                     </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                        <button
+                            type="button"
+                            @click="pengawasMode = 'manual'"
+                            :class="pengawasMode === 'manual' ? 'bg-indigo-50/80 border-indigo-300 ring-2 ring-indigo-100 text-indigo-900' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'"
+                            class="p-3.5 rounded-2xl border text-left transition cursor-pointer flex items-center gap-3"
+                        >
+                            <span class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" :class="pengawasMode === 'manual' ? 'bg-indigo-100 text-indigo-700' : 'bg-slate-100 text-slate-500'">
+                                <i data-lucide="user-plus" class="w-4 h-4"></i>
+                            </span>
+                            <div>
+                                <p class="font-bold">Alokasi Manual (Dialog)</p>
+                                <p class="text-[11px] opacity-75">Klik petugas atau tombol Alokasi untuk memilih pengawas via autocomplete.</p>
+                            </div>
+                        </button>
+                        <button
+                            type="button"
+                            @click="pengawasMode = 'template'"
+                            :class="pengawasMode === 'template' ? 'bg-emerald-50/80 border-emerald-300 ring-2 ring-emerald-100 text-emerald-900' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'"
+                            class="p-3.5 rounded-2xl border text-left transition cursor-pointer flex items-center gap-3"
+                        >
+                            <span class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" :class="pengawasMode === 'template' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500'">
+                                <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+                            </span>
+                            <div>
+                                <p class="font-bold">Gunakan Template Excel</p>
+                                <p class="text-[11px] opacity-75">Download template berisi daftar petugas &amp; pengawas, lalu upload.</p>
+                            </div>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- TEMPLATE EXCEL PENGAWAS -->
+                <div x-show="pengawasMode === 'template'" x-cloak x-data="{ pengawasFileName: '' }" class="p-5 sm:p-6 rounded-3xl bg-gradient-to-br from-sky-50/50 via-white to-emerald-50/50 border border-emerald-200/70 shadow-2xs space-y-4">
+                    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3.5 border-b border-emerald-100/80">
+                        <div class="flex items-start gap-3">
+                            <div class="w-10 h-10 rounded-2xl bg-emerald-100/80 text-emerald-700 flex items-center justify-center shrink-0">
+                                <i data-lucide="file-spreadsheet" class="w-5 h-5"></i>
+                            </div>
+                            <div>
+                                <h4 class="text-sm font-bold text-slate-800">Import Alokasi Pengawas via Excel</h4>
+                                <p class="text-xs text-slate-500 mt-0.5 leading-relaxed">
+                                    Download template berisi daftar pendata beserta sheet <strong>Referensi Pengawas</strong>, isi email/nama pengawas, lalu unggah kembali.
+                                </p>
+                            </div>
+                        </div>
+                        <button
+                            type="button"
+                            @click="downloadPengawasTemplate()"
+                            class="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-bold bg-sky-100 hover:bg-sky-200 text-sky-900 border border-sky-200 rounded-2xl transition shadow-2xs cursor-pointer shrink-0 self-start sm:self-auto"
+                        >
+                            <i data-lucide="download" class="w-4 h-4 text-sky-700"></i>
+                            <span>Download Template Pengawas</span>
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-stretch">
+                        <label class="md:col-span-8 flex items-center gap-3 px-4 py-3 rounded-2xl border-2 border-dashed border-emerald-200 bg-emerald-50/30 hover:bg-emerald-50/60 hover:border-emerald-300 transition cursor-pointer">
+                            <span class="w-9 h-9 rounded-xl bg-white border border-emerald-100 text-emerald-600 flex items-center justify-center shrink-0 shadow-2xs">
+                                <i data-lucide="upload-cloud" class="w-4 h-4"></i>
+                            </span>
+                            <div class="min-w-0 flex-1">
+                                <p class="text-xs font-bold text-slate-700 truncate" x-text="pengawasFileName ? pengawasFileName : 'Pilih berkas Excel Alokasi Pengawas (.xlsx / .csv)'"></p>
+                                <p class="text-[11px] text-slate-400" x-text="pengawasFileName ? 'Berkas siap diimport' : 'Klik di sini untuk menelusuri file dari komputer'"></p>
+                            </div>
+                            <input
+                                type="file"
+                                x-ref="pengawasFile"
+                                accept=".xlsx,.csv,.xls"
+                                @change="pengawasFileName = $event.target.files[0] ? $event.target.files[0].name : ''"
+                                class="hidden"
+                            >
+                        </label>
+
+                        <button
+                            type="button"
+                            @click="importPengawasExcel()"
+                            :disabled="pengawasImporting"
+                            class="md:col-span-4 inline-flex items-center justify-center gap-2 px-5 py-3 text-xs font-bold bg-emerald-100 hover:bg-emerald-200 disabled:opacity-50 text-emerald-900 border border-emerald-200 rounded-2xl transition shadow-2xs cursor-pointer"
+                        >
+                            <i data-lucide="sparkles" class="w-4 h-4 text-emerald-700"></i>
+                            <span x-text="pengawasImporting ? 'Memproses...' : 'Import Pengawas'"></span>
+                        </button>
+                    </div>
+
+                    <div x-show="pengawasImportResult" x-cloak class="p-3 rounded-xl border text-xs space-y-1" :class="pengawasImportResult?.errors?.length ? 'bg-amber-50/80 border-amber-200 text-amber-900' : 'bg-emerald-50/80 border-emerald-200 text-emerald-900'">
+                        <p class="font-semibold">
+                            Alokasi pengawas diterapkan: <span x-text="pengawasImportResult?.success_rows || 0"></span> petugas berhasil dipetakan.
+                        </p>
+                        <template x-if="pengawasImportResult?.errors?.length">
+                            <ul class="list-disc pl-5 text-[11px] text-rose-700 space-y-0.5 max-h-28 overflow-y-auto">
+                                <template x-for="(err, eIdx) in pengawasImportResult.errors" :key="eIdx">
+                                    <li x-text="err"></li>
+                                </template>
+                            </ul>
+                        </template>
+                    </div>
+                </div>
+
+                <!-- Action Bar Alokasi Manual (Muncul saat Manual & ada yang dicentang) -->
+                <div x-show="pengawasMode === 'manual' && selectedStep4Indices.length > 0" x-cloak class="p-3.5 rounded-2xl bg-indigo-50/70 border border-indigo-200 flex flex-wrap items-center justify-between gap-3 text-xs">
+                    <span class="font-bold text-indigo-900">
+                        <span x-text="selectedStep4Indices.length"></span> petugas dipilih untuk dialokasikan pengawas.
+                    </span>
+                    <button
+                        type="button"
+                        @click="openPengawasDialog(selectedStep4Indices)"
+                        class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-100 hover:bg-indigo-200 text-indigo-900 border border-indigo-200 font-bold transition cursor-pointer"
+                    >
+                        <i data-lucide="user-check" class="w-3.5 h-3.5"></i>
+                        <span>Alokasikan ke Pengawas</span>
+                    </button>
                 </div>
 
                 <!-- Tabel Mapping Petugas vs Pengawas -->
-                <div class="border border-slate-200/80 rounded-2xl overflow-visible shadow-2xs">
+                <div x-show="pengawasMode === 'manual' || (pengawasImportResult && pengawasImportResult.success_rows > 0)" class="border border-slate-200/80 rounded-2xl overflow-hidden shadow-2xs">
                     <table class="w-full text-left border-collapse text-xs">
                         <thead class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
                             <tr>
-                                <th class="py-3 px-4 w-12 text-center">No</th>
+                                <th class="py-3 px-3 w-10 text-center">Pilih</th>
+                                <th class="py-3 px-3 w-12 text-center">No</th>
                                 <th class="py-3 px-4">Nama Petugas Terpilih</th>
                                 <th class="py-3 px-4">Wilayah Tugas &amp; Target Beban</th>
-                                <th class="py-3 px-4 min-w-[300px]">Pengawas yang Ditugaskan (PML)</th>
+                                <th class="py-3 px-4">Pengawas Terpilih (PML)</th>
+                                <th class="py-3 px-4 text-right">Alokasi</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100">
                             <template x-for="(assign, index) in assignments" :key="assign.user_id">
-                                <tr class="hover:bg-slate-50/60 transition">
-                                    <td class="py-3 px-4 text-center text-slate-400 font-bold" x-text="index + 1"></td>
+                                <tr
+                                    @click="toggleStep4Select(index)"
+                                    class="hover:bg-indigo-50/30 transition cursor-pointer"
+                                    :class="selectedStep4Indices.includes(index) ? 'bg-indigo-50/40' : ''"
+                                >
+                                    <td class="py-3 px-3 text-center" @click.stop>
+                                        <input type="checkbox" :checked="selectedStep4Indices.includes(index)" @change="toggleStep4Select(index)" class="w-4 h-4 rounded border-slate-300 text-indigo-600 cursor-pointer">
+                                    </td>
+                                    <td class="py-3 px-3 text-center text-slate-400 font-bold" x-text="index + 1"></td>
                                     <td class="py-3 px-4">
                                         <div class="font-bold text-slate-800 text-sm flex items-center gap-2">
                                             <span class="w-2 h-2 rounded-full" :class="(assign.petugas?.tipe || 'organik') === 'mitra' ? 'bg-emerald-500' : 'bg-sky-500'"></span>
@@ -1147,81 +1284,111 @@
                                     </td>
                                     <td class="py-3 px-4">
                                         <input type="hidden" :name="'assignments[' + index + '][pengawas_id]'" :value="assign.pengawas_id">
-                                        <div class="relative max-w-sm" x-data="{
-                                            q: '',
-                                            open: false,
-                                            selectedObj() {
-                                                return getPengawasById(assign.pengawas_id);
-                                            },
-                                            choose(pml) {
-                                                assign.pengawas_id = pml.id;
-                                                this.q = pml.name;
-                                                this.open = false;
-                                            },
-                                            clearSelection() {
-                                                assign.pengawas_id = '';
-                                                this.q = '';
-                                            }
-                                        }">
-                                            <!-- Tampilan Terpilih dengan Badge Biru Pastel (Organik) / Hijau Pastel (Mitra) -->
-                                            <div x-show="assign.pengawas_id && selectedObj()" class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-slate-200 bg-white">
-                                                <div class="flex items-center gap-2 min-w-0">
-                                                    <span class="font-bold text-slate-800 truncate" x-text="selectedObj()?.name"></span>
-                                                    <span
-                                                        class="px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 border"
-                                                        :class="selectedObj()?.tipe === 'organik' ? 'bg-sky-50 text-sky-700 border-sky-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200'"
-                                                        x-text="selectedObj()?.tipe === 'organik' ? 'Organik' : 'Mitra'"
-                                                    ></span>
-                                                </div>
-                                                <button type="button" @click="clearSelection()" class="p-1 text-slate-400 hover:text-rose-600 rounded-lg cursor-pointer" title="Hapus pengawas">
-                                                    <i data-lucide="x" class="w-3.5 h-3.5"></i>
-                                                </button>
+                                        <template x-if="assign.pengawas_id && getPengawasById(assign.pengawas_id)">
+                                            <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-slate-200 bg-white">
+                                                <span class="font-bold text-slate-800" x-text="getPengawasById(assign.pengawas_id)?.name"></span>
+                                                <span
+                                                    class="px-2 py-0.5 rounded-full text-[10px] font-bold border"
+                                                    :class="getPengawasById(assign.pengawas_id)?.tipe === 'organik' ? 'bg-sky-50 text-sky-700 border-sky-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200'"
+                                                    x-text="getPengawasById(assign.pengawas_id)?.tipe === 'organik' ? 'Organik' : 'Mitra'"
+                                                ></span>
                                             </div>
-
-                                            <!-- Input Autocomplete jika belum ada pengawas terpilih -->
-                                            <div x-show="!assign.pengawas_id || !selectedObj()" class="relative">
-                                                <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-3 pointer-events-none"></i>
-                                                <input
-                                                    type="text"
-                                                    x-model="q"
-                                                    @focus="open = true"
-                                                    @input="open = true"
-                                                    @click.outside="open = false"
-                                                    placeholder="Ketik nama pengawas (Organik / Mitra)..."
-                                                    class="w-full border border-slate-200 rounded-xl pl-8 pr-3 py-2.5 bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:ring-1 focus:ring-indigo-400"
-                                                >
-                                                <div
-                                                    x-show="open"
-                                                    x-cloak
-                                                    class="absolute z-40 left-0 right-0 mt-1 max-h-56 overflow-y-auto bg-white rounded-2xl border border-slate-200 shadow-xl py-1 divide-y divide-slate-100"
-                                                >
-                                                    <template x-for="pml in filterPengawas(q)" :key="pml.id">
-                                                        <div
-                                                            @click="choose(pml)"
-                                                            class="px-3.5 py-2 hover:bg-indigo-50/70 cursor-pointer flex items-center justify-between gap-2 transition"
-                                                        >
-                                                            <div class="min-w-0">
-                                                                <p class="font-bold text-slate-800 truncate" x-text="pml.name"></p>
-                                                                <p class="text-[10px] text-slate-400 truncate" x-text="'Kec. ' + pml.kecamatan_nama + ' • ' + pml.role_label"></p>
-                                                            </div>
-                                                            <span
-                                                                class="px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 border"
-                                                                :class="pml.tipe === 'organik' ? 'bg-sky-50 text-sky-700 border-sky-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200'"
-                                                                x-text="pml.tipe === 'organik' ? 'Organik' : 'Mitra'"
-                                                            ></span>
-                                                        </div>
-                                                    </template>
-                                                    <div x-show="filterPengawas(q).length === 0" class="px-3.5 py-2.5 text-[11px] text-slate-400 italic text-center">
-                                                        Nama pengawas tidak ditemukan.
-                                                    </div>
-                                                </div>
-                                            </div>
+                                        </template>
+                                        <span x-show="!assign.pengawas_id || !getPengawasById(assign.pengawas_id)" class="text-[11px] text-slate-400 italic">Belum dialokasikan</span>
+                                    </td>
+                                    <td class="py-3 px-4 text-right" @click.stop>
+                                        <div class="inline-flex items-center gap-1.5">
+                                            <button
+                                                type="button"
+                                                @click="openPengawasDialog([index])"
+                                                class="px-3 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-[11px] font-bold transition cursor-pointer"
+                                            >
+                                                Alokasi
+                                            </button>
+                                            <button
+                                                type="button"
+                                                x-show="assign.pengawas_id"
+                                                @click="assign.pengawas_id = ''"
+                                                class="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 cursor-pointer"
+                                                title="Kosongkan pengawas"
+                                            >
+                                                <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                                            </button>
                                         </div>
                                     </td>
                                 </tr>
                             </template>
                         </tbody>
                     </table>
+                </div>
+
+                <!-- DIALOG ALOKASI PENGAWAS (AUTOCOMPLETE) -->
+                <div x-show="pengawasDialogOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4">
+                    <div class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-7 space-y-5 shadow-2xl border border-slate-100">
+                        <div class="flex items-start justify-between gap-3 pb-3 border-b border-slate-100">
+                            <div>
+                                <span class="inline-block px-3 py-1 text-[10px] font-bold rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-100">Alokasi Pengawas</span>
+                                <h3 class="text-base font-bold text-slate-800 mt-1">Pilih Pengawas (Autocomplete)</h3>
+                                <p class="text-[11px] text-slate-500 mt-0.5">
+                                    Untuk <strong x-text="pengawasDialogTargetIndices.length"></strong> petugas terpilih.
+                                </p>
+                            </div>
+                            <button type="button" @click="pengawasDialogOpen = false" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 cursor-pointer">
+                                <i data-lucide="x" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+
+                        <div class="space-y-3 text-xs">
+                            <div class="relative">
+                                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-3 pointer-events-none"></i>
+                                <input
+                                    type="text"
+                                    x-model="pengawasDialogSearch"
+                                    placeholder="Ketik nama pengawas (Organik / Mitra)..."
+                                    class="w-full border border-slate-200 rounded-2xl pl-10 pr-4 py-2.5 bg-slate-50/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-200"
+                                >
+                            </div>
+
+                            <div class="max-h-64 overflow-y-auto border border-slate-200/80 rounded-2xl divide-y divide-slate-100">
+                                <template x-for="pml in filterPengawas(pengawasDialogSearch)" :key="pml.id">
+                                    <button
+                                        type="button"
+                                        @click="pengawasDialogSelectedId = pml.id"
+                                        :class="String(pengawasDialogSelectedId) === String(pml.id) ? 'bg-indigo-50/80' : 'hover:bg-slate-50'"
+                                        class="w-full px-4 py-2.5 text-left flex items-center justify-between gap-2 transition cursor-pointer"
+                                    >
+                                        <div class="min-w-0">
+                                            <p class="font-bold text-slate-800 truncate" x-text="pml.name"></p>
+                                            <p class="text-[10px] text-slate-400 truncate" x-text="'Kec. ' + pml.kecamatan_nama"></p>
+                                        </div>
+                                        <div class="flex items-center gap-2 shrink-0">
+                                            <span
+                                                class="px-2 py-0.5 rounded-full text-[10px] font-bold border"
+                                                :class="pml.tipe === 'organik' ? 'bg-sky-50 text-sky-700 border-sky-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200'"
+                                                x-text="pml.tipe === 'organik' ? 'Organik' : 'Mitra'"
+                                            ></span>
+                                            <span x-show="String(pengawasDialogSelectedId) === String(pml.id)" class="text-indigo-600 font-bold">&#10003;</span>
+                                        </div>
+                                    </button>
+                                </template>
+                                <div x-show="filterPengawas(pengawasDialogSearch).length === 0" class="p-4 text-center text-slate-400 italic">
+                                    Pengawas tidak ditemukan.
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                            <button type="button" @click="pengawasDialogOpen = false" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer">Batal</button>
+                            <button
+                                type="button"
+                                @click="applyPengawasDialog()"
+                                :disabled="!pengawasDialogSelectedId"
+                                class="px-5 py-2 rounded-xl bg-emerald-100 hover:bg-emerald-200 disabled:opacity-50 text-emerald-900 border border-emerald-200 text-xs font-bold transition cursor-pointer"
+                            >
+                                Terapkan Pengawas
+                            </button>
+                        </div>
+                    </div>
                 </div>
 
                 <!-- Navigasi Langkah 4 -->
@@ -1283,7 +1450,7 @@
                         <div class="p-5 rounded-2xl border border-indigo-200/80 bg-indigo-50/25 space-y-4 shadow-2xs">
                             <input type="hidden" :name="'pengawas_assignments[' + pIdx + '][user_id]'" :value="pmlAssign.user_id">
                             <input type="hidden" :name="'pengawas_assignments[' + pIdx + '][kecamatan_id]'" :value="pmlAssign.kecamatan_id">
-                            <input type="hidden" :name="'pengawas_assignments[' + pIdx + '][wilayah_tugas]'" :value="pmlAssign.wilayah_tugas">
+                            <input type="hidden" :name="'pengawas_assignments[' + pIdx + '][wilayah_tugas]'" :value="(pmlAssign.selected_wilayahs || []).join(', ')">
 
                             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-3 border-b border-indigo-100/70">
                                 <div>
@@ -1307,6 +1474,24 @@
                                 </div>
                             </div>
 
+                            <!-- Pilihan Alokasi Wilayah Pengawasan (Hanya dari Wilayah Pendata yang Diawasi) -->
+                            <div class="p-3 rounded-xl bg-white/90 border border-indigo-100 space-y-2 text-xs">
+                                <div class="flex items-center justify-between">
+                                    <span class="font-bold text-slate-700">Alokasi Wilayah Pengawasan (Dari Wilayah Pendata):</span>
+                                    <span class="text-[10px] text-slate-400" x-text="(pmlAssign.selected_wilayahs || []).length + ' / ' + (pmlAssign.available_wilayahs || []).length + ' dipilih'"></span>
+                                </div>
+                                <div class="flex flex-wrap gap-2">
+                                    <template x-for="w in (pmlAssign.available_wilayahs || [])" :key="w">
+                                        <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-semibold cursor-pointer transition"
+                                               :class="(pmlAssign.selected_wilayahs || []).includes(w) ? 'bg-indigo-50 border-indigo-300 text-indigo-800' : 'bg-slate-50 border-slate-200 text-slate-500'">
+                                            <input type="checkbox" :value="w" x-model="pmlAssign.selected_wilayahs" class="w-3.5 h-3.5 rounded border-slate-300 text-indigo-600">
+                                            <span x-text="w"></span>
+                                        </label>
+                                    </template>
+                                    <span x-show="(pmlAssign.available_wilayahs || []).length === 0" class="text-[11px] text-slate-400 italic">Pendata belum memiliki alokasi wilayah.</span>
+                                </div>
+                            </div>
+
                             <!-- Input Volume, Satuan, Jam, Honor, Deadline Pengawas -->
                             <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
                                 <div>
@@ -1319,7 +1504,7 @@
                                 </div>
                                 <div>
                                     <label class="block font-semibold text-slate-700 mb-1">Jam / Satuan</label>
-                                    <input type="number" step="0.5" :name="'pengawas_assignments[' + pIdx + '][estimasi_jam_per_satuan]'" x-model.number="pmlAssign.estimasi_jam_per_satuan" min="0.5" class="w-full border border-slate-200 rounded-xl px-3 py-2 bg-white font-bold">
+                                    <input type="number" step="any" :name="'pengawas_assignments[' + pIdx + '][estimasi_jam_per_satuan]'" x-model.number="pmlAssign.estimasi_jam_per_satuan" min="0.0001" class="w-full border border-slate-200 rounded-xl px-3 py-2 bg-white font-bold">
                                 </div>
                                 <div>
                                     <label class="block font-semibold text-slate-700 mb-1">Honor / Satuan (Rp)</label>
@@ -1408,8 +1593,24 @@ function penugasanWizard() {
         pengawasCandidatesList: @json($pengawasCandidates),
         pengawasAssignments: [],
         assignments: [],
+        alokasiMode: 'manual', // 'manual' | 'template'
+        pengawasMode: 'manual', // 'manual' | 'template'
         alokasiImporting: false,
         alokasiImportResult: null,
+        pengawasImporting: false,
+        pengawasImportResult: null,
+        selectedStep4Indices: [],
+        pengawasDialogOpen: false,
+        pengawasDialogTargetIndices: [],
+        pengawasDialogSearch: '',
+        pengawasDialogSelectedId: '',
+        pengawasImporting: false,
+        pengawasImportResult: null,
+        selectedStep4Indices: [],
+        pengawasDialogOpen: false,
+        pengawasDialogTargetIndices: [],
+        pengawasDialogSearch: '',
+        pengawasDialogSelectedId: '',
 
         levelOptions: [
             { id: 'kecamatan', label: 'Kecamatan', desc: 'Wilayah level kecamatan di Wonosobo' },
@@ -1424,6 +1625,8 @@ function penugasanWizard() {
         defaultDeadline: '{{ $sub->deadline_tahapan?->format('Y-m-d') ?? '' }}',
         kuotaJam: {{ (float) $infoBulan['kuota_jam'] }},
         sbml: {{ (float) $infoBulan['sbml'] }},
+        sbmlOrganik: {{ (float) $infoBulan['sbml_organik'] }},
+        sbmlMitra: {{ (float) $infoBulan['sbml_mitra'] }},
 
         transportMatrix: @json($transportMatrix),
         defaultWonosoboId: '{{ $defaultWonosoboId }}',
@@ -1593,6 +1796,72 @@ function penugasanWizard() {
             window.location.href = url;
         },
 
+        downloadPengawasTemplate() {
+            const ids = this.selectedPetugasIds.join(',');
+            const url = '{{ route('penugasan.wizard.pengawas_template', $sub) }}?ids=' + encodeURIComponent(ids);
+            window.location.href = url;
+        },
+
+        async importPengawasExcel() {
+            const fileInput = this.$refs.pengawasFile;
+            if (!fileInput || !fileInput.files || !fileInput.files.length) {
+                alert('Pilih file Excel alokasi pengawas terlebih dahulu.');
+                return;
+            }
+            this.pengawasImporting = true;
+            this.pengawasImportResult = null;
+            const formData = new FormData();
+            formData.append('file', fileInput.files[0]);
+            const token = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+
+            try {
+                const res = await fetch('{{ route('penugasan.wizard.pengawas_import', $sub) }}', {
+                    method: 'POST',
+                    headers: { 'X-CSRF-TOKEN': token, 'Accept': 'application/json' },
+                    body: formData
+                });
+                const data = await res.json();
+                this.pengawasImportResult = data;
+                if (Array.isArray(data.mappings)) {
+                    data.mappings.forEach(m => {
+                        const target = this.assignments.find(a => Number(a.user_id) === Number(m.user_id));
+                        if (target) target.pengawas_id = m.pengawas_id;
+                    });
+                }
+            } catch (e) {
+                alert('Gagal memproses file Excel pengawas.');
+            } finally {
+                this.pengawasImporting = false;
+            }
+        },
+
+        toggleStep4Select(idx) {
+            if (this.selectedStep4Indices.includes(idx)) {
+                this.selectedStep4Indices = this.selectedStep4Indices.filter(i => i !== idx);
+            } else {
+                this.selectedStep4Indices.push(idx);
+            }
+        },
+
+        openPengawasDialog(indices) {
+            this.pengawasDialogTargetIndices = [...indices];
+            this.pengawasDialogSearch = '';
+            this.pengawasDialogSelectedId = indices.length === 1 ? (this.assignments[indices[0]]?.pengawas_id || '') : '';
+            this.pengawasDialogOpen = true;
+            this.$nextTick(() => { lucide.createIcons(); });
+        },
+
+        applyPengawasDialog() {
+            if (!this.pengawasDialogSelectedId) return;
+            this.pengawasDialogTargetIndices.forEach(idx => {
+                if (this.assignments[idx]) {
+                    this.assignments[idx].pengawas_id = this.pengawasDialogSelectedId;
+                }
+            });
+            this.selectedStep4Indices = [];
+            this.pengawasDialogOpen = false;
+        },
+
         async importAlokasiExcel() {
             const fileInput = this.$refs.alokasiFile;
             if (!fileInput || !fileInput.files || !fileInput.files[0]) {
@@ -1685,7 +1954,11 @@ function penugasanWizard() {
                 return;
             }
 
+            const visited = new Set();
             targets.forEach(nextId => {
+                const key = String(nextId);
+                if (visited.has(key)) return;
+                visited.add(key);
                 const tarif = Number(this.transportMatrix?.[prevId]?.[nextId] ?? 0);
                 rawSum += tarif;
                 const fromName = this.kecamatanNamesMap[prevId] || 'Asal';
@@ -1815,13 +2088,19 @@ function penugasanWizard() {
 
             grouped.forEach((info, pid) => {
                 const candidate = this.pengawasCandidatesList.find(c => String(c.id) === pid);
-                const uniqueWilayahs = Array.from(new Set(info.wilayahs)).join(', ');
+                const uniqueWilayahArr = Array.from(new Set(info.wilayahs));
+                const uniqueWilayahs = uniqueWilayahArr.join(', ');
 
                 if (existingMap.has(pid)) {
                     const ex = existingMap.get(pid);
                     ex.supervised_count = info.petugasNames.length;
                     ex.supervised_names = info.petugasNames.join(', ');
-                    ex.wilayah_tugas = uniqueWilayahs;
+                    ex.available_wilayahs = uniqueWilayahArr;
+                    ex.selected_wilayahs = (ex.selected_wilayahs || []).filter(w => uniqueWilayahArr.includes(w));
+                    if (ex.selected_wilayahs.length === 0 && uniqueWilayahArr.length > 0) {
+                        ex.selected_wilayahs = [...uniqueWilayahArr];
+                    }
+                    ex.wilayah_tugas = ex.selected_wilayahs.join(', ');
                     nextList.push(ex);
                 } else {
                     nextList.push({
@@ -1831,6 +2110,8 @@ function penugasanWizard() {
                         kecamatan_id: candidate ? (candidate.kecamatan_id || '') : '',
                         supervised_count: info.petugasNames.length,
                         supervised_names: info.petugasNames.join(', '),
+                        available_wilayahs: uniqueWilayahArr,
+                        selected_wilayahs: [...uniqueWilayahArr],
                         wilayah_tugas: uniqueWilayahs,
                         target_volume: info.petugasNames.length || 1,
                         satuan_volume: 'Petugas',
@@ -1880,11 +2161,13 @@ function penugasanWizard() {
             const currentHonor = assign.petugas.workload?.total_honor || 0;
             const addedHonor = (assign.target_volume || 0) * (assign.honor_per_satuan || 0);
             const total = currentHonor + addedHonor;
-            const persen = this.sbml > 0 ? Math.round((total / this.sbml) * 100) : 0;
+            const limit = (assign.petugas?.tipe === 'organik') ? this.sbmlOrganik : this.sbmlMitra;
+            const persen = limit > 0 ? Math.round((total / limit) * 100) : 0;
             return {
                 total: total,
+                limit: limit,
                 persen: persen,
-                is_aman: total <= this.sbml,
+                is_aman: total <= limit,
             };
         }
     }

@@ -1,0 +1,731 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\AlokasiKepka;
+use App\Models\MasterKegiatan;
+use App\Models\RencanaKegiatan;
+use App\Models\TimKerja;
+use App\Models\User;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\View\View;
+use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
+use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Style\Alignment;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+use Throwable;
+use Yajra\DataTables\Facades\DataTables;
+
+class RencanaKegiatanController extends Controller
+{
+    public function index(Request $request): View
+    {
+        $tahun = (int) $request->input('tahun', now()->year);
+        $tipe = $request->input('tipe', 'all');
+        if (! in_array($tipe, ['all', 'organik', 'mitra'], true)) {
+            $tipe = 'all';
+        }
+
+        $availableYears = collect([now()->year - 1, now()->year, now()->year + 1])
+            ->merge(RencanaKegiatan::query()->distinct()->pluck('tahun'))
+            ->merge(AlokasiKepka::query()->distinct()->pluck('tahun'))
+            ->map(fn ($y) => (int) $y)
+            ->unique()
+            ->sortDesc()
+            ->values();
+
+        // Urutkan berdasarkan Tim Kerja terlebih dahulu, lalu kronologis bulan Januari ke Desember
+        $rencanas = RencanaKegiatan::query()
+            ->leftJoin('tim_kerjas', 'rencana_kegiatans.tim_kerja_id', '=', 'tim_kerjas.id')
+            ->select('rencana_kegiatans.*')
+            ->withCount('users')
+            ->with('timKerja:id,nama')
+            ->where('rencana_kegiatans.tahun', $tahun)
+            ->orderByRaw('CASE WHEN tim_kerjas.nama IS NULL THEN 1 ELSE 0 END')
+            ->orderBy('tim_kerjas.nama')
+            ->orderBy('rencana_kegiatans.bulan_mulai')
+            ->orderBy('rencana_kegiatans.bulan_selesai')
+            ->orderBy('rencana_kegiatans.id')
+            ->get();
+
+        // Hitung total petugas yang sudah teralokasi di rencana kegiatan tahun berjalan
+        $totalPetugasCount = $this->buildAllocatedPetugasQuery($tahun, $tipe)->count();
+        $editableRencanaIds = $rencanas
+            ->filter(fn (RencanaKegiatan $r) => $this->canManageRencana($r))
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->values()
+            ->all();
+
+        return view('rencana-kegiatan.index', [
+            'tahun' => $tahun,
+            'tipe' => $tipe,
+            'availableYears' => $availableYears,
+            'rencanas' => $rencanas,
+            'totalPetugasCount' => $totalPetugasCount,
+            'editableRencanaIds' => $editableRencanaIds,
+        ]);
+    }
+
+    public function data(Request $request): JsonResponse
+    {
+        $tahun = (int) $request->input('tahun', now()->year);
+        $tipe = $request->input('tipe', 'all');
+        if (! in_array($tipe, ['all', 'organik', 'mitra'], true)) {
+            $tipe = 'all';
+        }
+
+        $query = $this->buildAllocatedPetugasQuery($tahun, $tipe)
+            ->select(['users.id', 'users.name', 'users.tipe', 'users.nip', 'users.tim_kerja_id'])
+            ->with([
+                'timKerja:id,nama',
+                'masterMitra:id,user_id,sobat_id',
+                'rencanaKegiatans' => fn ($q) => $q->where('tahun', $tahun)->select('rencana_kegiatans.id'),
+            ])
+            ->withCount([
+                'rencanaKegiatans as total_kegiatan' => fn ($q) => $q->where('tahun', $tahun),
+            ]);
+
+        return DataTables::eloquent($query)
+            ->filter(function ($q) use ($request) {
+                $search = trim((string) $request->input('search.value', ''));
+                if ($search !== '') {
+                    $q->where(function ($sq) use ($search) {
+                        $sq->where('users.name', 'like', "%{$search}%")
+                            ->orWhere('users.nip', 'like', "%{$search}%")
+                            ->orWhereHas('masterMitra', fn ($mq) => $mq->where('sobat_id', 'like', "%{$search}%"))
+                            ->orWhereHas('timKerja', fn ($tq) => $tq->where('nama', 'like', "%{$search}%"));
+                    });
+                }
+            })
+            ->orderColumn('name', 'users.name $1')
+            ->orderColumn('total_kegiatan', 'total_kegiatan $1')
+            ->addColumn('sub_label', function (User $user) {
+                if ($user->tipe === 'organik') {
+                    return $user->timKerja?->nama ?? 'Organik BPS';
+                }
+
+                return 'SOBAT: ' . ($user->masterMitra?->sobat_id ?? '-');
+            })
+            ->addColumn('involved_ids', function (User $user) {
+                return $user->rencanaKegiatans->pluck('id')->map(fn ($id) => (int) $id)->values()->all();
+            })
+            ->only(['id', 'name', 'tipe', 'sub_label', 'total_kegiatan', 'involved_ids'])
+            ->toJson();
+    }
+
+    public function wizard(Request $request): View
+    {
+        $tahun = (int) $request->input('tahun', now()->year);
+        $editRencana = null;
+
+        if ($request->filled('edit')) {
+            $editRencana = RencanaKegiatan::with('users:id,tipe')->findOrFail($request->integer('edit'));
+            abort_unless($this->canManageRencana($editRencana), 403, 'Anda hanya dapat mengedit rencana kegiatan milik tim Anda.');
+            $tahun = $editRencana->tahun;
+        }
+
+        $auth = Auth::user();
+        $isKatim = (bool) ($auth && $auth->hasRole('katim'));
+        $defaultTimKerjaId = $isKatim
+            ? ($auth->managedTimKerjaIds()[0] ?? $auth->tim_kerja_id)
+            : null;
+
+        $availableYears = collect([now()->year - 1, now()->year, now()->year + 1])
+            ->merge(RencanaKegiatan::query()->distinct()->pluck('tahun'))
+            ->merge(AlokasiKepka::query()->distinct()->pluck('tahun'))
+            ->map(fn ($y) => (int) $y)
+            ->unique()
+            ->sortDesc()
+            ->values();
+
+        $existingRencanas = RencanaKegiatan::query()
+            ->with('users:id,tipe')
+            ->orderByDesc('tahun')
+            ->orderBy('bulan_mulai')
+            ->orderBy('nama_kegiatan')
+            ->get()
+            ->map(fn (RencanaKegiatan $r) => [
+                'key' => 'rencana-' . $r->id,
+                'source_type' => 'rencana',
+                'nama_kegiatan' => $r->nama_kegiatan,
+                'tahun' => $r->tahun,
+                'bulan_mulai' => $r->bulan_mulai,
+                'bulan_selesai' => $r->bulan_selesai,
+                'periode_label' => $r->periode_label,
+                'tim_kerja_id' => $r->tim_kerja_id,
+                'mitra_ids' => $r->users->where('tipe', 'mitra')->pluck('id')->values()->all(),
+                'organik_ids' => $r->users->where('tipe', 'organik')->pluck('id')->values()->all(),
+                'petugas_count' => $r->users->count(),
+            ]);
+
+        $masterKegiatans = MasterKegiatan::query()
+            ->with(['periodes' => fn ($q) => $q->orderBy('tgl_mulai')])
+            ->orderByDesc('tahun')
+            ->orderBy('nama')
+            ->get()
+            ->map(function (MasterKegiatan $mk) {
+                $firstPeriode = $mk->periodes->first();
+                $lastPeriode = $mk->periodes->last();
+                $bulanMulai = $firstPeriode?->tgl_mulai ? (int) $firstPeriode->tgl_mulai->month : 1;
+                $bulanSelesai = $lastPeriode?->tgl_selesai ? (int) $lastPeriode->tgl_selesai->month : $bulanMulai;
+                if ($bulanSelesai < $bulanMulai) {
+                    $bulanSelesai = $bulanMulai;
+                }
+
+                return [
+                    'key' => 'master-' . $mk->id,
+                    'source_type' => 'master',
+                    'nama_kegiatan' => $mk->nama,
+                    'tahun' => (int) $mk->tahun,
+                    'bulan_mulai' => $bulanMulai,
+                    'bulan_selesai' => $bulanSelesai,
+                    'periode_label' => "Master {$mk->tahun}",
+                    'tim_kerja_id' => $mk->tim_kerja_id,
+                    'mitra_ids' => [],
+                    'organik_ids' => [],
+                    'petugas_count' => 0,
+                ];
+            });
+
+        $copySources = $existingRencanas->concat($masterKegiatans)->values();
+        $timKerjas = TimKerja::query()->orderBy('nama')->get(['id', 'nama']);
+
+        return view('rencana-kegiatan.wizard', [
+            'tahun' => $tahun,
+            'availableYears' => $availableYears,
+            'editRencana' => $editRencana,
+            'copySources' => $copySources,
+            'timKerjas' => $timKerjas,
+            'defaultTimKerjaId' => $defaultTimKerjaId,
+            'isKatim' => $isKatim,
+        ]);
+    }
+
+    public function wizardPetugasData(Request $request): JsonResponse
+    {
+        $tahun = (int) $request->input('tahun', now()->year);
+        $tipe = $request->input('tipe', 'mitra');
+        if (! in_array($tipe, ['mitra', 'organik'], true)) {
+            $tipe = 'mitra';
+        }
+
+        $selectedIds = collect($request->input('selected_ids', []))
+            ->map(fn ($id) => (int) $id)
+            ->filter(fn ($id) => $id > 0)
+            ->unique()
+            ->values()
+            ->all();
+
+        $query = $this->buildPetugasBaseQuery($tahun, $tipe)
+            ->select([
+                'users.id',
+                'users.name',
+                'users.tipe',
+                'users.nip',
+                'users.id_sobat',
+                'users.email',
+                'users.no_hp',
+                'users.jabatan',
+                'users.pangkat_golongan',
+                'users.alamat',
+                'users.tim_kerja_id',
+            ])
+            ->with([
+                'timKerja:id,nama',
+                'masterMitra:id,user_id,sobat_id,email,no_telp,alamat_kecamatan,alamat_desa,alamat_detail',
+            ]);
+
+        if (! empty($selectedIds)) {
+            $idList = implode(',', $selectedIds);
+            $query->orderByRaw("CASE WHEN users.id IN ({$idList}) THEN 0 ELSE 1 END");
+        }
+
+        return DataTables::eloquent($query)
+            ->filter(function ($q) use ($request, $tipe) {
+                $search = trim((string) $request->input('search.value', ''));
+                if ($search !== '') {
+                    $q->where(function ($sq) use ($search, $tipe) {
+                        $sq->where('users.name', 'like', "%{$search}%")
+                            ->orWhere('users.email', 'like', "%{$search}%")
+                            ->orWhere('users.no_hp', 'like', "%{$search}%");
+
+                        if ($tipe === 'organik') {
+                            $sq->orWhere('users.nip', 'like', "%{$search}%")
+                                ->orWhere('users.jabatan', 'like', "%{$search}%")
+                                ->orWhere('users.pangkat_golongan', 'like', "%{$search}%")
+                                ->orWhere('users.alamat', 'like', "%{$search}%")
+                                ->orWhereHas('timKerja', fn ($tq) => $tq->where('nama', 'like', "%{$search}%"));
+                        } else {
+                            $sq->orWhere('users.id_sobat', 'like', "%{$search}%")
+                                ->orWhereHas('masterMitra', function ($mq) use ($search) {
+                                    $mq->where('sobat_id', 'like', "%{$search}%")
+                                        ->orWhere('email', 'like', "%{$search}%")
+                                        ->orWhere('no_telp', 'like', "%{$search}%")
+                                        ->orWhere('alamat_kecamatan', 'like', "%{$search}%")
+                                        ->orWhere('alamat_desa', 'like', "%{$search}%");
+                                });
+                        }
+                    });
+                }
+            })
+            ->orderColumn('name', 'users.name $1')
+            ->addColumn('sobat_id', fn (User $u) => $u->masterMitra?->sobat_id ?? $u->id_sobat ?? '-')
+            ->addColumn('kontak_email', fn (User $u) => $u->tipe === 'mitra' ? ($u->masterMitra?->email ?? $u->email ?? '-') : ($u->email ?? '-'))
+            ->addColumn('kontak_hp', fn (User $u) => $u->tipe === 'mitra' ? ($u->masterMitra?->no_telp ?? $u->no_hp ?? '-') : ($u->no_hp ?? '-'))
+            ->addColumn('domisili_kecamatan', fn (User $u) => $u->masterMitra?->alamat_kecamatan ?? '-')
+            ->addColumn('domisili_desa', fn (User $u) => $u->masterMitra?->alamat_desa ?? '-')
+            ->addColumn('domisili_detail', fn (User $u) => $u->masterMitra?->alamat_detail ?? '')
+            ->addColumn('tim_kerja', fn (User $u) => $u->timKerja?->nama ?? '-')
+            ->only([
+                'id',
+                'name',
+                'tipe',
+                'nip',
+                'jabatan',
+                'pangkat_golongan',
+                'alamat',
+                'sobat_id',
+                'kontak_email',
+                'kontak_hp',
+                'domisili_kecamatan',
+                'domisili_desa',
+                'domisili_detail',
+                'tim_kerja',
+            ])
+            ->toJson();
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $validated = $this->validatePayload($request);
+        $timKerjaId = $this->resolveTimKerjaIdForActor($validated['tim_kerja_id'] ?? null);
+
+        $rencana = RencanaKegiatan::create([
+            'nama_kegiatan' => $validated['nama_kegiatan'],
+            'tahun' => $validated['tahun'],
+            'bulan_mulai' => $validated['bulan_mulai'],
+            'bulan_selesai' => $validated['bulan_selesai'],
+            'tim_kerja_id' => $timKerjaId,
+            'created_by' => Auth::id(),
+        ]);
+
+        $userIds = collect($validated['mitra_ids'] ?? [])
+            ->merge($validated['organik_ids'] ?? [])
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+
+        $rencana->users()->sync($userIds);
+
+        return redirect()
+            ->route('rencana-kegiatan.index', ['tahun' => $rencana->tahun])
+            ->with('success', "Rencana kegiatan \"{$rencana->nama_kegiatan}\" berhasil disimpan.");
+    }
+
+    public function update(Request $request, RencanaKegiatan $rencana): RedirectResponse
+    {
+        abort_unless($this->canManageRencana($rencana), 403, 'Anda hanya dapat mengubah rencana kegiatan milik tim Anda.');
+        $validated = $this->validatePayload($request);
+        $timKerjaId = $this->resolveTimKerjaIdForActor($validated['tim_kerja_id'] ?? null);
+
+        $rencana->update([
+            'nama_kegiatan' => $validated['nama_kegiatan'],
+            'tahun' => $validated['tahun'],
+            'bulan_mulai' => $validated['bulan_mulai'],
+            'bulan_selesai' => $validated['bulan_selesai'],
+            'tim_kerja_id' => $timKerjaId,
+        ]);
+
+        $userIds = collect($validated['mitra_ids'] ?? [])
+            ->merge($validated['organik_ids'] ?? [])
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+
+        $rencana->users()->sync($userIds);
+
+        return redirect()
+            ->route('rencana-kegiatan.index', ['tahun' => $rencana->tahun])
+            ->with('success', "Rencana kegiatan \"{$rencana->nama_kegiatan}\" berhasil diperbarui.");
+    }
+
+    public function destroy(RencanaKegiatan $rencana): RedirectResponse
+    {
+        abort_unless($this->canManageRencana($rencana), 403, 'Anda hanya dapat menghapus rencana kegiatan milik tim Anda.');
+        $tahun = $rencana->tahun;
+        $nama = $rencana->nama_kegiatan;
+        $rencana->delete();
+
+        return redirect()
+            ->route('rencana-kegiatan.index', ['tahun' => $tahun])
+            ->with('success', "Rencana kegiatan \"{$nama}\" berhasil dihapus.");
+    }
+
+    public function downloadTemplate(Request $request): StreamedResponse
+    {
+        abort_unless(Auth::user()?->hasRole('admin'), 403);
+
+        $tahun = (int) $request->input('tahun', now()->year);
+        $spreadsheet = new Spreadsheet();
+
+        // Sheet 1: Rencana_Kegiatan
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Rencana_Kegiatan');
+        $headers = [
+            'nama_kegiatan',
+            'tahun',
+            'bulan_mulai',
+            'bulan_selesai',
+            'tim_kerja_id',
+            'mitra_sobat_ids',
+            'organik_nips',
+        ];
+        $firstTimId = TimKerja::query()->orderBy('id')->value('id') ?? 1;
+        $samples = [
+            ['Pendataan Sakernas Februari', $tahun, 2, 2, $firstTimId, '330722010001, 330722010002', '199001012015031001'],
+            ['Survei Ekonomi Pertanian (SEP)', $tahun, 6, 7, $firstTimId, '', '199001012015031001, 199205122018022002'],
+        ];
+        $this->populateSheet($sheet, $headers, $samples, 'FFE0F2FE', 'FF0369A1');
+
+        // Sheet 2: Master_Tim_Kerja
+        $timSheet = $spreadsheet->createSheet();
+        $timSheet->setTitle('Master_Tim_Kerja');
+        $timRows = TimKerja::query()
+            ->orderBy('id')
+            ->get(['id', 'nama', 'ketua_tim'])
+            ->map(fn (TimKerja $t) => [$t->id, $t->nama, $t->ketua_tim ?? '-'])
+            ->all();
+        $this->populateSheet($timSheet, ['tim_kerja_id', 'nama_tim_kerja', 'ketua_tim'], $timRows, 'FFD1FAE5', 'FF047857');
+
+        // Sheet 3: Referensi_Petugas
+        $petugasSheet = $spreadsheet->createSheet();
+        $petugasSheet->setTitle('Referensi_Petugas');
+        $organikRows = User::query()
+            ->where('tipe', 'organik')
+            ->with('timKerja:id,nama')
+            ->orderBy('name')
+            ->get(['name', 'nip', 'tim_kerja_id'])
+            ->map(fn (User $u) => ['organik', $u->nip ?: '-', $u->name, $u->timKerja?->nama ?? 'Organik BPS']);
+        $mitraRows = User::query()
+            ->where('tipe', 'mitra')
+            ->with('masterMitra:id,user_id,sobat_id,alamat_kecamatan')
+            ->orderBy('name')
+            ->get(['name', 'id_sobat'])
+            ->map(fn (User $u) => ['mitra', $u->masterMitra?->sobat_id ?? $u->id_sobat ?? '-', $u->name, $u->masterMitra?->alamat_kecamatan ?? '-']);
+        $this->populateSheet(
+            $petugasSheet,
+            ['tipe', 'kode_identitas (SOBAT_ID / NIP)', 'nama_petugas', 'keterangan'],
+            $organikRows->concat($mitraRows)->values()->all(),
+            'FFE0E7FF',
+            'FF4338CA'
+        );
+
+        $spreadsheet->setActiveSheetIndex(0);
+        $filename = "template_rencana_kegiatan_{$tahun}.xlsx";
+
+        return response()->streamDownload(function () use ($spreadsheet) {
+            $writer = new Xlsx($spreadsheet);
+            $writer->save('php://output');
+        }, $filename, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ]);
+    }
+
+    public function importExcel(Request $request): RedirectResponse
+    {
+        abort_unless(Auth::user()?->hasRole('admin'), 403);
+
+        $request->validate([
+            'file' => ['required', 'file', 'mimes:xlsx,xls', 'max:10240'],
+        ], [
+            'file.required' => 'Pilih file Excel (.xlsx / .xls) terlebih dahulu.',
+            'file.mimes' => 'Format file harus .xlsx atau .xls.',
+        ]);
+
+        try {
+            $spreadsheet = IOFactory::load($request->file('file')->getRealPath());
+        } catch (Throwable $e) {
+            return back()->with('error', 'Gagal membaca file Excel: ' . $e->getMessage());
+        }
+
+        $sheet = $spreadsheet->getSheetByName('Rencana_Kegiatan') ?? $spreadsheet->getActiveSheet();
+        $rows = $sheet->toArray(null, true, true, true);
+        if (count($rows) < 2) {
+            return back()->with('error', 'File Excel kosong atau tidak memiliki baris data.');
+        }
+
+        $headerRow = array_shift($rows);
+        $colMap = [];
+        foreach ($headerRow as $col => $val) {
+            $key = strtolower(trim((string) $val));
+            if ($key !== '') {
+                $colMap[$key] = $col;
+            }
+        }
+
+        if (! isset($colMap['nama_kegiatan'])) {
+            return back()->with('error', 'Kolom "nama_kegiatan" tidak ditemukan pada baris header.');
+        }
+
+        $timById = TimKerja::query()->pluck('id', 'id')->all();
+        $timByName = TimKerja::query()->get(['id', 'nama'])->mapWithKeys(fn ($t) => [strtolower(trim($t->nama)) => (int) $t->id])->all();
+
+        $mitraUsers = User::query()->where('tipe', 'mitra')->with('masterMitra:id,user_id,sobat_id')->get(['id', 'name', 'id_sobat']);
+        $mitraLookup = [];
+        foreach ($mitraUsers as $u) {
+            if ($u->masterMitra?->sobat_id) {
+                $mitraLookup[strtolower(trim((string) $u->masterMitra->sobat_id))] = (int) $u->id;
+            }
+            if ($u->id_sobat) {
+                $mitraLookup[strtolower(trim((string) $u->id_sobat))] = (int) $u->id;
+            }
+            $mitraLookup[strtolower(trim((string) $u->name))] = (int) $u->id;
+        }
+
+        $organikUsers = User::query()->where('tipe', 'organik')->get(['id', 'name', 'nip', 'nip_lama']);
+        $organikLookup = [];
+        foreach ($organikUsers as $u) {
+            if ($u->nip) {
+                $organikLookup[strtolower(trim((string) $u->nip))] = (int) $u->id;
+            }
+            if ($u->nip_lama) {
+                $organikLookup[strtolower(trim((string) $u->nip_lama))] = (int) $u->id;
+            }
+            $organikLookup[strtolower(trim((string) $u->name))] = (int) $u->id;
+        }
+
+        $importedCount = 0;
+        $totalAssignedUsers = 0;
+        $targetTahun = (int) $request->input('tahun', now()->year);
+
+        DB::transaction(function () use (
+            $rows,
+            $colMap,
+            $timById,
+            $timByName,
+            $mitraLookup,
+            $organikLookup,
+            &$importedCount,
+            &$totalAssignedUsers,
+            &$targetTahun
+        ) {
+            foreach ($rows as $row) {
+                $nama = trim((string) ($row[$colMap['nama_kegiatan']] ?? ''));
+                if ($nama === '') {
+                    continue;
+                }
+
+                $tahun = isset($colMap['tahun']) && is_numeric($row[$colMap['tahun']] ?? null)
+                    ? (int) $row[$colMap['tahun']]
+                    : (int) now()->year;
+                $bulanMulai = isset($colMap['bulan_mulai']) && is_numeric($row[$colMap['bulan_mulai']] ?? null)
+                    ? max(1, min(12, (int) $row[$colMap['bulan_mulai']]))
+                    : 1;
+                $bulanSelesai = isset($colMap['bulan_selesai']) && is_numeric($row[$colMap['bulan_selesai']] ?? null)
+                    ? max($bulanMulai, min(12, (int) $row[$colMap['bulan_selesai']]))
+                    : $bulanMulai;
+
+                $timKerjaId = null;
+                if (isset($colMap['tim_kerja_id'])) {
+                    $rawTim = trim((string) ($row[$colMap['tim_kerja_id']] ?? ''));
+                    if ($rawTim !== '') {
+                        if (is_numeric($rawTim) && isset($timById[(int) $rawTim])) {
+                            $timKerjaId = (int) $rawTim;
+                        } elseif (isset($timByName[strtolower($rawTim)])) {
+                            $timKerjaId = $timByName[strtolower($rawTim)];
+                        }
+                    }
+                }
+
+                $rencana = RencanaKegiatan::updateOrCreate(
+                    ['nama_kegiatan' => $nama, 'tahun' => $tahun],
+                    [
+                        'bulan_mulai' => $bulanMulai,
+                        'bulan_selesai' => $bulanSelesai,
+                        'tim_kerja_id' => $timKerjaId,
+                        'created_by' => Auth::id(),
+                    ]
+                );
+
+                $userIds = [];
+                if (isset($colMap['mitra_sobat_ids'])) {
+                    $tokens = preg_split('/[,;\r\n]+/', (string) ($row[$colMap['mitra_sobat_ids']] ?? '')) ?: [];
+                    foreach ($tokens as $tok) {
+                        $key = strtolower(trim($tok));
+                        if ($key !== '' && isset($mitraLookup[$key])) {
+                            $userIds[] = $mitraLookup[$key];
+                        }
+                    }
+                }
+
+                if (isset($colMap['organik_nips'])) {
+                    $tokens = preg_split('/[,;\r\n]+/', (string) ($row[$colMap['organik_nips']] ?? '')) ?: [];
+                    foreach ($tokens as $tok) {
+                        $key = strtolower(trim($tok));
+                        if ($key !== '' && isset($organikLookup[$key])) {
+                            $userIds[] = $organikLookup[$key];
+                        }
+                    }
+                }
+
+                $userIds = array_values(array_unique($userIds));
+                $rencana->users()->sync($userIds);
+
+                $importedCount++;
+                $totalAssignedUsers += count($userIds);
+                $targetTahun = $tahun;
+            }
+        });
+
+        if ($importedCount === 0) {
+            return back()->with('error', 'Tidak ada baris rencana kegiatan yang valid untuk diimpor.');
+        }
+
+        return redirect()
+            ->route('rencana-kegiatan.index', ['tahun' => $targetTahun])
+            ->with('success', "Berhasil mengimpor {$importedCount} rencana kegiatan dengan {$totalAssignedUsers} alokasi petugas.");
+    }
+
+    private function populateSheet($sheet, array $headers, array $rows, string $headerFillHex, string $headerFontHex): void
+    {
+        foreach ($headers as $idx => $header) {
+            $col = Coordinate::stringFromColumnIndex($idx + 1);
+            $sheet->setCellValue("{$col}1", $header);
+        }
+
+        $lastCol = Coordinate::stringFromColumnIndex(count($headers));
+        $sheet->getStyle("A1:{$lastCol}1")->applyFromArray([
+            'font' => ['bold' => true, 'color' => ['argb' => $headerFontHex], 'size' => 11],
+            'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['argb' => $headerFillHex]],
+            'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER],
+        ]);
+        $sheet->getRowDimension(1)->setRowHeight(24);
+
+        $rowNum = 2;
+        foreach ($rows as $row) {
+            foreach ($row as $idx => $val) {
+                $col = Coordinate::stringFromColumnIndex($idx + 1);
+                $sheet->setCellValue("{$col}{$rowNum}", $val);
+            }
+            $rowNum++;
+        }
+
+        for ($i = 1; $i <= count($headers); $i++) {
+            $col = Coordinate::stringFromColumnIndex($i);
+            $sheet->getColumnDimension($col)->setAutoSize(true);
+        }
+    }
+
+    private function resolveTimKerjaIdForActor(?int $requestedTimId): ?int
+    {
+        $user = Auth::user();
+        if ($user && $user->hasRole('katim')) {
+            $managedIds = $user->managedTimKerjaIds();
+            if ($requestedTimId && in_array($requestedTimId, $managedIds, true)) {
+                return $requestedTimId;
+            }
+
+            return $managedIds[0] ?? ($user->tim_kerja_id ? (int) $user->tim_kerja_id : null);
+        }
+
+        return $requestedTimId;
+    }
+
+    private function canManageRencana(RencanaKegiatan $rencana, ?User $user = null): bool
+    {
+        $user ??= Auth::user();
+        if (! $user) {
+            return false;
+        }
+
+        if ($user->hasRole('admin')) {
+            return true;
+        }
+
+        if ($user->hasRole('katim')) {
+            $managedIds = $user->managedTimKerjaIds();
+            if ($rencana->tim_kerja_id !== null) {
+                return in_array((int) $rencana->tim_kerja_id, $managedIds, true);
+            }
+
+            return (int) $rencana->created_by === (int) $user->id;
+        }
+
+        return false;
+    }
+
+    private function buildAllocatedPetugasQuery(int $tahun, string $tipe)
+    {
+        $query = User::query()->whereHas('rencanaKegiatans', fn ($rq) => $rq->where('tahun', $tahun));
+
+        if ($tipe === 'organik') {
+            $query->where('users.tipe', 'organik');
+        } elseif ($tipe === 'mitra') {
+            $query->where('users.tipe', 'mitra');
+        }
+
+        return $query;
+    }
+
+    private function buildPetugasBaseQuery(int $tahun, string $tipe)
+    {
+        $hasKepkaForYear = AlokasiKepka::query()->where('tahun', $tahun)->exists();
+
+        $usersQuery = User::query();
+
+        if ($tipe === 'organik') {
+            $usersQuery->where('users.tipe', 'organik');
+        } elseif ($tipe === 'mitra') {
+            $usersQuery->where('users.tipe', 'mitra');
+            if ($hasKepkaForYear) {
+                $usersQuery->where(function ($q) use ($tahun) {
+                    $q->whereHas('masterMitra.alokasiKepkas', fn ($aq) => $aq->where('tahun', $tahun))
+                        ->orWhereHas('rencanaKegiatans', fn ($rq) => $rq->where('tahun', $tahun));
+                });
+            }
+        } else {
+            $usersQuery->where(function ($q) use ($tahun, $hasKepkaForYear) {
+                $q->where('users.tipe', 'organik')
+                    ->orWhere(function ($mq) use ($tahun, $hasKepkaForYear) {
+                        $mq->where('users.tipe', 'mitra');
+                        if ($hasKepkaForYear) {
+                            $mq->where(function ($sub) use ($tahun) {
+                                $sub->whereHas('masterMitra.alokasiKepkas', fn ($aq) => $aq->where('tahun', $tahun))
+                                    ->orWhereHas('rencanaKegiatans', fn ($rq) => $rq->where('tahun', $tahun));
+                            });
+                        }
+                    });
+            });
+        }
+
+        return $usersQuery;
+    }
+
+    private function validatePayload(Request $request): array
+    {
+        return $request->validate([
+            'nama_kegiatan' => ['required', 'string', 'max:255'],
+            'tahun' => ['required', 'integer', 'min:2020', 'max:2100'],
+            'bulan_mulai' => ['required', 'integer', 'min:1', 'max:12'],
+            'bulan_selesai' => ['required', 'integer', 'min:1', 'max:12', 'gte:bulan_mulai'],
+            'tim_kerja_id' => ['nullable', 'integer', 'exists:tim_kerjas,id'],
+            'mitra_ids' => ['nullable', 'array'],
+            'mitra_ids.*' => ['integer', 'exists:users,id'],
+            'organik_ids' => ['nullable', 'array'],
+            'organik_ids.*' => ['integer', 'exists:users,id'],
+        ], [
+            'nama_kegiatan.required' => 'Nama kegiatan wajib diisi.',
+            'bulan_selesai.gte' => 'Bulan selesai tidak boleh lebih awal dari bulan mulai.',
+        ]);
+    }
+}

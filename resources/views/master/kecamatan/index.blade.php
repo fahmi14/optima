@@ -45,7 +45,7 @@
     </div>
 
     <div x-show="openAdd" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-        <div @click.away="openAdd = false" class="bg-white rounded-2xl max-w-md w-full p-6 space-y-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 space-y-4">
             <h3 class="text-sm font-bold text-slate-800">Tambah Kecamatan</h3>
             <form method="POST" action="{{ route('kecamatan.store') }}" class="space-y-3 text-xs">
                 @csrf
@@ -60,7 +60,7 @@
     </div>
 
     <div x-show="editKec" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-        <div @click.away="editKec = null" class="bg-white rounded-2xl max-w-md w-full p-6 space-y-4" x-if="editKec">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 space-y-4" x-if="editKec">
             <h3 class="text-sm font-bold text-slate-800">Edit Kecamatan</h3>
             <form method="POST" :action="'/master/kecamatan/' + editKec.id" class="space-y-3 text-xs">
                 @csrf @method('PUT')

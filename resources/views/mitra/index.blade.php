@@ -61,7 +61,6 @@
                         <th class="py-3.5 px-4">Domisili (Kec / Desa)</th>
                         <th class="py-3.5 px-4">Pendidikan &amp; Pekerjaan</th>
                         <th class="py-3.5 px-4">KLDI Lain</th>
-                        <th class="py-3.5 px-4">Beban Jam Kerja</th>
                         <th class="py-3.5 px-5 text-right">Aksi</th>
                     </tr>
                 </thead>
@@ -97,19 +96,6 @@
                                     <p class="text-[10px] text-slate-400 mt-1 max-w-[140px] truncate" title="{{ $m->nama_kldi }}">{{ $m->nama_kldi }}</p>
                                 @endif
                             </td>
-                            <td class="py-3.5 px-4 min-w-[150px]">
-                                @if($w)
-                                    <div class="flex items-center justify-between text-[11px] mb-1">
-                                        <span class="font-bold text-slate-700">{{ $w['total_jam'] ?? $w['total_poin'] }} Jam</span>
-                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border {{ $w['badge_class'] }}">{{ $w['status'] }}</span>
-                                    </div>
-                                    <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                                        <div class="h-full {{ $w['bar_class'] }}" style="width: {{ $w['bar_persen'] }}%"></div>
-                                    </div>
-                                @else
-                                    <span class="text-slate-400 italic text-[11px]">-</span>
-                                @endif
-                            </td>
                             <td class="py-3.5 px-5 text-right space-x-1.5 whitespace-nowrap">
                                 <button @click="detailMitra = {{ $m->toJson() }}" class="px-3 py-1.5 text-xs font-semibold bg-sky-50 text-sky-700 hover:bg-sky-100 rounded-xl transition cursor-pointer">Detail</button>
                                 <button @click="editMitra = {{ $m->toJson() }}" class="px-3 py-1.5 text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 rounded-xl transition cursor-pointer">Edit</button>
@@ -137,7 +123,7 @@
 
     <!-- Modal Detail Mitra KEPKA (Lega & Kalem) -->
     <div x-show="detailMitra" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4 sm:p-6 transition-all">
-        <div @click.away="detailMitra = null" class="bg-white rounded-3xl max-w-2xl w-full p-6 sm:p-8 space-y-6 max-h-[92vh] overflow-y-auto shadow-2xl border border-slate-100" x-if="detailMitra">
+        <div class="bg-white rounded-3xl max-w-2xl w-full p-6 sm:p-8 space-y-6 max-h-[92vh] overflow-y-auto shadow-2xl border border-slate-100" x-if="detailMitra">
             <div class="flex items-start justify-between border-b border-slate-100 pb-4">
                 <div class="space-y-1">
                     <span class="inline-block px-3 py-1 text-[10px] font-bold rounded-lg bg-sky-50 text-sky-700 border border-sky-100">Profil Mitra KEPKA</span>
@@ -169,7 +155,7 @@
 
     <!-- Modal Tambah Mitra (Lega & Kalem) -->
     <div x-show="openAdd" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4 sm:p-6 transition-all">
-        <div @click.away="openAdd = false" class="bg-white rounded-3xl max-w-xl w-full p-6 sm:p-8 space-y-6 max-h-[92vh] overflow-y-auto shadow-2xl border border-slate-100">
+        <div class="bg-white rounded-3xl max-w-xl w-full p-6 sm:p-8 space-y-6 max-h-[92vh] overflow-y-auto shadow-2xl border border-slate-100">
             <div class="flex items-start justify-between border-b border-slate-100 pb-3">
                 <div>
                     <span class="inline-block px-3 py-1 text-[10px] font-bold rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-100">Entri Baru</span>
@@ -226,7 +212,7 @@
 
     <!-- Modal Edit Mitra -->
     <div x-show="editMitra" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4 sm:p-6 transition-all">
-        <div @click.away="editMitra = null" class="bg-white rounded-3xl max-w-xl w-full p-6 sm:p-8 space-y-6 max-h-[92vh] overflow-y-auto shadow-2xl border border-slate-100" x-if="editMitra">
+        <div class="bg-white rounded-3xl max-w-xl w-full p-6 sm:p-8 space-y-6 max-h-[92vh] overflow-y-auto shadow-2xl border border-slate-100" x-if="editMitra">
             <div class="flex items-start justify-between border-b border-slate-100 pb-3">
                 <div>
                     <span class="inline-block px-3 py-1 text-[10px] font-bold rounded-lg bg-sky-50 text-sky-700 border border-sky-100">Perbarui</span>
@@ -280,7 +266,7 @@
 
     <!-- Modal Import KEPKA (Lega & Kalem) -->
     <div x-show="openImport" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4 sm:p-6 transition-all">
-        <div @click.away="openImport = false" class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 space-y-6 shadow-2xl border border-slate-100">
+        <div class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 space-y-6 shadow-2xl border border-slate-100">
             <div class="flex items-start justify-between border-b border-slate-100 pb-3">
                 <div>
                     <span class="inline-block px-3 py-1 text-[10px] font-bold rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-100">Import KEPKA</span>

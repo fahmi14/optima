@@ -11,10 +11,11 @@ use Illuminate\Http\Request;
 
 class ChatController extends Controller
 {
-    public function users(): JsonResponse
+    public function users(Request $request): JsonResponse
     {
         $auth = auth()->user();
         $authId = $auth->id;
+        $search = trim((string) $request->query('search', ''));
 
         $unreadCounts = ChatMessage::selectRaw('sender_id, COUNT(*) as total')
             ->where('receiver_id', $authId)
@@ -76,24 +77,61 @@ class ChatController extends Controller
             ];
         })->sortByDesc('last_ts')->values();
 
-        $users = User::where('id', '!=', $authId)
-            ->orderBy('name')
+        $chattedPartnerIds = array_keys($lastByPartner);
+
+        $usersQuery = User::where('id', '!=', $authId);
+        if ($search !== '') {
+            $usersQuery->where(function ($q) use ($search) {
+                $q->where('name', 'like', "%{$search}%")
+                    ->orWhere('username', 'like', "%{$search}%");
+            })->limit(25);
+        } elseif (!empty($chattedPartnerIds)) {
+            $usersQuery->whereIn('id', $chattedPartnerIds);
+        } else {
+            $usersQuery->whereRaw('1 = 0');
+        }
+
+        $users = $usersQuery->orderBy('name')
             ->get()
             ->map(function (User $u) use ($unreadCounts, $lastByPartner, $authId) {
                 $last = $lastByPartner[$u->id] ?? null;
+                $needsReply = $last && $last->sender_id !== $authId && $last->resolved_at === null;
+
                 return [
                     'id' => $u->id,
                     'name' => $u->name,
                     'role_label' => $u->roleLabel(),
                     'unread' => (int) ($unreadCounts[$u->id] ?? 0),
-                    'last_message' => $last ? (($last->sender_id === $authId ? 'Anda: ' : '') . $last->message) : 'Belum ada percakapan',
+                    'needs_reply' => $needsReply,
+                    'last_message' => $last ? (($last->sender_id === $authId ? 'Anda: ' : '') . $last->message) : 'Mulai percakapan baru',
                     'last_time' => $last ? $this->formatChatTime($last->created_at) : '',
                     'is_today' => $last ? $last->created_at->isToday() : false,
                     'last_ts' => $last ? $last->created_at->timestamp : 0,
+                    'last_msg_id' => $last ? $last->id : 0,
                 ];
             })
             ->sortByDesc('last_ts')
             ->values();
+
+        // Daftar pengirim yang belum dibalas / belum diselesaikan (untuk notifikasi tampilan & suara)
+        $pendingSenders = [];
+        if (!empty($chattedPartnerIds)) {
+            $partnerUsers = User::whereIn('id', $chattedPartnerIds)->get(['id', 'name'])->keyBy('id');
+            foreach ($lastByPartner as $partnerId => $last) {
+                if ($last->sender_id !== $authId && $last->resolved_at === null) {
+                    $pUser = $partnerUsers->get($partnerId);
+                    if ($pUser) {
+                        $pendingSenders[] = [
+                            'id' => $pUser->id,
+                            'name' => $pUser->name,
+                            'last_message' => $last->message,
+                            'last_time' => $this->formatChatTime($last->created_at),
+                            'last_msg_id' => $last->id,
+                        ];
+                    }
+                }
+            }
+        }
 
         return response()->json([
             'general' => [
@@ -104,6 +142,7 @@ class ChatController extends Controller
             'teams' => $teams,
             'users' => $users,
             'total_unread' => (int) $unreadCounts->sum(),
+            'pending_senders' => $pendingSenders,
         ]);
     }
 
@@ -195,6 +234,25 @@ class ChatController extends Controller
                 'time' => $chat->created_at->format('H:i'),
             ],
         ]);
+    }
+
+    public function resolve(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'partner_id' => ['required', 'integer', 'exists:users,id'],
+        ]);
+
+        $authId = auth()->id();
+
+        ChatMessage::where('sender_id', (int) $data['partner_id'])
+            ->where('receiver_id', $authId)
+            ->whereNull('resolved_at')
+            ->update([
+                'resolved_at' => now(),
+                'read_at' => now(),
+            ]);
+
+        return response()->json(['ok' => true]);
     }
 
     private function formatChatTime(Carbon $dt): string

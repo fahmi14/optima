@@ -112,7 +112,7 @@
 
     <!-- Modal Tambah Pengguna -->
     <div x-show="openAdd" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4 sm:p-6 transition-all">
-        <div @click.away="openAdd = false" class="bg-white rounded-3xl max-w-xl w-full p-6 sm:p-8 space-y-6 max-h-[92vh] overflow-y-auto shadow-2xl border border-slate-100">
+        <div class="bg-white rounded-3xl max-w-xl w-full p-6 sm:p-8 space-y-6 max-h-[92vh] overflow-y-auto shadow-2xl border border-slate-100">
             <div class="flex items-start justify-between gap-3 pb-3 border-b border-slate-100">
                 <div>
                     <span class="inline-block px-3 py-1 text-[10px] font-bold rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-100">Pengguna Baru</span>
@@ -208,7 +208,7 @@
 
     <!-- Modal Edit Pengguna -->
     <div x-show="editUser" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4 sm:p-6 transition-all">
-        <div @click.away="editUser = null" class="bg-white rounded-3xl max-w-xl w-full p-6 sm:p-8 space-y-6 max-h-[92vh] overflow-y-auto shadow-2xl border border-slate-100" x-if="editUser">
+        <div class="bg-white rounded-3xl max-w-xl w-full p-6 sm:p-8 space-y-6 max-h-[92vh] overflow-y-auto shadow-2xl border border-slate-100" x-if="editUser">
             <div class="flex items-start justify-between gap-3 pb-3 border-b border-slate-100">
                 <div>
                     <span class="inline-block px-3 py-1 text-[10px] font-bold rounded-lg bg-sky-50 text-sky-700 border border-sky-100">Perbarui</span>
@@ -304,7 +304,7 @@
 
     <!-- Modal Import Organik -->
     <div x-show="openImportOrganik" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-        <div @click.away="openImportOrganik = false" class="bg-white rounded-2xl max-w-md w-full p-6 space-y-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 space-y-4">
             <h3 class="text-sm font-bold text-slate-800">Import Master Pegawai Organik</h3>
             <p class="text-xs text-slate-500">Unduh template Excel terlebih dahulu agar format kolom sesuai (`nip`, `nama_lengkap`, `email`, `jabatan`, `nama_tim_kerja`, `kapasitas_maks_poin`, `password_default`).</p>
             <a href="{{ route('user.template.organik') }}" class="inline-flex items-center gap-2 px-3 py-2 text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-xl hover:bg-emerald-100">
@@ -324,7 +324,7 @@
 
     <!-- Modal Import Mitra -->
     <div x-show="openImportMitra" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-        <div @click.away="openImportMitra = false" class="bg-white rounded-2xl max-w-md w-full p-6 space-y-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 space-y-4">
             <h3 class="text-sm font-bold text-slate-800">Import Master Mitra Statistik (SOBAT)</h3>
             <p class="text-xs text-slate-500">Unduh template Excel (`id_sobat`, `nama_mitra`, `email_atau_username`, `no_hp`, `kecamatan_domisili`, `kapasitas_maks_poin`).</p>
             <a href="{{ route('user.template.mitra') }}" class="inline-flex items-center gap-2 px-3 py-2 text-xs font-semibold bg-sky-50 text-sky-700 border border-sky-200 rounded-xl hover:bg-sky-100">

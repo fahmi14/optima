@@ -4,22 +4,35 @@
     @open-chat.window="openWindow()"
 >
     <!-- Right-Edge Floating Toggle Pill (when drawer closed) -->
-    <button
-        type="button"
-        x-show="!isOpen"
-        @click="openWindow()"
-        class="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 px-4 py-2.5 bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 text-xs font-bold rounded-full shadow-lg transition cursor-pointer"
-    >
-        <span class="w-6 h-6 rounded-full bg-orange-500 text-white flex items-center justify-center">
-            <i data-lucide="message-circle" class="w-3.5 h-3.5"></i>
-        </span>
-        <span>Chat</span>
-        <span
-            x-show="totalUnread > 0"
-            x-text="totalUnread > 99 ? '99+' : totalUnread"
-            class="px-1.5 py-0.5 text-[10px] font-bold bg-rose-500 text-white rounded-full"
-        ></span>
-    </button>
+    <div x-show="!isOpen" class="fixed bottom-5 right-5 z-40 flex flex-col items-end gap-2">
+        <button
+            type="button"
+            x-show="pendingSenders.length > 0"
+            x-cloak
+            @click="openFirstPending()"
+            class="inline-flex items-center gap-2 px-3.5 py-2 bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 text-[11px] font-bold rounded-2xl shadow-lg transition cursor-pointer max-w-[280px]"
+            title="Klik untuk membuka pesan yang belum dibalas"
+        >
+            <span class="w-2 h-2 rounded-full bg-rose-500 animate-ping shrink-0"></span>
+            <span class="truncate" x-text="'Pesan dari ' + pendingSenders.map(p => p.name).join(', ')"></span>
+        </button>
+
+        <button
+            type="button"
+            @click="openWindow()"
+            class="inline-flex items-center gap-2 px-4 py-2.5 bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 text-xs font-bold rounded-full shadow-lg transition cursor-pointer"
+        >
+            <span class="w-6 h-6 rounded-full bg-orange-500 text-white flex items-center justify-center">
+                <i data-lucide="message-circle" class="w-3.5 h-3.5"></i>
+            </span>
+            <span>Chat</span>
+            <span
+                x-show="totalUnread > 0 || pendingSenders.length > 0"
+                x-text="(totalUnread || pendingSenders.length) > 99 ? '99+' : (totalUnread || pendingSenders.length)"
+                class="px-1.5 py-0.5 text-[10px] font-bold bg-rose-500 text-white rounded-full"
+            ></span>
+        </button>
+    </div>
 
     <!-- Right-Side Docked Chat Drawer (Shopee-style) -->
     <aside
@@ -65,7 +78,8 @@
                     <input
                         type="text"
                         x-model="userSearch"
-                        placeholder="Cari nama tim atau pegawai"
+                        @input.debounce.300ms="fetchUsers()"
+                        placeholder="Cari nama untuk chat baru..."
                         class="w-full pl-8 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-700 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-orange-400"
                     >
                 </div>
@@ -98,6 +112,23 @@
                     <option value="unread">Belum Dibaca</option>
                 </select>
                 <span x-show="totalUnread > 0" class="text-[11px] font-semibold text-rose-600" x-text="totalUnread + ' belum dibaca'"></span>
+            </div>
+
+            <!-- Banner Notifikasi Pesan Belum Dibalas -->
+            <div x-show="pendingSenders.length > 0" x-cloak class="px-4 py-2 bg-amber-50 border-b border-amber-200/80 space-y-1 shrink-0">
+                <p class="text-[10px] font-bold text-amber-800 uppercase tracking-wider">Pesan Belum Dibalas:</p>
+                <div class="flex flex-wrap gap-1">
+                    <template x-for="p in pendingSenders" :key="'pend-' + p.id">
+                        <button
+                            type="button"
+                            @click="openPendingUser(p)"
+                            class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white border border-amber-300 text-[10px] font-bold text-amber-900 hover:bg-amber-100 cursor-pointer"
+                        >
+                            <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
+                            <span x-text="p.name"></span>
+                        </button>
+                    </template>
+                </div>
             </div>
 
             <!-- Conversation List -->
@@ -154,7 +185,10 @@
                             </div>
                             <div class="flex items-center justify-between gap-2 mt-0.5">
                                 <p class="text-[11px] text-slate-500 truncate" x-text="u.last_message"></p>
-                                <span x-show="u.unread > 0" x-text="u.unread" class="px-1.5 py-0.5 text-[10px] font-bold bg-orange-500 text-white rounded-full shrink-0"></span>
+                                <div class="flex items-center gap-1 shrink-0">
+                                    <span x-show="u.needs_reply" class="px-1.5 py-0.5 text-[9px] font-bold bg-amber-100 text-amber-800 border border-amber-200 rounded-full">Belum dibalas</span>
+                                    <span x-show="u.unread > 0" x-text="u.unread" class="px-1.5 py-0.5 text-[10px] font-bold bg-orange-500 text-white rounded-full"></span>
+                                </div>
                             </div>
                         </div>
                     </button>
@@ -179,9 +213,21 @@
                         <p class="text-[10px] text-slate-400 truncate" x-text="roomSubtitle()"></p>
                     </div>
                 </div>
-                <button type="button" @click="isOpen = false" class="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg cursor-pointer">
-                    <i data-lucide="chevrons-right" class="w-4 h-4"></i>
-                </button>
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <button
+                        type="button"
+                        x-show="activeRoom === 'private'"
+                        @click="markAsDone()"
+                        class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[10px] font-bold transition cursor-pointer"
+                        title="Tandai sudah dikerjakan agar notifikasi & suara berhenti"
+                    >
+                        <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i>
+                        <span>Sudah Dikerjakan</span>
+                    </button>
+                    <button type="button" @click="isOpen = false" class="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg cursor-pointer">
+                        <i data-lucide="chevrons-right" class="w-4 h-4"></i>
+                    </button>
+                </div>
             </div>
 
             <!-- Messages -->
@@ -227,13 +273,17 @@
         return {
             isOpen: false,
             activeRoom: null, // null | 'general' | 'team' | 'private'
-            timeTab: 'all',   // 'today' | 'all'
+            timeTab: 'today', // 'today' | 'all'
             filterCategory: 'all', // 'all' | 'general' | 'team' | 'private'
             readFilter: 'all',     // 'all' | 'unread'
             userSearch: '',
             generalInfo: { last_message: 'Grup diskusi seluruh tim & mitra', last_time: '', is_today: false },
             teams: [],
             users: [],
+            pendingSenders: [],
+            lastKnownMsgId: 0,
+            lastSoundAt: 0,
+            audioCtx: null,
             selectedTeam: null,
             selectedUser: null,
             messages: [],
@@ -242,6 +292,18 @@
             totalUnread: 0,
 
             init() {
+                const unlockAudio = () => {
+                    if (!this.audioCtx) {
+                        const Ctx = window.AudioContext || window.webkitAudioContext;
+                        if (Ctx) this.audioCtx = new Ctx();
+                    }
+                    if (this.audioCtx && this.audioCtx.state === 'suspended') {
+                        this.audioCtx.resume();
+                    }
+                };
+                window.addEventListener('click', unlockAudio, { once: true });
+                window.addEventListener('keydown', unlockAudio, { once: true });
+
                 this.fetchUsers();
                 setInterval(() => {
                     this.fetchUsers();
@@ -249,6 +311,54 @@
                         this.fetchMessages(false);
                     }
                 }, 4000);
+            },
+
+            playNotificationSound() {
+                try {
+                    const Ctx = window.AudioContext || window.webkitAudioContext;
+                    if (!Ctx) return;
+                    if (!this.audioCtx) this.audioCtx = new Ctx();
+                    if (this.audioCtx.state === 'suspended') {
+                        this.audioCtx.resume();
+                    }
+                    const now = this.audioCtx.currentTime;
+                    const playTone = (freq, startOffset, duration) => {
+                        const osc = this.audioCtx.createOscillator();
+                        const gain = this.audioCtx.createGain();
+                        osc.type = 'sine';
+                        osc.frequency.setValueAtTime(freq, now + startOffset);
+                        gain.gain.setValueAtTime(0.001, now + startOffset);
+                        gain.gain.exponentialRampToValueAtTime(0.18, now + startOffset + 0.02);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + startOffset + duration);
+                        osc.connect(gain);
+                        gain.connect(this.audioCtx.destination);
+                        osc.start(now + startOffset);
+                        osc.stop(now + startOffset + duration);
+                    };
+                    playTone(880, 0, 0.14);
+                    playTone(1174.66, 0.15, 0.22);
+                    this.lastSoundAt = Date.now();
+                } catch (e) {}
+            },
+
+            openFirstPending() {
+                if (this.pendingSenders.length === 0) {
+                    this.openWindow();
+                    return;
+                }
+                this.openPendingUser(this.pendingSenders[0]);
+            },
+
+            openPendingUser(p) {
+                this.isOpen = true;
+                const existing = this.users.find(u => u.id === p.id) || {
+                    id: p.id,
+                    name: p.name,
+                    role_label: '',
+                    unread: 0,
+                    needs_reply: true
+                };
+                this.openPrivate(existing);
             },
 
             roomTitle() {
@@ -327,7 +437,7 @@
                 if (!['all', 'private'].includes(this.filterCategory)) return [];
                 const q = this.userSearch.toLowerCase().trim();
                 return this.users.filter(u => {
-                    if (this.timeTab === 'today' && !u.is_today) return false;
+                    if (!q && this.timeTab === 'today' && !u.is_today) return false;
                     if (this.readFilter === 'unread' && u.unread <= 0) return false;
                     if (q && !u.name.toLowerCase().includes(q) && !u.role_label.toLowerCase().includes(q)) return false;
                     return true;
@@ -336,13 +446,48 @@
 
             async fetchUsers() {
                 try {
-                    const res = await fetch('{{ route('chat.users') }}', { headers: { 'Accept': 'application/json' } });
+                    const q = this.userSearch.trim();
+                    const url = '{{ route('chat.users') }}' + (q ? ('?search=' + encodeURIComponent(q)) : '');
+                    const res = await fetch(url, { headers: { 'Accept': 'application/json' } });
                     if (!res.ok) return;
                     const data = await res.json();
                     if (data.general) this.generalInfo = data.general;
                     this.teams = data.teams || [];
                     this.users = data.users || [];
                     this.totalUnread = data.total_unread || 0;
+                    this.pendingSenders = data.pending_senders || [];
+
+                    const maxPendingMsgId = this.pendingSenders.reduce((m, p) => Math.max(m, Number(p.last_msg_id || 0)), 0);
+                    if (maxPendingMsgId > this.lastKnownMsgId) {
+                        if (this.lastKnownMsgId !== 0 || this.pendingSenders.length > 0) {
+                            this.playNotificationSound();
+                        }
+                        this.lastKnownMsgId = maxPendingMsgId;
+                    } else if (this.pendingSenders.length > 0 && (Date.now() - this.lastSoundAt) >= 16000) {
+                        // Pengingat suara berkala selama masih ada pesan belum dibalas / belum selesai
+                        this.playNotificationSound();
+                    }
+                } catch (e) {}
+            },
+
+            async markAsDone() {
+                if (this.activeRoom !== 'private' || !this.selectedUser) return;
+                const token = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+                try {
+                    const res = await fetch('{{ route('chat.resolve') }}', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': token,
+                        },
+                        body: JSON.stringify({ partner_id: this.selectedUser.id }),
+                    });
+                    if (res.ok) {
+                        this.selectedUser.needs_reply = false;
+                        this.pendingSenders = this.pendingSenders.filter(p => p.id !== this.selectedUser.id);
+                        this.fetchUsers();
+                    }
                 } catch (e) {}
             },
 

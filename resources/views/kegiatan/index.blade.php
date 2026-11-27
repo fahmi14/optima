@@ -234,7 +234,7 @@
 
     <!-- Modal Master Kegiatan Baru -->
     <div x-show="openMaster" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4">
-        <div @click.away="openMaster = false" class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 space-y-5 shadow-2xl border border-slate-100">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 space-y-5 shadow-2xl border border-slate-100">
             <div class="flex items-center justify-between pb-3 border-b border-slate-100">
                 <h3 class="text-base font-bold text-slate-800">Buat Master Kegiatan Global</h3>
                 <button @click="openMaster = false" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button>
@@ -245,7 +245,7 @@
                     <label class="block font-semibold text-slate-700 mb-1.5">Tim Kerja</label>
                     <select name="tim_kerja_id" required class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 bg-slate-50/60 focus:bg-white focus:outline-none">
                         @foreach($timKerjas as $tim)
-                            <option value="{{ $tim->id }}">{{ $tim->nama }}</option>
+                            <option value="{{ $tim->id }}" @selected((int) ($defaultTimKerjaId ?? 0) === (int) $tim->id)>{{ $tim->nama }}</option>
                         @endforeach
                     </select>
                 </div>
@@ -273,7 +273,7 @@
 
     <!-- Modal Edit Master Kegiatan -->
     <div x-show="editMaster" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4">
-        <div @click.away="editMaster = null" class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 space-y-5 shadow-2xl border border-slate-100" x-if="editMaster">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 space-y-5 shadow-2xl border border-slate-100" x-if="editMaster">
             <div class="flex items-center justify-between pb-3 border-b border-slate-100">
                 <div>
                     <span class="inline-block px-2.5 py-0.5 text-[10px] font-bold rounded-md bg-indigo-50 text-indigo-700 border border-indigo-100">Edit Kegiatan</span>
@@ -316,7 +316,7 @@
 
     <!-- Modal Tambah Periode -->
     <div x-show="addPeriodeMaster" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4">
-        <div @click.away="addPeriodeMaster = null" class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 space-y-5 shadow-2xl border border-slate-100" x-if="addPeriodeMaster">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 space-y-5 shadow-2xl border border-slate-100" x-if="addPeriodeMaster">
             <div class="flex items-center justify-between pb-3 border-b border-slate-100">
                 <div>
                     <span class="inline-block px-2.5 py-0.5 text-[10px] font-bold rounded-md bg-emerald-50 text-emerald-700 border border-emerald-100">Periode Baru</span>
@@ -360,7 +360,7 @@
 
     <!-- Modal Edit Periode -->
     <div x-show="editPeriode" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4">
-        <div @click.away="editPeriode = null" class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 space-y-5 shadow-2xl border border-slate-100" x-if="editPeriode">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 space-y-5 shadow-2xl border border-slate-100" x-if="editPeriode">
             <div class="flex items-center justify-between pb-3 border-b border-slate-100">
                 <div>
                     <span class="inline-block px-2.5 py-0.5 text-[10px] font-bold rounded-md bg-indigo-50 text-indigo-700 border border-indigo-100">Edit Periode</span>
@@ -405,7 +405,7 @@
 
     <!-- Modal Import Kegiatan -->
     <div x-show="openImport" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4">
-        <div @click.away="openImport = false" class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 space-y-4 shadow-2xl border border-slate-100">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 space-y-4 shadow-2xl border border-slate-100">
             <h3 class="text-sm font-bold text-slate-800">Import Kegiatan, Periode &amp; Tahapan Custom</h3>
             <p class="text-xs text-slate-500">Master Kegiatan dan Periode otomatis dibuat dengan `firstOrCreate` agar tidak duplikat.</p>
             <a href="{{ route('kegiatan.template') }}" class="inline-flex items-center gap-2 px-3 py-2 text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-xl hover:bg-emerald-100">

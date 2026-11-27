@@ -204,7 +204,6 @@
         class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4 sm:p-6"
     >
         <div
-            @click.away="showFormModal = false"
             class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 space-y-6 shadow-2xl border border-slate-100"
         >
             <div class="flex items-center justify-between pb-3 border-b border-slate-100">
@@ -387,7 +386,6 @@
         class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4 sm:p-6"
     >
         <div
-            @click.away="openImportModal = false"
             class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 space-y-6 shadow-2xl border border-slate-100"
         >
             <div class="flex items-center justify-between pb-3 border-b border-slate-100">

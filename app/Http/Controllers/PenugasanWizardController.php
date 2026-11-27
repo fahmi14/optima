@@ -164,11 +164,16 @@ class PenugasanWizardController extends Controller
         $maksDalamKab = (float) Pengaturan::get('maks_transport_dalam_kab', 170000);
         $tarifLuarKab = (float) Pengaturan::get('transport_luar_kab', 370000);
 
+        $kategoriSbml = $sub->kategori_sbml ?: 'pendataan';
+
         $infoBulan = [
             'nama_bulan' => $monthDate->translatedFormat('F Y'),
             'hari_kerja' => $this->workloadService->getHariKerjaBulan($monthDate),
             'kuota_jam' => $this->workloadService->getTotalJamKerjaBulan($monthDate),
-            'sbml' => $this->workloadService->getSbmlMitra(),
+            'kategori_sbml' => $kategoriSbml,
+            'sbml_organik' => $this->workloadService->getSbmlLimit('organik', $kategoriSbml),
+            'sbml_mitra' => $this->workloadService->getSbmlLimit('mitra', $kategoriSbml),
+            'sbml' => $this->workloadService->getSbmlLimit('mitra', $kategoriSbml),
         ];
 
         // Ambil daftar calon pengawas (pegawai organik DAN mitra KEPKA tahun kegiatan)
@@ -235,7 +240,7 @@ class PenugasanWizardController extends Controller
             'assignments.*.wilayah_tugas.*' => ['nullable', 'string'],
             'assignments.*.target_volume' => ['required', 'integer', 'min:1'],
             'assignments.*.satuan_volume' => ['required', 'string', 'max:50'],
-            'assignments.*.estimasi_jam_per_satuan' => ['required', 'numeric', 'min:0.1'],
+            'assignments.*.estimasi_jam_per_satuan' => ['required', 'numeric', 'gt:0'],
             'assignments.*.honor_per_satuan' => ['nullable', 'numeric', 'min:0'],
             'assignments.*.deadline_tugas' => ['nullable', 'date'],
             'assignments.*.dapat_transport' => ['nullable', 'boolean'],
@@ -249,7 +254,7 @@ class PenugasanWizardController extends Controller
             'pengawas_assignments.*.kecamatan_id' => ['nullable', 'exists:kecamatans,id'],
             'pengawas_assignments.*.target_volume' => ['nullable', 'integer', 'min:1'],
             'pengawas_assignments.*.satuan_volume' => ['nullable', 'string', 'max:50'],
-            'pengawas_assignments.*.estimasi_jam_per_satuan' => ['nullable', 'numeric', 'min:0.1'],
+            'pengawas_assignments.*.estimasi_jam_per_satuan' => ['nullable', 'numeric', 'gt:0'],
             'pengawas_assignments.*.honor_per_satuan' => ['nullable', 'numeric', 'min:0'],
             'pengawas_assignments.*.deadline_tugas' => ['nullable', 'date'],
             'pengawas_assignments.*.wilayah_tugas' => ['nullable', 'string'],
@@ -369,7 +374,7 @@ class PenugasanWizardController extends Controller
                         $pmlRute = array_values(array_filter((array) ($pmlItem['rute_transport'] ?? [])));
 
                         $pmlWilayah = !empty($pmlItem['wilayah_tugas'])
-                            ? array_values(array_filter(array_map('trim', explode(',', (string) $pmlItem['wilayah_tugas']))))
+                            ? array_values(array_filter(array_map('trim', preg_split('/,\s*(?![^()]*\))/', (string) $pmlItem['wilayah_tugas']) ?: [])))
                             : [];
 
                         $pmlJumlahHari = !empty($pmlItem['dapat_transport']) ? max(1, (int) ($pmlItem['jumlah_hari_transport'] ?? 1)) : 0;
@@ -677,6 +682,153 @@ class PenugasanWizardController extends Controller
         return response()->json([
             'matched' => $matched,
             'success_rows' => $successRows,
+            'errors' => $errors,
+        ]);
+    }
+
+    /**
+     * Download Template Excel Alokasi Pengawas (berisi daftar pendata terpilih + referensi pengawas).
+     */
+    public function downloadPengawasTemplate(Request $request, SubKegiatan $sub): StreamedResponse
+    {
+        $idsRaw = (string) $request->query('ids', '');
+        $ids = array_values(array_filter(array_map('intval', explode(',', $idsRaw))));
+        $tahun = (int) ($sub->periodeKegiatan?->tgl_mulai?->year ?? date('Y'));
+
+        $users = !empty($ids)
+            ? User::whereIn('id', $ids)->orderBy('name')->get(['id', 'name', 'email'])
+            : collect();
+
+        $pengawasList = User::with('kecamatan')
+            ->where(function ($q) use ($tahun) {
+                $q->where('tipe', 'organik')
+                    ->orWhere(function ($mq) use ($tahun) {
+                        $mq->where('tipe', 'mitra')
+                            ->whereHas('masterMitra.alokasiKepkas', fn ($kq) => $kq->where('tahun', $tahun));
+                    });
+            })
+            ->orderBy('name')
+            ->get(['id', 'name', 'email', 'tipe', 'kecamatan_id']);
+
+        $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+
+        // Sheet 1: Alokasi Pengawas
+        $sheet1 = $spreadsheet->getActiveSheet();
+        $sheet1->setTitle('Alokasi Pengawas');
+        $headers1 = ['email_petugas', 'nama_petugas', 'email_atau_nama_pengawas'];
+        foreach ($headers1 as $colIdx => $h) {
+            $col = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($colIdx + 1);
+            $sheet1->setCellValue("{$col}1", $h);
+            $sheet1->getColumnDimension($col)->setAutoSize(true);
+        }
+        $sheet1->getStyle('A1:C1')->applyFromArray([
+            'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
+            'fill' => [
+                'fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID,
+                'startColor' => ['rgb' => '1E293B'],
+            ],
+        ]);
+
+        foreach ($users as $idx => $u) {
+            $row = $idx + 2;
+            $sheet1->setCellValue("A{$row}", $u->email);
+            $sheet1->setCellValue("B{$row}", $u->name);
+            $sheet1->setCellValue("C{$row}", '');
+        }
+
+        // Sheet 2: Referensi Pengawas
+        $sheet2 = $spreadsheet->createSheet();
+        $sheet2->setTitle('Referensi Pengawas');
+        $headers2 = ['nama', 'email', 'tipe', 'kecamatan'];
+        foreach ($headers2 as $colIdx => $h) {
+            $col = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($colIdx + 1);
+            $sheet2->setCellValue("{$col}1", $h);
+            $sheet2->getColumnDimension($col)->setAutoSize(true);
+        }
+        $sheet2->getStyle('A1:D1')->applyFromArray([
+            'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
+            'fill' => [
+                'fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID,
+                'startColor' => ['rgb' => '312E81'],
+            ],
+        ]);
+
+        foreach ($pengawasList as $idx => $p) {
+            $row = $idx + 2;
+            $sheet2->setCellValue("A{$row}", $p->name);
+            $sheet2->setCellValue("B{$row}", $p->email);
+            $sheet2->setCellValue("C{$row}", $p->tipe === 'organik' ? 'Organik' : 'Mitra');
+            $sheet2->setCellValue("D{$row}", $p->kecamatan?->nama ?? '-');
+        }
+
+        $spreadsheet->setActiveSheetIndex(0);
+        $filename = 'template_alokasi_pengawas_' . str($sub->nama)->slug('_') . '.xlsx';
+
+        return response()->streamDownload(function () use ($spreadsheet) {
+            $writer = new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet);
+            $writer->save('php://output');
+        }, $filename, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ]);
+    }
+
+    /**
+     * Import Excel Alokasi Pengawas untuk dipetakan ke daftar petugas terpilih di wizard.
+     */
+    public function importPengawas(Request $request, SubKegiatan $sub): JsonResponse
+    {
+        $request->validate([
+            'file' => ['required', 'file', 'mimes:xlsx,csv,xls', 'max:10240'],
+        ]);
+
+        $spreadsheet = \PhpOffice\PhpSpreadsheet\IOFactory::load($request->file('file')->getRealPath());
+        $rows = $spreadsheet->getActiveSheet()->toArray(null, true, true, true);
+
+        $allUsers = User::get(['id', 'name', 'email']);
+        $usersByEmail = $allUsers->keyBy(fn ($u) => strtolower(trim((string) $u->email)));
+        $usersByName = $allUsers->keyBy(fn ($u) => strtolower(trim((string) $u->name)));
+
+        $mappings = [];
+        $errors = [];
+        $successCount = 0;
+
+        foreach ($rows as $rowIndex => $row) {
+            if ($rowIndex === 1) {
+                continue;
+            }
+            $emailPetugas = strtolower(trim((string) ($row['A'] ?? '')));
+            $namaPetugas = strtolower(trim((string) ($row['B'] ?? '')));
+            $pengawasKey = strtolower(trim((string) ($row['C'] ?? '')));
+
+            if ($emailPetugas === '' && $namaPetugas === '') {
+                continue;
+            }
+            if ($pengawasKey === '') {
+                continue;
+            }
+
+            $petugas = $usersByEmail->get($emailPetugas) ?? $usersByName->get($namaPetugas);
+            if (!$petugas) {
+                $errors[] = "Baris {$rowIndex}: Petugas '{$emailPetugas}' tidak ditemukan.";
+                continue;
+            }
+
+            $pengawas = $usersByEmail->get($pengawasKey) ?? $usersByName->get($pengawasKey);
+            if (!$pengawas) {
+                $errors[] = "Baris {$rowIndex}: Pengawas '{$row['C']}' tidak ditemukan.";
+                continue;
+            }
+
+            $mappings[] = [
+                'user_id' => $petugas->id,
+                'pengawas_id' => $pengawas->id,
+            ];
+            $successCount++;
+        }
+
+        return response()->json([
+            'mappings' => $mappings,
+            'success_rows' => $successCount,
             'errors' => $errors,
         ]);
     }

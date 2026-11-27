@@ -28,6 +28,12 @@
     },
 
     openEditModal(task) {
+        const joined = Array.isArray(task.wilayah_tugas)
+            ? task.wilayah_tugas.join(', ')
+            : (task.wilayah_tugas || '');
+        const splitItems = joined.trim() !== ''
+            ? joined.split(/,\s*(?![^()]*\))/).map(s => s.trim()).filter(Boolean)
+            : [];
         this.editTask = {
             id: task.id,
             user_name: task.user ? task.user.name : '-',
@@ -36,7 +42,7 @@
             satuan_volume: task.satuan_volume || 'Dokumen',
             deadline_tugas: task.deadline_tugas ? task.deadline_tugas.substring(0, 10) : '',
             status: task.status || 'Belum Mulai',
-            wilayah_tugas: Array.isArray(task.wilayah_tugas) ? task.wilayah_tugas.join(', ') : (task.wilayah_tugas || '')
+            wilayah_list: splitItems.length > 0 ? splitItems : ['']
         };
     }
 }">
@@ -122,6 +128,12 @@
                         <div class="space-y-1.5">
                             <div class="flex flex-wrap items-center gap-2">
                                 <span class="px-2.5 py-0.5 text-[10px] font-bold rounded-md bg-slate-200/80 text-slate-700">{{ $sub->jenis_tahapan }}</span>
+                                <span class="px-2.5 py-0.5 text-[10px] font-bold rounded-md bg-violet-50 text-violet-800 border border-violet-200/80">
+                                    PJ: {{ $sub->timKerja?->nama ?? $periode->masterKegiatan?->timKerja?->nama ?? '-' }}
+                                </span>
+                                <span class="px-2.5 py-0.5 text-[10px] font-bold rounded-md bg-amber-50 text-amber-800 border border-amber-200/80">
+                                    SBML: {{ ucfirst($sub->kategori_sbml ?: 'pendataan') }}
+                                </span>
                                 <span class="px-2.5 py-0.5 text-[10px] font-bold rounded-md bg-indigo-50 text-indigo-700 border border-indigo-100">
                                     Level: {{ ucfirst($sub->level_wilayah ?: 'kecamatan') }}
                                 </span>
@@ -285,7 +297,7 @@
 
     <!-- MODAL EDIT PENUGASAN PETUGAS (LEGA, RAPI, PASTEL) -->
     <div x-show="editTask" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4 sm:p-6 transition-all">
-        <div @click.away="editTask = null" class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 space-y-6 shadow-2xl border border-slate-100" x-if="editTask">
+        <div class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 space-y-6 shadow-2xl border border-slate-100" x-if="editTask">
             <div class="flex items-start justify-between gap-3 pb-3 border-b border-slate-100">
                 <div>
                     <span class="inline-block px-3 py-1 text-[10px] font-bold rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-100">Edit Penugasan</span>
@@ -321,10 +333,40 @@
                     </select>
                 </div>
 
-                <div>
-                    <label class="block font-semibold text-slate-700 mb-1.5">Wilayah Tugas Spesifik (Pisah Koma jika &gt; 1)</label>
-                    <input type="text" name="wilayah_tugas" x-model="editTask.wilayah_tugas" placeholder="RT 001 RW 003, RT 002 RW 003" class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 bg-white focus:outline-none focus:ring-1 focus:ring-slate-400">
-                    <p class="text-[10px] text-slate-400 mt-1">Dapat diisi SLS, Sub-SLS, Desa, atau NKS tugas petugas.</p>
+                <div class="space-y-2">
+                    <div class="flex items-center justify-between">
+                        <label class="block font-semibold text-slate-700">Daftar Wilayah Tugas</label>
+                        <button
+                            type="button"
+                            @click="editTask.wilayah_list.push('')"
+                            class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-100 text-[11px] font-bold transition cursor-pointer"
+                        >
+                            <span>+ Tambah Wilayah</span>
+                        </button>
+                    </div>
+                    <div class="space-y-2 max-h-48 overflow-y-auto pr-1">
+                        <template x-for="(wItem, wIdx) in editTask.wilayah_list" :key="wIdx">
+                            <div class="flex items-center gap-2 p-2 rounded-xl bg-slate-50/80 border border-slate-200/80">
+                                <span class="w-6 h-6 rounded-lg bg-white border border-slate-200 text-[10px] font-bold text-slate-500 flex items-center justify-center shrink-0" x-text="wIdx + 1"></span>
+                                <input
+                                    type="text"
+                                    name="wilayah_tugas[]"
+                                    x-model="editTask.wilayah_list[wIdx]"
+                                    placeholder="Nama SLS / Sub-SLS / Desa / Kecamatan / NKS"
+                                    class="flex-1 bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-indigo-300"
+                                >
+                                <button
+                                    type="button"
+                                    @click="editTask.wilayah_list.length > 1 ? editTask.wilayah_list.splice(wIdx, 1) : (editTask.wilayah_list[0] = '')"
+                                    class="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer shrink-0"
+                                    title="Hapus baris wilayah"
+                                >
+                                    <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                                </button>
+                            </div>
+                        </template>
+                    </div>
+                    <p class="text-[10px] text-slate-400">Setiap baris mewakili 1 alokasi wilayah (SLS, Sub-SLS, Desa, Kecamatan, atau NKS).</p>
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -354,7 +396,7 @@
 
     <!-- Modal Edit Tahapan (Sub-Kegiatan) -->
     <div x-show="editSub" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4 sm:p-6 transition-all">
-        <div @click.away="editSub = null" class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 space-y-6 shadow-2xl border border-slate-100" x-if="editSub">
+        <div class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 space-y-6 shadow-2xl border border-slate-100" x-if="editSub">
             <div class="flex items-start justify-between gap-3 pb-3 border-b border-slate-100">
                 <div>
                     <span class="inline-block px-3 py-1 text-[10px] font-bold rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-100">Edit Tahapan</span>
@@ -376,13 +418,31 @@
                     <label class="block font-semibold text-slate-700 mb-1.5">Nomor Surat Tugas <span class="text-slate-400 font-normal">(Opsional / Boleh Kosong)</span></label>
                     <input type="text" name="no_surat_tugas" x-model="editSub.no_surat_tugas" placeholder="Contoh: B-123/3307/ST/2026" class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 bg-white font-mono focus:outline-none focus:ring-1 focus:ring-slate-400">
                 </div>
-                <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block font-semibold text-slate-700 mb-1.5">Tim Penanggung Jawab Tahapan</label>
+                    <select name="tim_kerja_id" x-model="editSub.tim_kerja_id" class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 bg-white focus:outline-none focus:ring-1 focus:ring-slate-400">
+                        @foreach($timKerjas as $tim)
+                            <option value="{{ $tim->id }}">{{ $tim->nama }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="grid grid-cols-3 gap-3">
                     <div>
                         <label class="block font-semibold text-slate-700 mb-1.5">Jenis Tahapan</label>
                         <select name="jenis_tahapan" x-model="editSub.jenis_tahapan" class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 bg-white focus:outline-none">
-                            <option value="Lapangan">Lapangan</option>
-                            <option value="Teknis">Teknis</option>
-                            <option value="Administrasi">Administrasi</option>
+                            <option value="Persiapan">Persiapan</option>
+                            <option value="Pelaksanaan">Pelaksanaan</option>
+                            <option value="Monev">Monev</option>
+                            <option value="Pengolahan">Pengolahan</option>
+                            <option value="Diseminasi">Diseminasi</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1.5">Kategori SBML</label>
+                        <select name="kategori_sbml" x-model="editSub.kategori_sbml" required class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 bg-white focus:outline-none font-semibold">
+                            <option value="pendataan">Pendataan</option>
+                            <option value="pengawasan">Pengawasan</option>
+                            <option value="pengolahan">Pengolahan</option>
                         </select>
                     </div>
                     <div>
@@ -399,7 +459,7 @@
                 <div class="grid grid-cols-2 gap-4">
                     <div>
                         <label class="block font-semibold text-slate-700 mb-1.5">Estimasi Jam / Satuan</label>
-                        <input type="number" step="0.5" name="estimasi_jam_per_satuan" x-model.number="editSub.estimasi_jam_per_satuan" min="0.1" class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 bg-white font-bold">
+                        <input type="number" step="any" name="estimasi_jam_per_satuan" x-model.number="editSub.estimasi_jam_per_satuan" min="0.0001" class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 bg-white font-bold">
                     </div>
                     <div>
                         <label class="block font-semibold text-slate-700 mb-1.5">Honor / Satuan (Rp)</label>
@@ -420,7 +480,7 @@
 
     <!-- Modal Tambah Sub-Kegiatan -->
     <div x-show="openSub" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4 sm:p-6 transition-all">
-        <div @click.away="openSub = false" class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 space-y-6 shadow-2xl border border-slate-100">
+        <div class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 space-y-6 shadow-2xl border border-slate-100">
             <div class="flex items-start justify-between gap-3 pb-3 border-b border-slate-100">
                 <div>
                     <span class="inline-block px-3 py-1 text-[10px] font-bold rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-100">Tahapan Baru</span>
@@ -441,13 +501,31 @@
                     <label class="block font-semibold text-slate-700 mb-1.5">Nomor Surat Tugas <span class="text-slate-400 font-normal">(Opsional / Boleh Kosong)</span></label>
                     <input type="text" name="no_surat_tugas" placeholder="Contoh: B-123/3307/ST/2026" class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 bg-slate-50/60 focus:bg-white focus:outline-none focus:ring-1 focus:ring-slate-400 font-mono">
                 </div>
-                <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block font-semibold text-slate-700 mb-1.5">Tim Penanggung Jawab Tahapan <span class="text-slate-400 font-normal">(Bisa didelegasikan ke tim lain)</span></label>
+                    <select name="tim_kerja_id" class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 bg-slate-50/60 focus:bg-white focus:outline-none focus:ring-1 focus:ring-slate-400">
+                        @foreach($timKerjas as $tim)
+                            <option value="{{ $tim->id }}" {{ $tim->id === $periode->masterKegiatan?->tim_kerja_id ? 'selected' : '' }}>{{ $tim->nama }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="grid grid-cols-3 gap-3">
                     <div>
                         <label class="block font-semibold text-slate-700 mb-1.5">Jenis Tahapan</label>
                         <select name="jenis_tahapan" class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 bg-slate-50/60 focus:bg-white focus:outline-none focus:ring-1 focus:ring-slate-400">
-                            <option value="Lapangan">Lapangan</option>
-                            <option value="Teknis">Teknis</option>
-                            <option value="Administrasi">Administrasi</option>
+                            <option value="Persiapan">Persiapan</option>
+                            <option value="Pelaksanaan" selected>Pelaksanaan</option>
+                            <option value="Monev">Monev</option>
+                            <option value="Pengolahan">Pengolahan</option>
+                            <option value="Diseminasi">Diseminasi</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1.5">Kategori SBML</label>
+                        <select name="kategori_sbml" required class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 bg-slate-50/60 focus:bg-white focus:outline-none focus:ring-1 focus:ring-slate-400 font-semibold">
+                            <option value="pendataan">Pendataan</option>
+                            <option value="pengawasan">Pengawasan</option>
+                            <option value="pengolahan">Pengolahan</option>
                         </select>
                     </div>
                     <div>
@@ -464,7 +542,7 @@
                 <div class="grid grid-cols-2 gap-4">
                     <div>
                         <label class="block font-semibold text-slate-700 mb-1.5">Estimasi Jam / Satuan</label>
-                        <input type="number" step="0.5" name="estimasi_jam_per_satuan" value="7" min="0.5" class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 bg-slate-50/60 focus:bg-white focus:outline-none focus:ring-1 focus:ring-slate-400 font-bold">
+                        <input type="number" step="any" name="estimasi_jam_per_satuan" value="7" min="0.0001" class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 bg-slate-50/60 focus:bg-white focus:outline-none focus:ring-1 focus:ring-slate-400 font-bold">
                     </div>
                     <div>
                         <label class="block font-semibold text-slate-700 mb-1.5">Honor / Satuan (Rp)</label>
@@ -486,7 +564,7 @@
     <!-- Modal Salin Tahapan Periode Lain -->
     @if($otherPeriodes->isNotEmpty())
     <div x-show="openClone" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4 sm:p-6 transition-all">
-        <div @click.away="openClone = false" class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 space-y-6 shadow-2xl border border-slate-100">
+        <div class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 space-y-6 shadow-2xl border border-slate-100">
             <div class="flex items-start justify-between gap-3 pb-3 border-b border-slate-100">
                 <div>
                     <span class="inline-block px-3 py-1 text-[10px] font-bold rounded-lg bg-amber-50 text-amber-800 border border-amber-100">Salin Otomatis</span>
@@ -518,7 +596,7 @@
 
     <!-- Modal Verifikasi Tugas -->
     <div x-show="verifyTask" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4 sm:p-6 transition-all">
-        <div @click.away="verifyTask = null" class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 space-y-6 shadow-2xl border border-slate-100" x-if="verifyTask">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 space-y-6 shadow-2xl border border-slate-100" x-if="verifyTask">
             <div class="flex items-start justify-between gap-3 pb-3 border-b border-slate-100">
                 <div>
                     <span class="inline-block px-3 py-1 text-[10px] font-bold rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-100">Verifikasi</span>
@@ -552,7 +630,7 @@
 
     <!-- Modal Import Penugasan Massal -->
     <div x-show="openImportTugas" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4 sm:p-6 transition-all">
-        <div @click.away="openImportTugas = false" class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 space-y-6 shadow-2xl border border-slate-100">
+        <div class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 space-y-6 shadow-2xl border border-slate-100">
             <div class="flex items-start justify-between gap-3 pb-3 border-b border-slate-100">
                 <div>
                     <span class="inline-block px-3 py-1 text-[10px] font-bold rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-100">Import Excel</span>

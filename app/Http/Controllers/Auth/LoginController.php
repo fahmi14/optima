@@ -25,10 +25,18 @@ class LoginController extends Controller
             'password.required' => 'Kata sandi wajib diisi.',
         ]);
 
-        $loginField = filter_var($credentials['email'], FILTER_VALIDATE_EMAIL) ? 'email' : 'name';
+        $loginValue = trim($credentials['email']);
         $remember = $request->boolean('remember');
 
-        if (Auth::attempt([$loginField => $credentials['email'], 'password' => $credentials['password']], $remember)) {
+        $authenticated = false;
+        if (filter_var($loginValue, FILTER_VALIDATE_EMAIL)) {
+            $authenticated = Auth::attempt(['email' => $loginValue, 'password' => $credentials['password']], $remember);
+        } else {
+            $authenticated = Auth::attempt(['username' => $loginValue, 'password' => $credentials['password']], $remember)
+                || Auth::attempt(['name' => $loginValue, 'password' => $credentials['password']], $remember);
+        }
+
+        if ($authenticated) {
             $request->session()->regenerate();
 
             return redirect()->intended(route('dashboard'))

@@ -13,9 +13,11 @@ class SubKegiatan extends Model
 
     protected $fillable = [
         'periode_kegiatan_id',
+        'tim_kerja_id',
         'nama',
         'no_surat_tugas',
         'jenis_tahapan',
+        'kategori_sbml',
         'level_wilayah',
         'ada_pengawas',
         'deadline_tahapan',
@@ -38,6 +40,11 @@ class SubKegiatan extends Model
     public function periodeKegiatan(): BelongsTo
     {
         return $this->belongsTo(PeriodeKegiatan::class, 'periode_kegiatan_id');
+    }
+
+    public function timKerja(): BelongsTo
+    {
+        return $this->belongsTo(TimKerja::class, 'tim_kerja_id');
     }
 
     public function penugasans(): HasMany

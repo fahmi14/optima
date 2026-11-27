@@ -41,6 +41,7 @@ class PegawaiController extends Controller
                     ->orWhere('email', 'like', "%{$search}%")
                     ->orWhere('username', 'like', "%{$search}%")
                     ->orWhere('nip', 'like', "%{$search}%")
+                    ->orWhere('nip_lama', 'like', "%{$search}%")
                     ->orWhere('jabatan', 'like', "%{$search}%")
                     ->orWhere('pangkat_golongan', 'like', "%{$search}%");
             });
@@ -67,6 +68,7 @@ class PegawaiController extends Controller
             'password' => ['required', 'string', 'min:4'],
             'role' => ['required', 'in:admin,pimpinan,katim,keuangan,organik'],
             'nip' => ['nullable', 'string', 'max:30'],
+            'nip_lama' => ['nullable', 'string', 'max:30'],
             'jabatan' => ['nullable', 'string', 'max:255'],
             'pangkat_golongan' => ['nullable', 'string', 'max:100'],
             'no_hp' => ['nullable', 'string', 'max:30'],
@@ -94,6 +96,7 @@ class PegawaiController extends Controller
             'password' => ['nullable', 'string', 'min:4'],
             'role' => ['required', 'in:admin,pimpinan,katim,keuangan,organik'],
             'nip' => ['nullable', 'string', 'max:30'],
+            'nip_lama' => ['nullable', 'string', 'max:30'],
             'jabatan' => ['nullable', 'string', 'max:255'],
             'pangkat_golongan' => ['nullable', 'string', 'max:100'],
             'no_hp' => ['nullable', 'string', 'max:30'],

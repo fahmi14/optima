@@ -17,6 +17,7 @@ class SubSls extends Model
         'id_desa',
         'sls_id',
         'id_sls',
+        'id_subsls',
         'subsls',
     ];
 

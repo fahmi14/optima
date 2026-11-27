@@ -5,19 +5,22 @@
 @section('content')
 <div x-data="{
     selectedEvent: null,
-    selectedDayEvents: null,
-    selectedDayLabel: '',
+    selectedDay: null,
     activeTahapanIndex: 0,
+    selectedPetugasIndex: null,
+    selectedTranslokIdx: null,
 
     openDayModal(day) {
-        if (!day.events || day.events.length === 0) return;
-        if (day.events.length === 1) {
-            this.selectedEvent = day.events[0];
-            this.activeTahapanIndex = 0;
-        } else {
-            this.selectedDayLabel = day.formatted_date;
-            this.selectedDayEvents = day.events;
-        }
+        if ((!day.events || day.events.length === 0) && (!day.translok_logs || day.translok_logs.length === 0)) return;
+        this.selectedDay = day;
+        this.selectedTranslokIdx = null;
+    },
+
+    openKegiatanDetail(ev) {
+        this.selectedEvent = ev;
+        this.activeTahapanIndex = 0;
+        this.selectedPetugasIndex = null;
+        this.selectedDay = null;
     }
 }" class="space-y-6">
 
@@ -96,7 +99,7 @@
 
         <select name="jenis_tahapan" class="text-xs bg-slate-50/80 hover:bg-slate-50 focus:bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 transition focus:outline-none">
             <option value="">Semua Jenis Tahapan</option>
-            @foreach(['Teknis', 'Lapangan', 'Administrasi'] as $j)
+            @foreach(['Persiapan', 'Pelaksanaan', 'Monev', 'Pengolahan', 'Diseminasi'] as $j)
                 <option value="{{ $j }}" {{ request('jenis_tahapan') === $j ? 'selected' : '' }}>{{ $j }}</option>
             @endforeach
         </select>
@@ -213,39 +216,41 @@
 
                             <div class="grid grid-cols-7 divide-x divide-y divide-slate-100">
                                 @foreach($monthObj['days'] as $day)
-                                    <div class="{{ $zoom === 1 ? 'min-h-[130px] p-2.5' : 'min-h-[105px] p-2' }} flex flex-col gap-1.5 {{ $day['in_month'] ? 'bg-white' : 'bg-slate-50/40 text-slate-300' }}">
-                                        <div class="flex items-center justify-between">
+                                    @php
+                                        $evCount = count($day['events']);
+                                        $okCount = count($day['translok_logs'] ?? []);
+                                        $hasAny = ($evCount + $okCount) > 0;
+                                        $hasDeadline = collect($day['events'])->contains('is_deadline', true);
+                                    @endphp
+                                    <button
+                                        type="button"
+                                        @if($hasAny) @click="openDayModal({{ json_encode($day) }})" @endif
+                                        class="{{ $zoom === 1 ? 'min-h-[115px] p-2.5' : 'min-h-[95px] p-2' }} flex flex-col justify-between text-left transition {{ $day['in_month'] ? ($hasAny ? 'bg-white hover:bg-indigo-50/30 cursor-pointer' : 'bg-white') : 'bg-slate-50/40 text-slate-300' }}"
+                                    >
+                                        <div class="flex items-center justify-between w-full">
                                             <span class="text-xs font-bold {{ $day['is_today'] ? 'w-6 h-6 rounded-full bg-slate-800 text-white flex items-center justify-center shadow-xs' : ($day['in_month'] ? 'text-slate-700' : 'text-slate-400') }}">
                                                 {{ $day['day'] }}
                                             </span>
-                                            @if(count($day['events']) > 0)
-                                                <span class="text-[9px] font-bold text-slate-400 px-1.5 py-0.5 bg-slate-100/80 rounded-md">{{ count($day['events']) }}</span>
+                                            @if($hasDeadline)
+                                                <span class="text-[10px] font-extrabold text-rose-600" title="Deadline Akhir Rentang">★</span>
                                             @endif
                                         </div>
 
-                                        <div class="space-y-1 overflow-y-auto max-h-28 pr-0.5">
-                                            @foreach($day['events'] as $ev)
-                                                @php $st = $ev['style']; @endphp
-                                                <button
-                                                    type="button"
-                                                    @click="selectedEvent = {{ json_encode($ev) }}; activeTahapanIndex = 0"
-                                                    class="w-full text-left px-2 py-1.5 rounded-xl border {{ $st['bg'] }} {{ $st['border'] }} {{ $st['text'] }} hover:brightness-95 text-[11px] font-semibold leading-snug cursor-pointer transition flex items-center justify-between gap-1 shadow-2xs"
-                                                    title="{{ $ev['nama_kegiatan'] }} ({{ $ev['rentang'] }})"
-                                                >
-                                                    <div class="truncate flex items-center gap-1.5">
-                                                        <span class="w-2 h-2 rounded-full {{ $st['dot'] }} shrink-0"></span>
-                                                        <span class="truncate">{{ $ev['nama_kegiatan'] }}</span>
-                                                        @if($ev['is_deadline'])
-                                                            <span class="text-[9px] font-extrabold text-rose-600 shrink-0" title="Deadline Akhir Rentang">★</span>
-                                                        @endif
-                                                    </div>
-                                                    <span class="inline-flex items-center justify-center px-1.5 py-0.5 rounded-full text-[9px] bg-white/80 text-slate-700 font-bold shrink-0">
-                                                        {{ $ev['total_petugas'] }}
+                                        @if($hasAny)
+                                            <div class="flex flex-wrap gap-1.5 mt-2">
+                                                @if($evCount > 0)
+                                                    <span class="inline-flex items-center gap-1 px-2 py-1 rounded-xl text-[11px] font-bold bg-indigo-50 text-indigo-800 border border-indigo-200/80 shadow-2xs">
+                                                        <span>{{ $evCount }} Kegiatan</span>
                                                     </span>
-                                                </button>
-                                            @endforeach
-                                        </div>
-                                    </div>
+                                                @endif
+                                                @if($okCount > 0)
+                                                    <span class="inline-flex items-center gap-1 px-2 py-1 rounded-xl text-[11px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200/80 shadow-2xs">
+                                                        <span>{{ $okCount }} OK</span>
+                                                    </span>
+                                                @endif
+                                            </div>
+                                        @endif
+                                    </button>
                                 @endforeach
                             </div>
                         </div>
@@ -259,23 +264,33 @@
                         </div>
                         <div class="grid grid-cols-7 gap-1 pt-1.5">
                             @foreach($monthObj['days'] as $day)
-                                @php $hasEvents = count($day['events']) > 0; @endphp
+                                @php
+                                    $evCount = count($day['events']);
+                                    $okCount = count($day['translok_logs'] ?? []);
+                                    $hasAny = ($evCount + $okCount) > 0;
+                                    $hasDeadline = collect($day['events'])->contains('is_deadline', true);
+                                @endphp
                                 <button
                                     type="button"
-                                    @if($hasEvents) @click="openDayModal({{ json_encode($day) }})" @endif
-                                    class="min-h-[44px] p-1 rounded-xl border text-left flex flex-col justify-between transition {{ $day['in_month'] ? ($hasEvents ? 'bg-slate-50/70 border-slate-200/80 hover:border-indigo-300 hover:bg-indigo-50/40 cursor-pointer' : 'bg-white border-transparent') : 'opacity-30 border-transparent' }}"
-                                    title="{{ $hasEvents ? $day['formatted_date'] . ' (' . count($day['events']) . ' kegiatan)' : '' }}"
+                                    @if($hasAny) @click="openDayModal({{ json_encode($day) }})" @endif
+                                    class="min-h-[48px] p-1 rounded-xl border text-left flex flex-col justify-between transition {{ $day['in_month'] ? ($hasAny ? 'bg-slate-50/70 border-slate-200/80 hover:border-indigo-300 hover:bg-indigo-50/40 cursor-pointer' : 'bg-white border-transparent') : 'opacity-30 border-transparent' }}"
+                                    title="{{ $hasAny ? $day['formatted_date'] . ' (' . $evCount . ' kegiatan, ' . $okCount . ' OK)' : '' }}"
                                 >
-                                    <span class="text-[10px] font-bold leading-none {{ $day['is_today'] ? 'px-1.5 py-0.5 rounded-full bg-slate-800 text-white' : 'text-slate-700' }}">
-                                        {{ $day['day'] }}
-                                    </span>
-                                    @if($hasEvents)
+                                    <div class="flex items-center justify-between w-full">
+                                        <span class="text-[10px] font-bold leading-none {{ $day['is_today'] ? 'px-1.5 py-0.5 rounded-full bg-slate-800 text-white' : 'text-slate-700' }}">
+                                            {{ $day['day'] }}
+                                        </span>
+                                        @if($hasDeadline)
+                                            <span class="text-[8px] font-bold text-rose-500">★</span>
+                                        @endif
+                                    </div>
+                                    @if($hasAny)
                                         <div class="flex flex-wrap gap-0.5 mt-1">
-                                            @foreach(array_slice($day['events'], 0, 4) as $ev)
-                                                <span class="w-2 h-2 rounded-full {{ $ev['style']['dot'] }} {{ $ev['is_deadline'] ? 'ring-1 ring-rose-500' : '' }}"></span>
-                                            @endforeach
-                                            @if(count($day['events']) > 4)
-                                                <span class="text-[8px] font-bold text-slate-500">+</span>
+                                            @if($evCount > 0)
+                                                <span class="px-1 py-0.5 rounded text-[8px] font-bold bg-indigo-100 text-indigo-800 leading-none">{{ $evCount }}</span>
+                                            @endif
+                                            @if($okCount > 0)
+                                                <span class="px-1 py-0.5 rounded text-[8px] font-bold bg-emerald-100 text-emerald-800 leading-none">{{ $okCount }} OK</span>
                                             @endif
                                         </div>
                                     @endif
@@ -288,40 +303,79 @@
         @endforeach
     </div>
 
-    <!-- MODAL PILIH KEGIATAN PADA TANGGAL (UNTUK ZOOM OUT SAAT > 1 KEGIATAN) -->
-    <div x-show="selectedDayEvents" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4">
-        <div @click.away="selectedDayEvents = null" class="bg-white rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl border border-slate-100" x-if="selectedDayEvents">
+    <!-- MODAL DAFTAR KEGIATAN & TRANSLOK OK PADA TANGGAL -->
+    <div x-show="selectedDay" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4">
+        <div class="bg-white rounded-3xl max-w-xl w-full p-6 space-y-5 shadow-2xl border border-slate-100 max-h-[90vh] flex flex-col" x-if="selectedDay">
             <div class="flex items-center justify-between pb-3 border-b border-slate-100">
                 <div>
-                    <span class="text-[10px] font-bold text-indigo-600 uppercase">Daftar Kegiatan Tanggal</span>
-                    <h3 class="text-base font-bold text-slate-800" x-text="selectedDayLabel"></h3>
+                    <span class="text-[10px] font-bold text-indigo-600 uppercase">Agenda Tanggal</span>
+                    <h3 class="text-base font-bold text-slate-800" x-text="selectedDay.formatted_date"></h3>
                 </div>
-                <button @click="selectedDayEvents = null" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button>
+                <button @click="selectedDay = null" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button>
             </div>
-            <div class="space-y-2 max-h-80 overflow-y-auto">
-                <template x-for="(ev, idx) in selectedDayEvents" :key="idx">
-                    <button
-                        type="button"
-                        @click="selectedEvent = ev; activeTahapanIndex = 0; selectedDayEvents = null"
-                        class="w-full text-left p-3.5 rounded-2xl border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/30 transition flex items-center justify-between gap-3 cursor-pointer"
-                    >
-                        <div class="flex items-center gap-2.5 min-w-0">
-                            <span class="w-3 h-3 rounded-full shrink-0" :class="ev.style.dot"></span>
-                            <div class="min-w-0">
-                                <p class="text-xs font-bold text-slate-800 truncate" x-text="ev.nama_kegiatan"></p>
-                                <p class="text-[10px] text-slate-400" x-text="'Rentang: ' + ev.rentang"></p>
+
+            <div class="flex-1 overflow-y-auto space-y-5 pr-1">
+                <!-- Daftar Kegiatan Berlangsung -->
+                <div x-show="(selectedDay.events || []).length > 0" class="space-y-2">
+                    <h4 class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Kegiatan yang Sedang Berlangsung</h4>
+                    <template x-for="(ev, idx) in (selectedDay.events || [])" :key="idx">
+                        <button
+                            type="button"
+                            @click="openKegiatanDetail(ev)"
+                            class="w-full text-left p-3.5 rounded-2xl border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/30 transition flex items-center justify-between gap-3 cursor-pointer"
+                        >
+                            <div class="flex items-center gap-2.5 min-w-0">
+                                <span class="w-3 h-3 rounded-full shrink-0" :class="ev.style.dot"></span>
+                                <div class="min-w-0">
+                                    <p class="text-xs font-bold text-slate-800 truncate" x-text="ev.nama_kegiatan"></p>
+                                    <p class="text-[10px] text-slate-400" x-text="ev.tim_kerja + ' • Rentang: ' + ev.rentang"></p>
+                                </div>
+                            </div>
+                            <span class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-100 text-[10px] font-bold shrink-0" x-text="ev.total_petugas + ' Petugas'"></span>
+                        </button>
+                    </template>
+                </div>
+
+                <!-- Daftar Translok Terisi (OK) -->
+                <div x-show="(selectedDay.translok_logs || []).length > 0" class="space-y-2">
+                    <h4 class="text-[11px] font-bold text-emerald-700 uppercase tracking-wider flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                        <span>Alokasi Translok Terisi (<span x-text="(selectedDay.translok_logs || []).length"></span> OK)</span>
+                    </h4>
+                    <template x-for="(tr, tIdx) in (selectedDay.translok_logs || [])" :key="tr.id || tIdx">
+                        <div class="rounded-2xl border border-emerald-200/80 bg-emerald-50/30 overflow-hidden">
+                            <button
+                                type="button"
+                                @click="selectedTranslokIdx = (selectedTranslokIdx === tIdx ? null : tIdx)"
+                                class="w-full text-left p-3.5 hover:bg-emerald-50/60 transition flex items-center justify-between gap-3 cursor-pointer"
+                            >
+                                <div class="min-w-0">
+                                    <p class="text-xs font-bold text-slate-800 truncate" x-text="tr.nama"></p>
+                                    <p class="text-[11px] text-emerald-800 font-semibold truncate mt-0.5">
+                                        Tujuan: <span x-text="tr.tujuan"></span>
+                                    </p>
+                                </div>
+                                <div class="text-right shrink-0">
+                                    <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">OK</span>
+                                    <p class="text-[10px] text-slate-500 mt-0.5" x-text="'Rp ' + new Intl.NumberFormat('id-ID').format(tr.nominal || 0)"></p>
+                                </div>
+                            </button>
+                            <div x-show="selectedTranslokIdx === tIdx" x-cloak class="px-3.5 pb-3.5 pt-2 border-t border-emerald-200/60 bg-white/80 text-[11px] space-y-1 text-slate-600">
+                                <p>Kegiatan: <strong class="text-slate-800" x-text="tr.kegiatan + ' (' + tr.tahapan + ')'"></strong></p>
+                                <p>Asal &rarr; Tujuan: <strong class="text-slate-800" x-text="tr.asal + ' → ' + tr.tujuan"></strong></p>
+                                <p>Wilayah Tugas: <strong class="text-slate-800" x-text="tr.wilayah_tugas"></strong></p>
+                                <p>Status SPJ: <span class="font-bold text-emerald-700" x-text="tr.status_spj"></span></p>
                             </div>
                         </div>
-                        <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-[10px] font-bold shrink-0" x-text="ev.total_petugas + ' Petugas'"></span>
-                    </button>
-                </template>
+                    </template>
+                </div>
             </div>
         </div>
     </div>
 
     <!-- Modal Dialog Detail Kegiatan, Tahapan, & Daftar Petugas (Modern, Pastel, Lega) -->
     <div x-show="selectedEvent" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4 sm:p-6 transition-all">
-        <div @click.away="selectedEvent = null" class="bg-white rounded-3xl max-w-2xl w-full p-6 sm:p-8 space-y-6 shadow-2xl max-h-[92vh] flex flex-col border border-slate-100" x-if="selectedEvent">
+        <div class="bg-white rounded-3xl max-w-2xl w-full p-6 sm:p-8 space-y-6 shadow-2xl max-h-[92vh] flex flex-col border border-slate-100" x-if="selectedEvent">
             <div class="flex items-start justify-between gap-4 pb-4 border-b border-slate-100">
                 <div class="space-y-1">
                     <span class="inline-block px-3 py-1 text-[10px] font-bold rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-100/70">
@@ -339,21 +393,17 @@
                 </button>
             </div>
 
-            <div class="space-y-2">
-                <div class="text-[11px] font-bold text-slate-400 uppercase tracking-widest">Tahapan yang Berjalan:</div>
-                <div class="flex flex-wrap gap-2">
+            <div class="space-y-1.5">
+                <label class="block text-[11px] font-bold text-slate-400 uppercase tracking-widest">Pilih Tahapan (Sebelum Deadline):</label>
+                <select
+                    x-model.number="activeTahapanIndex"
+                    @change="selectedPetugasIndex = null"
+                    class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-bold text-slate-800 bg-slate-50/80 focus:bg-white focus:outline-none focus:ring-1 focus:ring-indigo-300"
+                >
                     <template x-for="(thp, tIdx) in (selectedEvent.tahapans || [])" :key="tIdx">
-                        <button
-                            type="button"
-                            @click="activeTahapanIndex = tIdx"
-                            :class="activeTahapanIndex === tIdx ? 'bg-slate-800 text-white font-bold shadow-xs' : 'bg-slate-100 text-slate-700 hover:bg-slate-200/80 font-semibold'"
-                            class="px-4 py-2 rounded-xl text-xs flex items-center gap-2 cursor-pointer transition"
-                        >
-                            <span x-text="thp.nama_tahapan"></span>
-                            <span class="text-[10px] px-2 py-0.5 rounded-full" :class="activeTahapanIndex === tIdx ? 'bg-white/20 text-white' : 'bg-white text-slate-600 font-bold'" x-text="(thp.petugas || []).length"></span>
-                        </button>
+                        <option :value="tIdx" x-text="thp.nama_tahapan + ' (' + (thp.petugas || []).length + ' Petugas)'"></option>
                     </template>
-                </div>
+                </select>
             </div>
 
             <div class="flex-1 overflow-y-auto space-y-4 pr-1" x-data="{ currentTahapan() { return (selectedEvent.tahapans || [])[activeTahapanIndex] || {} } }">
@@ -377,85 +427,89 @@
                         <span class="text-[11px] font-normal text-slate-400">Indikator Jam Kerja, Honor &amp; Translok</span>
                     </div>
 
-                    <div class="space-y-3">
+                    <div class="space-y-2.5">
                         <template x-for="(pet, pIdx) in (currentTahapan().petugas || [])" :key="pIdx">
-                            <div class="p-4 rounded-2xl border border-slate-200/80 bg-white hover:border-slate-300 transition space-y-3 text-xs shadow-2xs">
-                                <div class="flex items-start justify-between gap-3">
-                                    <div class="space-y-1">
-                                        <div class="font-bold text-slate-800 flex items-center gap-2">
-                                            <span class="w-2.5 h-2.5 rounded-full" :class="pet.tipe === 'mitra' ? 'bg-emerald-500' : 'bg-sky-500'"></span>
-                                            <span class="text-sm font-bold text-slate-800" x-text="pet.nama"></span>
-                                            <span class="text-[10px] px-2 py-0.5 rounded-md font-semibold capitalize tracking-wide" :class="pet.tipe === 'mitra' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-sky-50 text-sky-700 border border-sky-200'" x-text="pet.tipe"></span>
-                                        </div>
-                                        <p class="text-[11px] text-slate-500">
-                                            Wilayah: <strong class="text-slate-700" x-text="pet.kecamatan"></strong>
-                                            <template x-if="pet.target">
-                                                <span> &bull; Target: <span class="font-medium text-slate-700" x-text="pet.target"></span></span>
-                                            </template>
-                                        </p>
-                                        <template x-if="pet.pengawas_nama">
-                                            <p class="text-[11px] text-indigo-700 font-semibold">
-                                                Pengawas (PML): <span x-text="pet.pengawas_nama"></span>
-                                            </p>
-                                        </template>
+                            <div class="rounded-2xl border border-slate-200/80 bg-white hover:border-indigo-300 transition text-xs shadow-2xs overflow-hidden">
+                                <button
+                                    type="button"
+                                    @click="selectedPetugasIndex = (selectedPetugasIndex === pIdx ? null : pIdx)"
+                                    class="w-full p-4 text-left flex items-center justify-between gap-3 cursor-pointer hover:bg-slate-50/50 transition"
+                                >
+                                    <div class="flex items-center gap-2 min-w-0">
+                                        <span class="w-2.5 h-2.5 rounded-full shrink-0" :class="pet.tipe === 'mitra' ? 'bg-emerald-500' : 'bg-sky-500'"></span>
+                                        <span class="text-sm font-bold text-slate-800 truncate" x-text="pet.nama"></span>
+                                        <span class="text-[10px] px-2 py-0.5 rounded-md font-semibold capitalize tracking-wide shrink-0" :class="pet.tipe === 'mitra' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-sky-50 text-sky-700 border border-sky-200'" x-text="pet.tipe"></span>
                                     </div>
-                                    <div class="text-right space-y-1">
+                                    <div class="flex items-center gap-2 shrink-0">
                                         <span class="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-slate-100 text-slate-700" x-text="pet.status"></span>
-                                        <p class="text-[11px] text-slate-500 font-medium" x-text="pet.info"></p>
+                                        <span class="text-[10px] font-semibold text-indigo-600" x-text="selectedPetugasIndex === pIdx ? 'Tutup Detail ▲' : 'Detail Alokasi ▼'"></span>
                                     </div>
+                                </button>
+
+                                <div x-show="selectedPetugasIndex === pIdx" x-cloak class="px-4 pb-4 pt-3 border-t border-slate-100 bg-slate-50/40 space-y-3">
+                                    <div class="space-y-1 text-[11px] text-slate-600">
+                                        <p>Alokasi Wilayah Tugas: <strong class="text-slate-800" x-text="pet.kecamatan"></strong></p>
+                                        <template x-if="pet.target">
+                                            <p>Target &amp; Realisasi: <strong class="text-slate-800" x-text="pet.target"></strong></p>
+                                        </template>
+                                        <template x-if="pet.pengawas_nama">
+                                            <p class="text-indigo-700 font-semibold">Pengawas (PML): <span x-text="pet.pengawas_nama"></span></p>
+                                        </template>
+                                        <p class="text-slate-500" x-text="pet.info"></p>
+                                    </div>
+
+                                    <template x-if="pet.workload">
+                                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-[11px]">
+                                            <div class="p-3 rounded-xl bg-white border border-slate-100 space-y-1.5">
+                                                <div class="flex items-center justify-between">
+                                                    <span class="text-slate-500 font-medium">Beban Jam Kerja:</span>
+                                                    <span class="font-bold" :class="pet.workload.is_jam_aman ? 'text-emerald-700' : 'text-rose-600'">
+                                                        <span x-text="pet.workload.total_jam"></span> / <span x-text="pet.workload.kuota_jam"></span> Jam
+                                                    </span>
+                                                </div>
+                                                <div class="w-full h-2 bg-slate-200/70 rounded-full overflow-hidden">
+                                                    <div class="h-full rounded-full transition-all" :class="pet.workload.is_jam_aman ? (pet.workload.persentase_jam > 80 ? 'bg-amber-500' : 'bg-emerald-500') : 'bg-rose-500'" :style="'width: ' + Math.min(100, Number(pet.workload.persentase_jam || 0)) + '%'"></div>
+                                                </div>
+                                                <div class="flex justify-between items-center text-[10px] text-slate-400">
+                                                    <span>Status: <strong :class="pet.workload.is_jam_aman ? 'text-slate-700' : 'text-rose-600'" x-text="pet.workload.is_jam_aman ? 'Aman (≤ Kuota)' : 'Overload Jam'"></strong></span>
+                                                    <span class="font-semibold text-slate-600" x-text="(pet.workload.persentase_jam || 0) + '%'"></span>
+                                                </div>
+                                            </div>
+
+                                            <div class="p-3 rounded-xl bg-white border border-slate-100 space-y-1.5">
+                                                <div class="flex items-center justify-between">
+                                                    <span class="text-slate-500 font-medium">Honor Bulan Ini:</span>
+                                                    <span class="font-bold" :class="pet.workload.is_honor_aman ? 'text-emerald-700' : 'text-rose-600'">
+                                                        Rp <span x-text="new Intl.NumberFormat('id-ID').format(pet.workload.total_honor || 0)"></span>
+                                                    </span>
+                                                </div>
+                                                <div class="w-full h-2 bg-slate-200/70 rounded-full overflow-hidden">
+                                                    <div class="h-full rounded-full transition-all duration-300" :class="pet.workload.is_honor_aman ? ((pet.workload.persentase_honor || 0) > 80 ? 'bg-amber-500' : 'bg-emerald-500') : 'bg-rose-500'" :style="'width: ' + Math.min(100, Number(pet.workload.persentase_honor || 0)) + '%'"></div>
+                                                </div>
+                                                <div class="flex justify-between items-center text-[10px] text-slate-400">
+                                                    <span>SBML: Rp <span x-text="new Intl.NumberFormat('id-ID').format(pet.workload.sbml || 0)"></span></span>
+                                                    <span class="font-bold" :class="pet.workload.is_honor_aman ? 'text-emerald-600' : 'text-rose-600'" x-text="(pet.workload.persentase_honor || 0) + '%'"></span>
+                                                </div>
+                                            </div>
+
+                                            <div class="sm:col-span-2 p-3 rounded-xl bg-sky-50/50 border border-sky-100 space-y-1.5">
+                                                <div class="flex items-center justify-between">
+                                                    <span class="text-sky-800 font-medium">Translok Bulan Ini:</span>
+                                                    <span class="font-bold text-sky-900">
+                                                        Rp <span x-text="new Intl.NumberFormat('id-ID').format(pet.workload.total_translok || 0)"></span>
+                                                    </span>
+                                                </div>
+                                                <div class="w-full h-2 bg-sky-100 rounded-full overflow-hidden">
+                                                    <div class="h-full bg-sky-500 rounded-full transition-all duration-300" :style="'width: ' + Math.min(100, Number(pet.workload.persentase_translok || 0)) + '%'"></div>
+                                                </div>
+                                                <div class="flex justify-between items-center text-[10px] text-sky-700/70">
+                                                    <span>Akumulasi SPJ Turun Lapangan</span>
+                                                    <span class="font-bold text-sky-800" x-text="(pet.workload.persentase_translok || 0) + '% dari acuan'"></span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </template>
                                 </div>
-
-                                <template x-if="pet.workload">
-                                    <div class="pt-3 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-3 text-[11px]">
-                                        <div class="p-3 rounded-xl bg-slate-50/70 border border-slate-100 space-y-1.5">
-                                            <div class="flex items-center justify-between">
-                                                <span class="text-slate-500 font-medium">Beban Jam Kerja:</span>
-                                                <span class="font-bold" :class="pet.workload.is_jam_aman ? 'text-emerald-700' : 'text-rose-600'">
-                                                    <span x-text="pet.workload.total_jam"></span> / <span x-text="pet.workload.kuota_jam"></span> Jam
-                                                </span>
-                                            </div>
-                                            <div class="w-full h-2 bg-slate-200/70 rounded-full overflow-hidden">
-                                                <div class="h-full rounded-full transition-all" :class="pet.workload.is_jam_aman ? (pet.workload.persentase_jam > 80 ? 'bg-amber-500' : 'bg-emerald-500') : 'bg-rose-500'" :style="'width: ' + Math.min(100, Number(pet.workload.persentase_jam || 0)) + '%'"></div>
-                                            </div>
-                                            <div class="flex justify-between items-center text-[10px] text-slate-400">
-                                                <span>Status: <strong :class="pet.workload.is_jam_aman ? 'text-slate-700' : 'text-rose-600'" x-text="pet.workload.is_jam_aman ? 'Aman (≤ Kuota)' : 'Overload Jam'"></strong></span>
-                                                <span class="font-semibold text-slate-600" x-text="(pet.workload.persentase_jam || 0) + '%'"></span>
-                                            </div>
-                                        </div>
-
-                                        <div class="p-3 rounded-xl bg-slate-50/70 border border-slate-100 space-y-1.5">
-                                            <div class="flex items-center justify-between">
-                                                <span class="text-slate-500 font-medium">Honor Bulan Ini:</span>
-                                                <span class="font-bold" :class="pet.workload.is_honor_aman ? 'text-emerald-700' : 'text-rose-600'">
-                                                    Rp <span x-text="new Intl.NumberFormat('id-ID').format(pet.workload.total_honor || 0)"></span>
-                                                </span>
-                                            </div>
-                                            <div class="w-full h-2 bg-slate-200/70 rounded-full overflow-hidden">
-                                                <div class="h-full rounded-full transition-all duration-300" :class="pet.workload.is_honor_aman ? ((pet.workload.persentase_honor || 0) > 80 ? 'bg-amber-500' : 'bg-emerald-500') : 'bg-rose-500'" :style="'width: ' + Math.min(100, Number(pet.workload.persentase_honor || 0)) + '%'"></div>
-                                            </div>
-                                            <div class="flex justify-between items-center text-[10px] text-slate-400">
-                                                <span>SBML: Rp <span x-text="new Intl.NumberFormat('id-ID').format(pet.workload.sbml || 0)"></span></span>
-                                                <span class="font-bold" :class="pet.workload.is_honor_aman ? 'text-emerald-600' : 'text-rose-600'" x-text="(pet.workload.persentase_honor || 0) + '%'"></span>
-                                            </div>
-                                        </div>
-
-                                        <div class="sm:col-span-2 p-3 rounded-xl bg-sky-50/50 border border-sky-100 space-y-1.5">
-                                            <div class="flex items-center justify-between">
-                                                <span class="text-sky-800 font-medium">Translok Bulan Ini:</span>
-                                                <span class="font-bold text-sky-900">
-                                                    Rp <span x-text="new Intl.NumberFormat('id-ID').format(pet.workload.total_translok || 0)"></span>
-                                                </span>
-                                            </div>
-                                            <div class="w-full h-2 bg-sky-100 rounded-full overflow-hidden">
-                                                <div class="h-full bg-sky-500 rounded-full transition-all duration-300" :style="'width: ' + Math.min(100, Number(pet.workload.persentase_translok || 0)) + '%'"></div>
-                                            </div>
-                                            <div class="flex justify-between items-center text-[10px] text-sky-700/70">
-                                                <span>Akumulasi SPJ Turun Lapangan</span>
-                                                <span class="font-bold text-sky-800" x-text="(pet.workload.persentase_translok || 0) + '% dari acuan'"></span>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </template>
                             </div>
                         </template>
                     </div>

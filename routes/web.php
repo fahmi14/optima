@@ -4,6 +4,7 @@ use App\Http\Controllers\Auth\ForgotPasswordController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\ResetPasswordController;
 use App\Http\Controllers\ChatController;
+use App\Http\Controllers\DaftarPekerjaanController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\KalenderController;
 use App\Http\Controllers\KecamatanController;
@@ -16,6 +17,7 @@ use App\Http\Controllers\PegawaiController;
 use App\Http\Controllers\PengaturanController;
 use App\Http\Controllers\PenugasanController;
 use App\Http\Controllers\PenugasanWizardController;
+use App\Http\Controllers\RencanaKegiatanController;
 use App\Http\Controllers\TimKerjaController;
 use App\Http\Controllers\TransportController;
 use App\Http\Controllers\TugasSayaController;
@@ -54,11 +56,17 @@ Route::middleware('auth')->group(function () {
     Route::get('/chat/users', [ChatController::class, 'users'])->name('chat.users');
     Route::get('/chat/messages', [ChatController::class, 'messages'])->name('chat.messages');
     Route::post('/chat/messages', [ChatController::class, 'store'])->name('chat.store');
+    Route::post('/chat/resolve', [ChatController::class, 'resolve'])->name('chat.resolve');
 
     // Tugas Saya (Pegawai Organik & Mitra Statistik, juga tersedia untuk semua user)
     Route::get('/tugas-saya', [TugasSayaController::class, 'index'])->name('tugas-saya.index');
     Route::post('/tugas-saya/{penugasan}/progress', [TugasSayaController::class, 'updateProgress'])->name('tugas-saya.progress');
     Route::post('/tugas-saya/translok/{alokasi}', [TugasSayaController::class, 'updateTranslok'])->name('tugas-saya.translok.update');
+    Route::post('/tugas-saya/translok-batch/{penugasan}', [TugasSayaController::class, 'updateTranslokBatch'])->name('tugas-saya.translok.batch');
+
+    // Daftar Pekerjaan & Sinkronisasi Web Perjadin (Semua Akun)
+    Route::get('/daftar-pekerjaan', [DaftarPekerjaanController::class, 'index'])->name('daftar-pekerjaan.index');
+    Route::get('/daftar-pekerjaan/data', [DaftarPekerjaanController::class, 'data'])->name('daftar-pekerjaan.data');
 
     // Master Data (Khusus Admin IPDS)
     Route::middleware('role:admin')->group(function () {
@@ -96,7 +104,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/master/wilayah/import', [MasterWilayahController::class, 'import'])->name('master.wilayah.import');
 
         // Master Kecamatan (Legacy redirect to Master Wilayah)
-        Route::get('/master/kecamatan', fn() => redirect()->route('master.wilayah.index'))->name('kecamatan.index');
+        Route::redirect('/master/kecamatan', '/master/wilayah')->name('kecamatan.index');
 
         // Pengaturan SBML & Jam Kerja
         Route::get('/pengaturan', [PengaturanController::class, 'index'])->name('pengaturan.index');
@@ -114,6 +122,16 @@ Route::middleware('auth')->group(function () {
 
     // Kegiatan & Penugasan (Admin & Ketua Tim)
     Route::middleware('role:admin,katim')->group(function () {
+        Route::get('/rencana-kegiatan', [RencanaKegiatanController::class, 'index'])->name('rencana-kegiatan.index');
+        Route::get('/rencana-kegiatan/data', [RencanaKegiatanController::class, 'data'])->name('rencana-kegiatan.data');
+        Route::get('/rencana-kegiatan/template', [RencanaKegiatanController::class, 'downloadTemplate'])->middleware('role:admin')->name('rencana-kegiatan.template');
+        Route::post('/rencana-kegiatan/import', [RencanaKegiatanController::class, 'importExcel'])->middleware('role:admin')->name('rencana-kegiatan.import');
+        Route::get('/rencana-kegiatan/wizard', [RencanaKegiatanController::class, 'wizard'])->name('rencana-kegiatan.wizard');
+        Route::get('/rencana-kegiatan/wizard-petugas-data', [RencanaKegiatanController::class, 'wizardPetugasData'])->name('rencana-kegiatan.wizard-petugas-data');
+        Route::post('/rencana-kegiatan', [RencanaKegiatanController::class, 'store'])->name('rencana-kegiatan.store');
+        Route::put('/rencana-kegiatan/{rencana}', [RencanaKegiatanController::class, 'update'])->name('rencana-kegiatan.update');
+        Route::delete('/rencana-kegiatan/{rencana}', [RencanaKegiatanController::class, 'destroy'])->name('rencana-kegiatan.destroy');
+
         Route::get('/kegiatan', [KegiatanController::class, 'index'])->name('kegiatan.index');
         Route::post('/kegiatan/master', [KegiatanController::class, 'storeMaster'])->name('kegiatan.master.store');
         Route::put('/kegiatan/master/{master}', [KegiatanController::class, 'updateMaster'])->name('kegiatan.master.update');
@@ -139,6 +157,8 @@ Route::middleware('auth')->group(function () {
         Route::get('/sub/{sub}/wizard/template', [PenugasanWizardController::class, 'downloadTemplate'])->name('penugasan.wizard.template');
         Route::get('/sub/{sub}/wizard/alokasi-template', [PenugasanWizardController::class, 'downloadAlokasiTemplate'])->name('penugasan.wizard.alokasi_template');
         Route::post('/sub/{sub}/wizard/alokasi-import', [PenugasanWizardController::class, 'importAlokasi'])->name('penugasan.wizard.alokasi_import');
+        Route::get('/sub/{sub}/wizard/pengawas-template', [PenugasanWizardController::class, 'downloadPengawasTemplate'])->name('penugasan.wizard.pengawas_template');
+        Route::post('/sub/{sub}/wizard/pengawas-import', [PenugasanWizardController::class, 'importPengawas'])->name('penugasan.wizard.pengawas_import');
         Route::post('/sub/{sub}/penugasan', [PenugasanController::class, 'store'])->name('penugasan.store');
         Route::put('/penugasan/{penugasan}', [PenugasanController::class, 'update'])->name('penugasan.update');
         Route::post('/penugasan/{penugasan}/verify', [PenugasanController::class, 'verify'])->name('penugasan.verify');
@@ -158,7 +178,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/matriks-alokasi', [MatriksAlokasiController::class, 'index'])->name('matriks.alokasi.index');
     });
 
-    Route::middleware('role:admin,keuangan')->group(function () {
+    Route::middleware('role:admin,katim,keuangan')->group(function () {
         Route::post('/transport/{alokasi}/status', [TransportController::class, 'updateStatus'])->name('transport.status');
     });
 });

@@ -20,6 +20,7 @@ class User extends Authenticatable
         'role',
         'tipe',
         'nip',
+        'nip_lama',
         'id_sobat',
         'jabatan',
         'pangkat_golongan',
@@ -100,5 +101,40 @@ class User extends Authenticatable
     public function hasAnyRole(array $roles): bool
     {
         return in_array($this->role, $roles, true);
+    }
+
+    public function rencanaKegiatans(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
+    {
+        return $this->belongsToMany(RencanaKegiatan::class, 'rencana_kegiatan_user')->withTimestamps();
+    }
+
+    /**
+     * Daftar ID Tim Kerja yang dipimpin/dimiliki oleh user (termasuk jika memimpin >1 tim).
+     *
+     * @return array<int>
+     */
+    public function managedTimKerjaIds(): array
+    {
+        $ids = [];
+        if ($this->tim_kerja_id) {
+            $ids[] = (int) $this->tim_kerja_id;
+        }
+
+        $normalize = static function (?string $name): string {
+            $clean = strtolower(str_replace([',', '.'], ' ', (string) $name));
+            $clean = preg_replace('/\b(s\s*st|sst|s\s*p|sp|s\s*m|sm|s\s*si|ssi|s\s*kom|skom|s\s*e|se|a\s*md|amd|m\s*ec\s*dev|m\s*stat|m\s*si|m\s*m|drs)\b/i', ' ', $clean) ?? $clean;
+            return trim(preg_replace('/\s+/', ' ', $clean) ?? $clean);
+        };
+
+        $myNorm = $normalize($this->name);
+        if ($myNorm !== '') {
+            foreach (TimKerja::all(['id', 'ketua_tim']) as $tim) {
+                if ($normalize($tim->ketua_tim) === $myNorm) {
+                    $ids[] = (int) $tim->id;
+                }
+            }
+        }
+
+        return array_values(array_unique($ids));
     }
 }

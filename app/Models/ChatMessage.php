@@ -16,12 +16,14 @@ class ChatMessage extends Model
         'tim_kerja_id',
         'message',
         'read_at',
+        'resolved_at',
     ];
 
     protected function casts(): array
     {
         return [
             'read_at' => 'datetime',
+            'resolved_at' => 'datetime',
         ];
     }
 

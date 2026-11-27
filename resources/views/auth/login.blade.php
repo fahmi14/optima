@@ -93,27 +93,27 @@
             <div class="grid grid-cols-2 gap-2">
                 <button type="button" onclick="quickLogin('admin', 'admin')" class="flex flex-col items-start p-2.5 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-slate-100 hover:border-slate-300 text-left transition cursor-pointer">
                     <span class="text-[11px] font-bold text-slate-800">Admin (IPDS)</span>
-                    <span class="text-[10px] text-slate-400">admin / admin</span>
+                    <span class="text-[10px] text-slate-400">admin</span>
                 </button>
-                <button type="button" onclick="quickLogin('pimpinan@bps.go.id', 'password')" class="flex flex-col items-start p-2.5 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-slate-100 hover:border-slate-300 text-left transition cursor-pointer">
+                <button type="button" onclick="quickLogin('abri', '123456')" class="flex flex-col items-start p-2.5 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-slate-100 hover:border-slate-300 text-left transition cursor-pointer">
                     <span class="text-[11px] font-bold text-slate-800">Pimpinan</span>
-                    <span class="text-[10px] text-slate-400">Kepala BPS</span>
+                    <span class="text-[10px] text-slate-400">abri (Kepala BPS)</span>
                 </button>
-                <button type="button" onclick="quickLogin('katim.sosial@bps.go.id', 'password')" class="flex flex-col items-start p-2.5 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-slate-100 hover:border-slate-300 text-left transition cursor-pointer">
+                <button type="button" onclick="quickLogin('anggit.rani', '123456')" class="flex flex-col items-start p-2.5 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-slate-100 hover:border-slate-300 text-left transition cursor-pointer">
                     <span class="text-[11px] font-bold text-slate-800">Ketua Tim</span>
-                    <span class="text-[10px] text-slate-400">Tim Sosial</span>
+                    <span class="text-[10px] text-slate-400">anggit.rani</span>
                 </button>
-                <button type="button" onclick="quickLogin('keuangan@bps.go.id', 'password')" class="flex flex-col items-start p-2.5 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-slate-100 hover:border-slate-300 text-left transition cursor-pointer">
-                    <span class="text-[11px] font-bold text-slate-800">Keuangan</span>
-                    <span class="text-[10px] text-slate-400">Subbag Umum</span>
+                <button type="button" onclick="quickLogin('aguspri', '123456')" class="flex flex-col items-start p-2.5 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-slate-100 hover:border-slate-300 text-left transition cursor-pointer">
+                    <span class="text-[11px] font-bold text-slate-800">Kasubbag Umum</span>
+                    <span class="text-[10px] text-slate-400">aguspri</span>
                 </button>
-                <button type="button" onclick="quickLogin('organik1@bps.go.id', 'password')" class="flex flex-col items-start p-2.5 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-slate-100 hover:border-slate-300 text-left transition cursor-pointer">
+                <button type="button" onclick="quickLogin('budi.setyo', '123456')" class="flex flex-col items-start p-2.5 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-slate-100 hover:border-slate-300 text-left transition cursor-pointer">
                     <span class="text-[11px] font-bold text-slate-800">Pegawai Organik</span>
-                    <span class="text-[10px] text-slate-400">organik1</span>
+                    <span class="text-[10px] text-slate-400">budi.setyo</span>
                 </button>
-                <button type="button" onclick="quickLogin('mitra1@bps.go.id', 'password')" class="flex flex-col items-start p-2.5 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-slate-100 hover:border-slate-300 text-left transition cursor-pointer">
+                <button type="button" onclick="quickLogin('330723110018', 'bps3307')" class="flex flex-col items-start p-2.5 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-slate-100 hover:border-slate-300 text-left transition cursor-pointer">
                     <span class="text-[11px] font-bold text-slate-800">Mitra Statistik</span>
-                    <span class="text-[10px] text-slate-400">mitra1</span>
+                    <span class="text-[10px] text-slate-400">330723110018</span>
                 </button>
             </div>
         </div>

@@ -93,28 +93,97 @@
         </form>
     </div>
 
-    <!-- Ringkasan Statistik Kartu Atas -->
-    <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <div class="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-2xs">
-            <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Tugas Aktif</span>
-            <p class="text-xl font-bold text-slate-800 mt-1">{{ $totalTugasAktif }}</p>
-            <span class="text-[10px] text-slate-400 mt-0.5 block">Sedang berjalan / antrean</span>
+    <!-- Ringkasan Statistik 4 Kartu Atas -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <!-- Card 1: Jumlah Kegiatan Bulan Ini -->
+        <div class="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-2xs flex flex-col justify-between">
+            <div>
+                <span class="text-[11px] font-bold text-indigo-600 uppercase tracking-wider">Jumlah Kegiatan</span>
+                <p class="text-2xl font-bold text-slate-800 mt-1">{{ $jumlahKegiatanBulanIni }}</p>
+            </div>
+            <span class="text-[10px] text-slate-400 mt-2 block">Kegiatan aktif bulan {{ $bulanFilter->translatedFormat('F Y') }}</span>
         </div>
-        <div class="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-2xs">
-            <span class="text-[11px] font-bold text-amber-600 uppercase tracking-wider">&le; 3 Hari Deadline</span>
-            <p class="text-xl font-bold text-amber-600 mt-1">{{ $tugasMendekatiDeadline }}</p>
-            <span class="text-[10px] text-amber-600/80 mt-0.5 block">Perlu percepatan</span>
+
+        <!-- Card 2: Progres Serapan Honor -->
+        <div class="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-2xs space-y-2">
+            <div class="flex items-center justify-between gap-2">
+                <span class="text-[11px] font-bold text-amber-600 uppercase tracking-wider">Serapan Honor</span>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">{{ $persenSerapanHonor }}%</span>
+            </div>
+            <p class="text-lg font-bold text-slate-800">Rp {{ number_format($totalHonorTeralokasi, 0, ',', '.') }}</p>
+            <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                <div class="h-full bg-amber-500 rounded-full transition-all" style="width: {{ $persenSerapanHonor }}%"></div>
+            </div>
+            <span class="text-[10px] text-slate-400 block">Dari pagu Rp {{ number_format($totalPaguHonor, 0, ',', '.') }}</span>
         </div>
-        <div class="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-2xs">
-            <span class="text-[11px] font-bold text-rose-600 uppercase tracking-wider">Tugas Terlambat</span>
-            <p class="text-xl font-bold text-rose-600 mt-1">{{ $tugasOverdue }}</p>
-            <span class="text-[10px] text-rose-500 mt-0.5 block">Melewati batas waktu</span>
+
+        <!-- Card 3: Progres Serapan Translok -->
+        <div class="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-2xs space-y-2">
+            <div class="flex items-center justify-between gap-2">
+                <span class="text-[11px] font-bold text-emerald-600 uppercase tracking-wider">Serapan Translok</span>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">{{ $persenSerapanTranslok }}%</span>
+            </div>
+            <p class="text-lg font-bold text-slate-800">Rp {{ number_format($totalTranslokTeralokasi, 0, ',', '.') }}</p>
+            <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                <div class="h-full bg-emerald-500 rounded-full transition-all" style="width: {{ $persenSerapanTranslok }}%"></div>
+            </div>
+            <span class="text-[10px] text-slate-400 block">Dari pagu Rp {{ number_format($totalPaguTranslok, 0, ',', '.') }}</span>
         </div>
-        <div class="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-2xs">
-            <span class="text-[11px] font-bold text-emerald-600 uppercase tracking-wider">Serapan Transport</span>
-            <p class="text-xl font-bold text-emerald-700 mt-1">Rp {{ number_format($totalSerapanTransport, 0, ',', '.') }}</p>
-            <span class="text-[10px] text-emerald-600/80 mt-0.5 block">Realisasi SPJ Lapangan</span>
+
+        <!-- Card 4: Banyak Petugas (Organik & Mitra) -->
+        <div class="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-2xs flex flex-col justify-between">
+            <div>
+                <span class="text-[11px] font-bold text-sky-600 uppercase tracking-wider">Banyak Petugas</span>
+                <p class="text-2xl font-bold text-slate-800 mt-1">{{ $petugasOrganikBulanIni + $petugasMitraBulanIni }} <span class="text-xs font-medium text-slate-400">orang</span></p>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5 mt-2">
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-50 text-sky-800 border border-sky-200">Organik: {{ $petugasOrganikBulanIni }}</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">Mitra: {{ $petugasMitraBulanIni }}</span>
+            </div>
         </div>
+    </div>
+
+    <!-- CARD BARU: PEGAWAI ORGANIK BELUM INPUT TRANSLOK DI TUGAS SAYA -->
+    <div class="bg-white border border-amber-200/80 rounded-3xl p-5 sm:p-6 shadow-2xs space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-3 border-b border-amber-100">
+            <div>
+                <div class="flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+                    <h2 class="text-sm font-bold text-slate-800">Pegawai Organik Belum Input Translok di Tugas Saya</h2>
+                </div>
+                <p class="text-[11px] text-slate-500 mt-0.5">
+                    Pegawai organik yang sudah dialokasikan translok namun belum melengkapi tanggal &amp; tujuan lapangan.
+                </p>
+            </div>
+            <span class="px-3 py-1 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200 self-start sm:self-auto">
+                {{ $organikBelumInputTranslok->count() }} Penugasan Menunggu Input
+            </span>
+        </div>
+
+        @if($organikBelumInputTranslok->isNotEmpty())
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 max-h-64 overflow-y-auto pr-1">
+                @foreach($organikBelumInputTranslok as $item)
+                    <div class="p-3.5 rounded-2xl bg-amber-50/40 border border-amber-200/70 space-y-1.5">
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="min-w-0">
+                                <p class="text-xs font-bold text-slate-800 truncate">{{ $item['user_name'] }}</p>
+                                <p class="text-[10px] text-slate-500 truncate">{{ $item['tim_kerja'] }}</p>
+                            </div>
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200 shrink-0">
+                                {{ $item['jumlah_hari'] }} Hari
+                            </span>
+                        </div>
+                        <p class="text-[11px] font-semibold text-slate-700 truncate">{{ $item['kegiatan'] }}</p>
+                        <p class="text-[10px] text-slate-500 truncate">Tahapan: {{ $item['tahapan'] }}</p>
+                    </div>
+                @endforeach
+            </div>
+        @else
+            <div class="p-4 rounded-2xl bg-emerald-50/50 border border-emerald-100 text-xs text-emerald-800 flex items-center gap-2">
+                <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-600 shrink-0"></i>
+                <span>Semua pegawai organik yang teralokasi translok sudah melengkapi input di menu Tugas Saya.</span>
+            </div>
+        @endif
     </div>
 
     <!-- TABBED CARD: BEBAN KERJA ORGANIK vs MITRA (YAJRA DATATABLES) -->
@@ -294,7 +363,6 @@
         class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4 sm:p-6 transition-all"
     >
         <div
-            @click.away="detailMitraModal = null"
             class="bg-white rounded-3xl max-w-2xl w-full p-6 sm:p-8 space-y-6 shadow-2xl border border-slate-100 max-h-[90vh] overflow-y-auto"
             x-if="detailMitraModal"
         >
@@ -383,7 +451,6 @@
         class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4 sm:p-6 transition-all"
     >
         <div
-            @click.away="activeKegiatanGroup = null"
             class="bg-white rounded-3xl max-w-2xl w-full p-6 sm:p-8 space-y-6 shadow-2xl border border-slate-100 max-h-[90vh] overflow-y-auto"
             x-if="activeKegiatanGroup"
         >

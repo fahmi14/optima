@@ -19,14 +19,32 @@ class PengaturanController extends Controller
     public function update(Request $request): RedirectResponse
     {
         $data = $request->validate([
-            'sbml_mitra_per_bulan' => ['required', 'numeric', 'min:0'],
+            'sbml_organik_pendataan' => ['required', 'numeric', 'min:0'],
+            'sbml_organik_pengawasan' => ['required', 'numeric', 'min:0'],
+            'sbml_organik_pengolahan' => ['required', 'numeric', 'min:0'],
+            'sbml_mitra_pendataan' => ['required', 'numeric', 'min:0'],
+            'sbml_mitra_pengawasan' => ['required', 'numeric', 'min:0'],
+            'sbml_mitra_pengolahan' => ['required', 'numeric', 'min:0'],
             'jam_kerja_per_hari' => ['required', 'numeric', 'min:1', 'max:24'],
         ]);
 
+        $labels = [
+            'sbml_organik_pendataan' => 'SBML Organik - Pendataan (Rp)',
+            'sbml_organik_pengawasan' => 'SBML Organik - Pengawasan (Rp)',
+            'sbml_organik_pengolahan' => 'SBML Organik - Pengolahan (Rp)',
+            'sbml_mitra_pendataan' => 'SBML Mitra - Pendataan (Rp)',
+            'sbml_mitra_pengawasan' => 'SBML Mitra - Pengawasan (Rp)',
+            'sbml_mitra_pengolahan' => 'SBML Mitra - Pengolahan (Rp)',
+            'jam_kerja_per_hari' => 'Standar Jam Kerja per Hari',
+        ];
+
         foreach ($data as $key => $val) {
-            Pengaturan::set($key, $val);
+            Pengaturan::set($key, $val, $labels[$key] ?? null);
         }
 
-        return back()->with('success', 'Standar Biaya Masukan (SBML) dan aturan jam kerja berhasil diperbarui.');
+        // Sinkronisasi fallback legacy sbml_mitra_per_bulan
+        Pengaturan::set('sbml_mitra_per_bulan', $data['sbml_mitra_pendataan'], 'SBML Mitra Bulanan (Rp)');
+
+        return back()->with('success', 'Standar Biaya Masukan (SBML Organik & Mitra) serta aturan jam kerja berhasil diperbarui.');
     }
 }

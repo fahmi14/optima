@@ -211,7 +211,7 @@
 
     <!-- Modal Tambah Tarif Rute -->
     <div x-show="openAdd" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4">
-        <div @click.away="openAdd = false" class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 space-y-5 shadow-2xl border border-slate-100">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 space-y-5 shadow-2xl border border-slate-100">
             <div class="flex items-center justify-between pb-3 border-b border-slate-100">
                 <h3 class="text-base font-bold text-slate-800">Tambah / Update Tarif Rute</h3>
                 <button @click="openAdd = false" class="p-1 text-slate-400 hover:text-slate-600 rounded-lg cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button>
@@ -248,7 +248,7 @@
 
     <!-- Modal Edit Tarif Rute -->
     <div x-show="editItem" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4">
-        <div @click.away="editItem = null" class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 space-y-5 shadow-2xl border border-slate-100" x-if="editItem">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 space-y-5 shadow-2xl border border-slate-100" x-if="editItem">
             <div class="flex items-center justify-between pb-3 border-b border-slate-100">
                 <h3 class="text-base font-bold text-slate-800">Edit Tarif Rute Transport</h3>
                 <button @click="editItem = null" class="p-1 text-slate-400 hover:text-slate-600 rounded-lg cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button>
@@ -286,7 +286,7 @@
 
     <!-- Modal Import Excel -->
     <div x-show="openImport" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4">
-        <div @click.away="openImport = false" class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 space-y-5 shadow-2xl border border-slate-100">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 space-y-5 shadow-2xl border border-slate-100">
             <div class="flex items-center justify-between pb-3 border-b border-slate-100">
                 <h3 class="text-base font-bold text-slate-800">Import Master Transport Excel</h3>
                 <button @click="openImport = false" class="p-1 text-slate-400 hover:text-slate-600 rounded-lg cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button>

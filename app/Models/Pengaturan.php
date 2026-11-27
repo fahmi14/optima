@@ -20,8 +20,21 @@ class Pengaturan extends Model
         return $item ? $item->nilai : $default;
     }
 
-    public static function set(string $key, mixed $value): void
+    public static function set(string $key, mixed $value, ?string $label = null): void
     {
-        static::updateOrCreate(['kunci' => $key], ['nilai' => $value]);
+        $existing = static::where('kunci', $key)->first();
+        if ($existing) {
+            $existing->update([
+                'nilai' => $value,
+                'label' => $label ?? $existing->label,
+            ]);
+            return;
+        }
+
+        static::create([
+            'kunci' => $key,
+            'label' => $label ?? ucwords(str_replace('_', ' ', $key)),
+            'nilai' => $value,
+        ]);
     }
 }

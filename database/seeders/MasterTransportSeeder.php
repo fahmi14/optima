@@ -11,7 +11,7 @@ class MasterTransportSeeder extends Seeder
 {
     public function run(): void
     {
-        // Set nilai pengaturan default jika belum ada
+        // Pengaturan tarif maksimal dalam kabupaten & tarif luar kabupaten
         Pengaturan::firstOrCreate(
             ['kunci' => 'maks_transport_dalam_kab'],
             ['label' => 'Batas Maksimal Transport Lokal Dalam Kabupaten per Hari (Rp)', 'nilai' => '170000']
@@ -27,7 +27,7 @@ class MasterTransportSeeder extends Seeder
             'Wonosobo', 'Watumalang', 'Mojotengah', 'Garung', 'Kejajar',
         ];
 
-        // Matriks Tarif Transport Lokal Kab. Wonosobo 2025 (sesuai PDF)
+        // Matriks Tarif Transport Lokal Kab. Wonosobo 2025 (berdasarkan nama kecamatan)
         $matrix = [
             'Wadaslintang' => [50000, 170000, 170000, 170000, 120000, 170000, 170000, 170000, 170000, 170000, 170000, 170000, 170000, 170000, 170000],
             'Kepil'        => [170000, 50000, 80000, 130000, 170000, 170000, 170000, 160000, 110000, 120000, 170000, 170000, 170000, 170000, 170000],
@@ -47,15 +47,20 @@ class MasterTransportSeeder extends Seeder
         ];
 
         $kecByName = Kecamatan::all()->keyBy(fn ($k) => strtolower(trim($k->nama)));
+        $synced = 0;
 
         foreach ($matrix as $asalName => $values) {
             $asal = $kecByName->get(strtolower($asalName));
-            if (!$asal) continue;
+            if (!$asal) {
+                continue;
+            }
 
             foreach ($values as $idx => $nominal) {
                 $tujuanName = $cols[$idx] ?? null;
                 $tujuan = $tujuanName ? $kecByName->get(strtolower($tujuanName)) : null;
-                if (!$tujuan) continue;
+                if (!$tujuan) {
+                    continue;
+                }
 
                 MasterTransport::updateOrCreate(
                     [
@@ -64,7 +69,10 @@ class MasterTransportSeeder extends Seeder
                     ],
                     ['nominal' => $nominal]
                 );
+                $synced++;
             }
         }
+
+        $this->command?->info("MasterTransportSeeder selesai: {$synced} tarif transport disinkronkan.");
     }
 }

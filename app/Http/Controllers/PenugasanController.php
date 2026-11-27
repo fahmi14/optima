@@ -92,7 +92,7 @@ class PenugasanController extends Controller
             'satuan_volume' => ['required', 'string', 'max:50'],
             'deadline_tugas' => ['nullable', 'date'],
             'status' => ['required', 'in:Belum Mulai,Berjalan,Menunggu Verifikasi,Selesai,Revisi'],
-            'wilayah_tugas' => ['nullable', 'string'],
+            'wilayah_tugas' => ['nullable'],
         ]);
 
         $sub = $penugasan->subKegiatan;
@@ -103,9 +103,11 @@ class PenugasanController extends Controller
         $jamTotal = round($targetVol * $jamPerSatuan, 2);
         $honorTotal = round($targetVol * $honorSatuan, 2);
 
-        $cleanedWilayah = null;
-        if (!empty($data['wilayah_tugas'])) {
-            $cleanedWilayah = array_values(array_filter(array_map('trim', explode(',', (string) $data['wilayah_tugas']))));
+        $cleanedWilayah = [];
+        if (is_array($request->wilayah_tugas)) {
+            $cleanedWilayah = array_values(array_filter(array_map('trim', $request->wilayah_tugas)));
+        } elseif (!empty($data['wilayah_tugas'])) {
+            $cleanedWilayah = array_values(array_filter(array_map('trim', preg_split('/,\s*(?![^()]*\))/', (string) $data['wilayah_tugas']) ?: [])));
         }
 
         $penugasan->update([

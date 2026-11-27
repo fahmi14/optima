@@ -34,6 +34,7 @@ class Penugasan extends Model
         'deadline_tugas',
         'status',
         'catatan',
+        'link_perjadin',
         'file_bukti',
         'verified_by',
         'verified_at',

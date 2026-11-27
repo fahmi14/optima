@@ -42,37 +42,54 @@ class WorkloadService
     }
 
     /**
+     * Ambil batas SBML per bulan berdasarkan tipe petugas (organik/mitra)
+     * dan kategori tahapan (pendataan/pengawasan/pengolahan).
+     */
+    public function getSbmlLimit(string $tipe = 'mitra', string $kategori = 'pendataan'): float
+    {
+        $tipe = $tipe === 'organik' ? 'organik' : 'mitra';
+        $kategori = in_array($kategori, ['pendataan', 'pengawasan', 'pengolahan'], true) ? $kategori : 'pendataan';
+
+        $fallback = Pengaturan::get('sbml_mitra_per_bulan', 4000000);
+
+        return (float) Pengaturan::get("sbml_{$tipe}_{$kategori}", $fallback);
+    }
+
+    /**
      * Ambil batas SBML per bulan untuk mitra (dapat diupdate admin).
      */
-    public function getSbmlMitra(): float
+    public function getSbmlMitra(?string $kategori = 'pendataan'): float
     {
-        return (float) Pengaturan::get('sbml_mitra_per_bulan', 4000000);
+        return $this->getSbmlLimit('mitra', $kategori ?? 'pendataan');
     }
 
     /**
      * Hitung beban kerja aktif seorang pegawai/mitra per bulan.
      * Menggunakan akumulasi jam kerja dan indikator SBML / Jam Kerja.
      */
-    public function calculateUserWorkload(User $user, ?Carbon $month = null): array
+    public function calculateUserWorkload(User $user, ?Carbon $month = null, ?string $kategoriSbml = null): array
     {
         $month = $month ? $month->copy() : now();
-        $startOfMonth = $month->copy()->startOfMonth();
-        $endOfMonth = $month->copy()->endOfMonth();
+        $startOfMonth = $month->copy()->startOfMonth()->startOfDay();
+        $endOfMonth = $month->copy()->endOfMonth()->startOfDay();
 
         $allTasks = $user->relationLoaded('penugasans')
             ? $user->penugasans
-            : $user->penugasans()->with('subKegiatan')->get();
+            : $user->penugasans()->with('subKegiatan.periodeKegiatan')->get();
 
-        // Filter tugas yang jatuh pada bulan ini (atau tugas aktif)
-        $monthTasks = $allTasks->filter(function ($task) use ($startOfMonth, $endOfMonth) {
-            $deadline = $task->deadline_tugas ? Carbon::parse($task->deadline_tugas) : null;
-            if ($deadline) {
-                return $deadline->between($startOfMonth, $endOfMonth);
+        // Filter tugas yang overlap dengan bulan ini dan hitung proporsi hari per bulan
+        $monthTasks = collect();
+        $totalJam = 0.0;
+
+        foreach ($allTasks as $task) {
+            $ratio = $this->calculateTaskMonthlyRatio($task, $startOfMonth, $endOfMonth);
+            if ($ratio > 0) {
+                $monthTasks->push($task);
+                $totalJam += $task->durasiJam() * $ratio;
             }
-            return $task->status !== 'Selesai';
-        });
+        }
 
-        $totalJam = (float) $monthTasks->sum(fn ($t) => $t->durasiJam());
+        $totalJam = round($totalJam, 1);
         $totalHonor = (float) $monthTasks->sum(function ($t) {
             if ($t->honor_total && (float) $t->honor_total > 0) {
                 return (float) $t->honor_total;
@@ -88,7 +105,8 @@ class WorkloadService
 
         $hariKerja = $this->getHariKerjaBulan($month);
         $kuotaJam = $this->getTotalJamKerjaBulan($month);
-        $sbml = $this->getSbmlMitra();
+        $resolvedKategori = $kategoriSbml ?: ($monthTasks->first()?->subKegiatan?->kategori_sbml ?: 'pendataan');
+        $sbml = $this->getSbmlLimit($user->tipe ?? 'mitra', $resolvedKategori);
 
         $persentaseJam = $kuotaJam > 0 ? round(($totalJam / $kuotaJam) * 100, 1) : 0;
         $persentaseHonor = $sbml > 0 ? round(($totalHonor / $sbml) * 100, 1) : 0;
@@ -161,11 +179,52 @@ class WorkloadService
     }
 
     /**
+     * Hitung proporsi hari tugas pada bulan tertentu jika rentang tanggal melintasi >1 bulan.
+     */
+    private function calculateTaskMonthlyRatio(object $task, Carbon $startOfMonth, Carbon $endOfMonth): float
+    {
+        $periode = $task->subKegiatan?->periodeKegiatan;
+        $deadline = $task->deadline_tugas ? Carbon::parse($task->deadline_tugas)->startOfDay() : null;
+
+        $taskStart = $periode?->tgl_mulai
+            ? Carbon::parse($periode->tgl_mulai)->startOfDay()
+            : $deadline?->copy();
+        $taskEnd = $deadline?->copy()
+            ?? ($periode?->tgl_selesai ? Carbon::parse($periode->tgl_selesai)->startOfDay() : null);
+
+        if (!$taskStart && !$taskEnd) {
+            return $task->status !== 'Selesai' ? 1.0 : 0.0;
+        }
+
+        if (!$taskStart) {
+            $taskStart = $taskEnd->copy();
+        }
+        if (!$taskEnd) {
+            $taskEnd = $taskStart->copy();
+        }
+        if ($taskStart->gt($taskEnd)) {
+            $taskStart = $taskEnd->copy();
+        }
+
+        $overlapStart = $taskStart->gt($startOfMonth) ? $taskStart : $startOfMonth;
+        $overlapEnd = $taskEnd->lt($endOfMonth) ? $taskEnd : $endOfMonth;
+
+        if ($overlapStart->gt($overlapEnd)) {
+            return 0.0;
+        }
+
+        $totalDays = max(1, (int) $taskStart->diffInDays($taskEnd) + 1);
+        $overlapDays = (int) $overlapStart->diffInDays($overlapEnd) + 1;
+
+        return $overlapDays / $totalDays;
+    }
+
+    /**
      * Ambil peta beban kerja seluruh pegawai/mitra dengan filter opsional.
      */
     public function getWorkloadMap(?int $timKerjaId = null, ?string $tipe = null, ?Carbon $month = null): Collection
     {
-        $query = User::with(['timKerja', 'kecamatan', 'penugasans.subKegiatan'])->orderBy('name');
+        $query = User::with(['timKerja', 'kecamatan', 'penugasans.subKegiatan.periodeKegiatan'])->orderBy('name');
 
         if ($timKerjaId) {
             $query->where('tim_kerja_id', $timKerjaId);

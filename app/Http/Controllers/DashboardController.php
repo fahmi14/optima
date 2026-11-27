@@ -6,6 +6,7 @@ use App\Models\AlokasiTransport;
 use App\Models\Kecamatan;
 use App\Models\MasterKegiatan;
 use App\Models\Penugasan;
+use App\Models\PeriodeKegiatan;
 use App\Models\TimKerja;
 use App\Models\User;
 use App\Services\WorkloadService;
@@ -67,18 +68,82 @@ class DashboardController extends Controller
         $startOfMonth = $bulanFilter->copy()->startOfMonth();
         $endOfMonth = $bulanFilter->copy()->endOfMonth();
 
-        $totalTugasAktif = Penugasan::where('status', '!=', 'Selesai')->count();
+        // 4 Card Statistik Utama Bulan Ini
+        $periodesBulanIni = PeriodeKegiatan::with([
+            'masterKegiatan',
+            'subKegiatans.penugasans.user:id,tipe',
+            'alokasiTransports.user:id,tipe',
+        ])
+            ->whereDate('tgl_mulai', '<=', $endOfMonth->format('Y-m-d'))
+            ->whereDate('tgl_selesai', '>=', $startOfMonth->format('Y-m-d'))
+            ->when($timKerjaId, fn ($q) => $q->whereHas('masterKegiatan', fn ($mq) => $mq->where('tim_kerja_id', $timKerjaId)))
+            ->get();
 
-        $tugasMendekatiDeadline = Penugasan::where('status', '!=', 'Selesai')
-            ->whereDate('deadline_tugas', '>=', today())
-            ->whereDate('deadline_tugas', '<=', today()->addDays(3))
-            ->count();
+        $jumlahKegiatanBulanIni = $periodesBulanIni->pluck('master_kegiatan_id')->unique()->count();
 
-        $tugasOverdue = Penugasan::where('status', '!=', 'Selesai')
-            ->whereDate('deadline_tugas', '<', today())
-            ->count();
+        $allPenugasansBulan = $periodesBulanIni
+            ->flatMap(fn ($p) => $p->subKegiatans)
+            ->flatMap(fn ($s) => $s->penugasans);
 
-        $totalSerapanTransport = (float) AlokasiTransport::where('status_spj', '!=', 'Ditolak')->sum('nominal');
+        $totalPaguHonor = (float) $periodesBulanIni->sum('pagu_honor');
+        $totalHonorTeralokasi = (float) $allPenugasansBulan->sum(function ($t) {
+            if ($t->honor_total && (float) $t->honor_total > 0) {
+                return (float) $t->honor_total;
+            }
+            $satuan = (float) ($t->honor_satuan ?: ($t->subKegiatan?->honor_per_satuan ?? 0));
+            return $satuan * (int) $t->target_volume;
+        });
+        $persenSerapanHonor = $totalPaguHonor > 0
+            ? min(100, round(($totalHonorTeralokasi / $totalPaguHonor) * 100, 1))
+            : ($totalHonorTeralokasi > 0 ? 100 : 0);
+
+        $allTransloksBulan = $periodesBulanIni
+            ->flatMap(fn ($p) => $p->alokasiTransports)
+            ->where('status_spj', '!=', 'Ditolak');
+
+        $totalPaguTranslok = (float) $periodesBulanIni->sum('pagu_transport');
+        $totalTranslokTeralokasi = (float) $allTransloksBulan->sum('nominal');
+        $persenSerapanTranslok = $totalPaguTranslok > 0
+            ? min(100, round(($totalTranslokTeralokasi / $totalPaguTranslok) * 100, 1))
+            : ($totalTranslokTeralokasi > 0 ? 100 : 0);
+
+        $petugasUsersBulan = $allPenugasansBulan->pluck('user')
+            ->merge($allTransloksBulan->pluck('user'))
+            ->filter()
+            ->unique('id');
+        $petugasOrganikBulanIni = $petugasUsersBulan->where('tipe', 'organik')->count();
+        $petugasMitraBulanIni = $petugasUsersBulan->where('tipe', 'mitra')->count();
+
+        // Card Tambahan: Pegawai Organik yang Sudah Teralokasi Translok Tetapi Belum Input Tujuan/Tanggal di Tugas Saya
+        $organikBelumInputTranslok = AlokasiTransport::with([
+            'user.timKerja',
+            'periodeKegiatan.masterKegiatan',
+            'penugasan.subKegiatan',
+        ])
+            ->where('status_spj', '!=', 'Ditolak')
+            ->where(function ($q) {
+                $q->where('tujuan_terisi', false)->orWhereNull('tgl_tugas');
+            })
+            ->whereHas('user', function ($uq) use ($timKerjaId) {
+                $uq->where('tipe', 'organik')
+                    ->when($timKerjaId, fn ($tq) => $tq->where('tim_kerja_id', $timKerjaId));
+            })
+            ->orderBy('user_id')
+            ->orderBy('hari_ke')
+            ->get()
+            ->groupBy(fn ($al) => $al->user_id . '-' . ($al->penugasan_id ?? '0'))
+            ->map(function ($items) {
+                $first = $items->first();
+                return [
+                    'user_name' => $first->user?->name ?? '-',
+                    'tim_kerja' => $first->user?->timKerja?->nama ?? '-',
+                    'kegiatan' => $first->periodeKegiatan?->masterKegiatan?->nama ?? '-',
+                    'tahapan' => $first->penugasan?->subKegiatan?->nama ?? '-',
+                    'jumlah_hari' => $items->count(),
+                    'hari_list' => $items->pluck('hari_ke')->filter()->implode(', '),
+                ];
+            })
+            ->values();
 
         $sbmlLimit = $this->workloadService->getSbmlMitra();
         $kuotaJamBulan = $this->workloadService->getTotalJamKerjaBulan($bulanFilter);
@@ -129,10 +194,16 @@ class DashboardController extends Controller
         $kecamatans = Kecamatan::orderBy('nama')->get();
 
         return view('dashboard', compact(
-            'totalTugasAktif',
-            'tugasMendekatiDeadline',
-            'tugasOverdue',
-            'totalSerapanTransport',
+            'jumlahKegiatanBulanIni',
+            'totalPaguHonor',
+            'totalHonorTeralokasi',
+            'persenSerapanHonor',
+            'totalPaguTranslok',
+            'totalTranslokTeralokasi',
+            'persenSerapanTranslok',
+            'petugasOrganikBulanIni',
+            'petugasMitraBulanIni',
+            'organikBelumInputTranslok',
             'organikCount',
             'mitraCount',
             'groupedJadwalLapangan',
@@ -162,7 +233,7 @@ class DashboardController extends Controller
         $timKerjaId = $request->filled('tim_kerja_id') ? (int) $request->tim_kerja_id : null;
         $bulanFilter = $request->filled('bulan') ? Carbon::createFromFormat('Y-m', $request->bulan) : now();
 
-        $users = User::with(['timKerja', 'kecamatan', 'penugasans.subKegiatan'])
+        $users = User::with(['timKerja', 'kecamatan', 'penugasans.subKegiatan.periodeKegiatan'])
             ->where('tipe', $tipe)
             ->when($tipe === 'organik' && $timKerjaId, fn ($q) => $q->where('tim_kerja_id', $timKerjaId))
             ->get();
