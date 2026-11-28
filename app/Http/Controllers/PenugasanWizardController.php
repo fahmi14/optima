@@ -422,6 +422,10 @@ class PenugasanWizardController extends Controller
                 }
             });
 
+            if ($master = $sub->periodeKegiatan?->masterKegiatan) {
+                app(\App\Services\RencanaSyncService::class)->syncMasterToRencana($master, false);
+            }
+
             return redirect()->route('kegiatan.periode.show', $sub->periode_kegiatan_id)
                 ->with('success', 'Berhasil mendistribusikan penugasan kepada ' . count($data['assignments']) . ' petugas.');
         } catch (InvalidArgumentException $e) {

@@ -23,6 +23,7 @@
             level_wilayah: sub.level_wilayah || 'kecamatan',
             estimasi_jam_per_satuan: Number(sub.estimasi_jam_per_satuan || 1),
             honor_per_satuan: Number(sub.honor_per_satuan || 0),
+            tgl_mulai_tahapan: sub.tgl_mulai_tahapan ? String(sub.tgl_mulai_tahapan).substring(0, 10) : '',
             deadline_tahapan: sub.deadline_tahapan ? String(sub.deadline_tahapan).substring(0, 10) : ''
         };
     },
@@ -65,13 +66,20 @@
                 <span>Salin Tahapan Periode Lain</span>
             </button>
             @endif
-            <button @click="openImportTugas = true" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 rounded-xl cursor-pointer shadow-2xs">
-                <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5 text-emerald-600"></i>
-                <span>Import Penugasan Massal</span>
-            </button>
+            @if($periode->subKegiatans->isNotEmpty())
+                <button @click="openImportTugas = true" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 rounded-xl cursor-pointer shadow-2xs">
+                    <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5 text-emerald-600"></i>
+                    <span>Import Penugasan Massal</span>
+                </button>
+            @else
+                <button type="button" disabled title="Input tahapan kegiatan terlebih dahulu sebelum melakukan distribusi petugas" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-slate-100 border border-slate-200 text-slate-400 rounded-xl cursor-not-allowed">
+                    <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5 text-slate-400"></i>
+                    <span>Import Penugasan Massal</span>
+                </button>
+            @endif
             <button @click="openSub = true" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-slate-800 text-white hover:bg-slate-900 rounded-xl cursor-pointer shadow-2xs">
                 <i data-lucide="plus" class="w-3.5 h-3.5"></i>
-                <span>Tambah Tahapan Custom</span>
+                <span>Tambah Tahapan</span>
             </button>
         </div>
     </div>
@@ -137,7 +145,9 @@
                                 <span class="px-2.5 py-0.5 text-[10px] font-bold rounded-md bg-indigo-50 text-indigo-700 border border-indigo-100">
                                     Level: {{ ucfirst($sub->level_wilayah ?: 'kecamatan') }}
                                 </span>
-                                @if($sub->deadline_tahapan)
+                                @if($sub->tgl_mulai_tahapan && $sub->deadline_tahapan)
+                                    <span class="text-[11px] text-slate-500">Jadwal: {{ $sub->tgl_mulai_tahapan->format('d M Y') }} – {{ $sub->deadline_tahapan->format('d M Y') }}</span>
+                                @elseif($sub->deadline_tahapan)
                                     <span class="text-[11px] text-slate-500">Deadline: {{ $sub->deadline_tahapan->format('d M Y') }}</span>
                                 @endif
                                 <span class="text-[11px] font-semibold text-sky-700 bg-sky-50 px-2 py-0.5 rounded-md border border-sky-100">
@@ -290,8 +300,22 @@
             @endforeach
         </div>
     @else
-        <div class="bg-white border border-slate-200/80 rounded-3xl p-10 text-center text-xs text-slate-400 shadow-2xs">
-            Belum ada sub-kegiatan/tahapan. Tambahkan tahapan custom atau salin dari periode sebelumnya.
+        <div class="bg-white border border-slate-200/80 rounded-3xl p-10 text-center text-xs text-slate-500 shadow-2xs space-y-4">
+            <div class="space-y-1">
+                <p class="font-bold text-slate-700 text-sm">Belum ada tahapan pada periode ini</p>
+                <p class="text-slate-400">Tambahkan tahapan terlebih dahulu sebelum dapat membuka <strong>Distribusi Petugas (Wizard)</strong>.</p>
+            </div>
+            <div class="flex flex-wrap items-center justify-center gap-2.5">
+                <button type="button" @click="openSub = true" class="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-semibold bg-slate-800 text-white hover:bg-slate-900 rounded-xl cursor-pointer shadow-2xs transition">
+                    <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                    <span>Tambah Tahapan</span>
+                </button>
+                <button type="button" disabled title="Tambahkan tahapan terlebih dahulu untuk membuka Wizard Petugas"
+                    class="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-semibold bg-slate-100 text-slate-400 border border-slate-200 rounded-xl cursor-not-allowed">
+                    <i data-lucide="users" class="w-3.5 h-3.5"></i>
+                    <span>Distribusi Petugas (Wizard)</span>
+                </button>
+            </div>
         </div>
     @endif
 
@@ -466,9 +490,15 @@
                         <input type="number" name="honor_per_satuan" x-model.number="editSub.honor_per_satuan" min="0" class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 bg-white font-bold">
                     </div>
                 </div>
-                <div>
-                    <label class="block font-semibold text-slate-700 mb-1.5">Deadline Tahapan</label>
-                    <input type="date" name="deadline_tahapan" x-model="editSub.deadline_tahapan" class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 bg-white">
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1.5">Tanggal Mulai Tahapan</label>
+                        <input type="date" name="tgl_mulai_tahapan" x-model="editSub.tgl_mulai_tahapan" class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 bg-white">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1.5">Tanggal Selesai (Deadline)</label>
+                        <input type="date" name="deadline_tahapan" x-model="editSub.deadline_tahapan" class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 bg-white">
+                    </div>
                 </div>
                 <div class="flex justify-end gap-3 pt-3 border-t border-slate-100">
                     <button type="button" @click="editSub = null" class="px-5 py-2.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 transition cursor-pointer font-semibold">Batal</button>
@@ -484,7 +514,7 @@
             <div class="flex items-start justify-between gap-3 pb-3 border-b border-slate-100">
                 <div>
                     <span class="inline-block px-3 py-1 text-[10px] font-bold rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-100">Tahapan Baru</span>
-                    <h3 class="text-lg font-bold text-slate-800 tracking-tight mt-1">Tambah Tahapan Custom</h3>
+                    <h3 class="text-lg font-bold text-slate-800 tracking-tight mt-1">Tambah Tahapan</h3>
                 </div>
                 <button @click="openSub = false" class="text-slate-400 hover:text-slate-600 p-2 rounded-xl hover:bg-slate-100 transition cursor-pointer">
                     <i data-lucide="x" class="w-5 h-5"></i>
@@ -549,9 +579,15 @@
                         <input type="number" name="honor_per_satuan" value="0" min="0" class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 bg-slate-50/60 focus:bg-white focus:outline-none focus:ring-1 focus:ring-slate-400">
                     </div>
                 </div>
-                <div>
-                    <label class="block font-semibold text-slate-700 mb-1.5">Deadline Tahapan</label>
-                    <input type="date" name="deadline_tahapan" value="{{ $periode->tgl_selesai->format('Y-m-d') }}" class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 bg-slate-50/60 focus:bg-white focus:outline-none focus:ring-1 focus:ring-slate-400">
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1.5">Tanggal Mulai Tahapan</label>
+                        <input type="date" name="tgl_mulai_tahapan" value="{{ $periode->tgl_mulai->format('Y-m-d') }}" class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 bg-slate-50/60 focus:bg-white focus:outline-none focus:ring-1 focus:ring-slate-400">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1.5">Tanggal Selesai (Deadline)</label>
+                        <input type="date" name="deadline_tahapan" value="{{ $periode->tgl_selesai->format('Y-m-d') }}" class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 bg-slate-50/60 focus:bg-white focus:outline-none focus:ring-1 focus:ring-slate-400">
+                    </div>
                 </div>
                 <div class="flex justify-end gap-3 pt-3 border-t border-slate-100">
                     <button type="button" @click="openSub = false" class="px-5 py-2.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 transition cursor-pointer font-semibold">Batal</button>

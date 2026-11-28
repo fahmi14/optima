@@ -20,6 +20,7 @@ class SubKegiatan extends Model
         'kategori_sbml',
         'level_wilayah',
         'ada_pengawas',
+        'tgl_mulai_tahapan',
         'deadline_tahapan',
         'urutan',
         'estimasi_jam_per_satuan',
@@ -29,6 +30,7 @@ class SubKegiatan extends Model
     protected function casts(): array
     {
         return [
+            'tgl_mulai_tahapan' => 'date',
             'deadline_tahapan' => 'date',
             'ada_pengawas' => 'boolean',
             'urutan' => 'integer',

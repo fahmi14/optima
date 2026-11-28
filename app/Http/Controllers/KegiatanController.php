@@ -9,6 +9,7 @@ use App\Models\SubKegiatan;
 use App\Models\TimKerja;
 use App\Models\User;
 use App\Services\ExcelImportExportService;
+use App\Services\RencanaSyncService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -123,7 +124,7 @@ class KegiatanController extends Controller
         return back()->with('success', 'Master Kegiatan berhasil dibuat.');
     }
 
-    public function updateMaster(Request $request, MasterKegiatan $master): RedirectResponse
+    public function updateMaster(Request $request, MasterKegiatan $master, RencanaSyncService $syncService): RedirectResponse
     {
         $data = $request->validate([
             'tim_kerja_id' => ['required', 'exists:tim_kerjas,id'],
@@ -133,8 +134,53 @@ class KegiatanController extends Controller
         ]);
 
         $master->update($data);
+        $syncService->syncMasterToRencana($master, false);
 
-        return back()->with('success', 'Master Kegiatan berhasil diperbarui.');
+        return back()->with('success', 'Master Kegiatan berhasil diperbarui dan disinkronkan ke Rencana Kegiatan.');
+    }
+
+    public function syncToRencana(Request $request, RencanaSyncService $syncService): RedirectResponse
+    {
+        $auth = auth()->user();
+        $query = MasterKegiatan::query();
+
+        if ($auth->hasRole('katim')) {
+            $katimTeamIds = $auth->managedTimKerjaIds();
+            if (empty($katimTeamIds)) {
+                return back()->with('error', 'Anda belum terhubung dengan Tim Kerja mana pun.');
+            }
+            $query->whereIn('tim_kerja_id', $katimTeamIds);
+        }
+
+        if ($request->filled('tahun')) {
+            $query->where('tahun', (int) $request->input('tahun'));
+        }
+
+        $masters = $query->get();
+        if ($masters->isEmpty()) {
+            return back()->with('error', 'Tidak ada Master Kegiatan yang dapat disinkronkan.');
+        }
+
+        $count = 0;
+        foreach ($masters as $master) {
+            $syncService->syncMasterToRencana($master, true);
+            $count++;
+        }
+
+        return back()->with('success', "Berhasil menyinkronkan {$count} kegiatan beserta alokasi petugas ke Rencana Kegiatan.");
+    }
+
+    public function syncMasterToRencana(MasterKegiatan $master, RencanaSyncService $syncService): RedirectResponse
+    {
+        $auth = auth()->user();
+        if ($auth->hasRole('katim')) {
+            $katimTeamIds = $auth->managedTimKerjaIds();
+            abort_unless(in_array((int) $master->tim_kerja_id, $katimTeamIds, true), 403);
+        }
+
+        $syncService->syncMasterToRencana($master, true);
+
+        return back()->with('success', "Kegiatan \"{$master->nama}\" dan alokasi petugas berhasil disinkronkan ke Rencana Kegiatan.");
     }
 
     public function destroyMaster(MasterKegiatan $master): RedirectResponse
@@ -245,9 +291,12 @@ class KegiatanController extends Controller
             'jenis_tahapan' => ['required', 'in:Persiapan,Pelaksanaan,Monev,Pengolahan,Diseminasi,Teknis,Lapangan,Administrasi'],
             'kategori_sbml' => ['required', 'in:pendataan,pengawasan,pengolahan'],
             'level_wilayah' => ['nullable', 'in:kecamatan,desa,sls,sub_sls,nks'],
-            'deadline_tahapan' => ['nullable', 'date'],
+            'tgl_mulai_tahapan' => ['nullable', 'date'],
+            'deadline_tahapan' => ['nullable', 'date', 'after_or_equal:tgl_mulai_tahapan'],
             'estimasi_jam_per_satuan' => ['nullable', 'numeric', 'gt:0'],
             'honor_per_satuan' => ['nullable', 'numeric', 'min:0'],
+        ], [
+            'deadline_tahapan.after_or_equal' => 'Tanggal selesai tahapan tidak boleh lebih awal dari tanggal mulai.',
         ]);
 
         $data['tim_kerja_id'] = $data['tim_kerja_id'] ?? $periode->masterKegiatan?->tim_kerja_id;
@@ -269,9 +318,12 @@ class KegiatanController extends Controller
             'jenis_tahapan' => ['required', 'in:Persiapan,Pelaksanaan,Monev,Pengolahan,Diseminasi,Teknis,Lapangan,Administrasi'],
             'kategori_sbml' => ['required', 'in:pendataan,pengawasan,pengolahan'],
             'level_wilayah' => ['nullable', 'in:kecamatan,desa,sls,sub_sls,nks'],
-            'deadline_tahapan' => ['nullable', 'date'],
+            'tgl_mulai_tahapan' => ['nullable', 'date'],
+            'deadline_tahapan' => ['nullable', 'date', 'after_or_equal:tgl_mulai_tahapan'],
             'estimasi_jam_per_satuan' => ['nullable', 'numeric', 'gt:0'],
             'honor_per_satuan' => ['nullable', 'numeric', 'min:0'],
+        ], [
+            'deadline_tahapan.after_or_equal' => 'Tanggal selesai tahapan tidak boleh lebih awal dari tanggal mulai.',
         ]);
 
         $data['tim_kerja_id'] = $data['tim_kerja_id'] ?? $sub->periodeKegiatan?->masterKegiatan?->tim_kerja_id;
@@ -306,6 +358,7 @@ class KegiatanController extends Controller
             $periode->subKegiatans()->create([
                 'nama' => $sub->nama,
                 'jenis_tahapan' => $sub->jenis_tahapan,
+                'tgl_mulai_tahapan' => $periode->tgl_mulai,
                 'deadline_tahapan' => $periode->tgl_selesai,
                 'urutan' => $urutan,
             ]);

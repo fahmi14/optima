@@ -7,6 +7,7 @@ use App\Models\MasterKegiatan;
 use App\Models\RencanaKegiatan;
 use App\Models\TimKerja;
 use App\Models\User;
+use App\Services\RencanaSyncService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -371,6 +372,41 @@ class RencanaKegiatanController extends Controller
             ->with('success', "Rencana kegiatan \"{$nama}\" berhasil dihapus.");
     }
 
+    public function syncToKegiatan(RencanaKegiatan $rencana, RencanaSyncService $syncService): RedirectResponse
+    {
+        abort_unless($this->canManageRencana($rencana), 403, 'Anda hanya dapat menyinkronkan rencana kegiatan milik tim Anda.');
+
+        $result = $syncService->syncRencanaToKegiatan($rencana);
+        $statusLabel = $result['master_created'] ? 'dibuat baru' : 'diperbarui';
+
+        return redirect()
+            ->route('rencana-kegiatan.index', ['tahun' => $rencana->tahun])
+            ->with('success', "Sync ke Kegiatan & Penugasan selesai: \"{$rencana->nama_kegiatan}\" {$statusLabel} (tahapan dikosongkan, silakan lengkapi pagu/tanggal & tambah tahapan).");
+    }
+
+    public function syncAllToKegiatan(Request $request, RencanaSyncService $syncService): RedirectResponse
+    {
+        $tahun = (int) $request->input('tahun', now()->year);
+        $rencanas = RencanaKegiatan::query()
+            ->where('tahun', $tahun)
+            ->get()
+            ->filter(fn (RencanaKegiatan $r) => $this->canManageRencana($r));
+
+        if ($rencanas->isEmpty()) {
+            return back()->with('error', "Tidak ada rencana kegiatan yang dapat disinkronkan pada tahun {$tahun}.");
+        }
+
+        $syncedCount = 0;
+        foreach ($rencanas as $rencana) {
+            $syncService->syncRencanaToKegiatan($rencana);
+            $syncedCount++;
+        }
+
+        return redirect()
+            ->route('rencana-kegiatan.index', ['tahun' => $tahun])
+            ->with('success', "Sync selesai: {$syncedCount} rencana kegiatan disinkronkan ke Kegiatan & Penugasan (tahapan dikosongkan).");
+    }
+
     public function downloadTemplate(Request $request): StreamedResponse
     {
         abort_unless(Auth::user()?->hasRole('admin'), 403);
@@ -447,6 +483,8 @@ class RencanaKegiatanController extends Controller
 
         $request->validate([
             'file' => ['required', 'file', 'mimes:xlsx,xls', 'max:10240'],
+            'tahun' => ['required', 'integer', 'min:2020', 'max:2100'],
+            'override_tahun' => ['nullable', 'boolean'],
         ], [
             'file.required' => 'Pilih file Excel (.xlsx / .xls) terlebih dahulu.',
             'file.mimes' => 'Format file harus .xlsx atau .xls.',
@@ -506,7 +544,9 @@ class RencanaKegiatanController extends Controller
 
         $importedCount = 0;
         $totalAssignedUsers = 0;
-        $targetTahun = (int) $request->input('tahun', now()->year);
+        $selectedTahun = (int) $request->input('tahun', now()->year);
+        $overrideTahun = $request->boolean('override_tahun');
+        $targetTahun = $selectedTahun;
 
         DB::transaction(function () use (
             $rows,
@@ -515,6 +555,8 @@ class RencanaKegiatanController extends Controller
             $timByName,
             $mitraLookup,
             $organikLookup,
+            $selectedTahun,
+            $overrideTahun,
             &$importedCount,
             &$totalAssignedUsers,
             &$targetTahun
@@ -525,9 +567,11 @@ class RencanaKegiatanController extends Controller
                     continue;
                 }
 
-                $tahun = isset($colMap['tahun']) && is_numeric($row[$colMap['tahun']] ?? null)
-                    ? (int) $row[$colMap['tahun']]
-                    : (int) now()->year;
+                $tahun = $overrideTahun
+                    ? $selectedTahun
+                    : ((isset($colMap['tahun']) && is_numeric($row[$colMap['tahun']] ?? null))
+                        ? (int) $row[$colMap['tahun']]
+                        : $selectedTahun);
                 $bulanMulai = isset($colMap['bulan_mulai']) && is_numeric($row[$colMap['bulan_mulai']] ?? null)
                     ? max(1, min(12, (int) $row[$colMap['bulan_mulai']]))
                     : 1;

@@ -34,4 +34,9 @@ class MasterKegiatan extends Model
     {
         return $this->hasMany(PeriodeKegiatan::class, 'master_kegiatan_id');
     }
+
+    public function rencanaKegiatan(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(RencanaKegiatan::class, 'master_kegiatan_id');
+    }
 }

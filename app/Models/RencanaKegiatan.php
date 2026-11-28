@@ -14,6 +14,7 @@ class RencanaKegiatan extends Model
         'bulan_mulai',
         'bulan_selesai',
         'tim_kerja_id',
+        'master_kegiatan_id',
         'created_by',
     ];
 
@@ -34,6 +35,11 @@ class RencanaKegiatan extends Model
     public function timKerja(): BelongsTo
     {
         return $this->belongsTo(TimKerja::class, 'tim_kerja_id');
+    }
+
+    public function masterKegiatan(): BelongsTo
+    {
+        return $this->belongsTo(MasterKegiatan::class, 'master_kegiatan_id');
     }
 
     public function creator(): BelongsTo

@@ -124,6 +124,8 @@ Route::middleware('auth')->group(function () {
     Route::middleware('role:admin,katim')->group(function () {
         Route::get('/rencana-kegiatan', [RencanaKegiatanController::class, 'index'])->name('rencana-kegiatan.index');
         Route::get('/rencana-kegiatan/data', [RencanaKegiatanController::class, 'data'])->name('rencana-kegiatan.data');
+        Route::post('/rencana-kegiatan/sync-all', [RencanaKegiatanController::class, 'syncAllToKegiatan'])->name('rencana-kegiatan.sync-all');
+        Route::post('/rencana-kegiatan/{rencana}/sync', [RencanaKegiatanController::class, 'syncToKegiatan'])->name('rencana-kegiatan.sync');
         Route::get('/rencana-kegiatan/template', [RencanaKegiatanController::class, 'downloadTemplate'])->middleware('role:admin')->name('rencana-kegiatan.template');
         Route::post('/rencana-kegiatan/import', [RencanaKegiatanController::class, 'importExcel'])->middleware('role:admin')->name('rencana-kegiatan.import');
         Route::get('/rencana-kegiatan/wizard', [RencanaKegiatanController::class, 'wizard'])->name('rencana-kegiatan.wizard');
@@ -133,7 +135,9 @@ Route::middleware('auth')->group(function () {
         Route::delete('/rencana-kegiatan/{rencana}', [RencanaKegiatanController::class, 'destroy'])->name('rencana-kegiatan.destroy');
 
         Route::get('/kegiatan', [KegiatanController::class, 'index'])->name('kegiatan.index');
+        Route::post('/kegiatan/sync-rencana', [KegiatanController::class, 'syncToRencana'])->name('kegiatan.sync-rencana');
         Route::post('/kegiatan/master', [KegiatanController::class, 'storeMaster'])->name('kegiatan.master.store');
+        Route::post('/kegiatan/master/{master}/sync-rencana', [KegiatanController::class, 'syncMasterToRencana'])->name('kegiatan.master.sync-rencana');
         Route::put('/kegiatan/master/{master}', [KegiatanController::class, 'updateMaster'])->name('kegiatan.master.update');
         Route::delete('/kegiatan/master/{master}', [KegiatanController::class, 'destroyMaster'])->name('kegiatan.master.destroy');
         Route::get('/kegiatan/template', [KegiatanController::class, 'downloadTemplate'])->name('kegiatan.template');

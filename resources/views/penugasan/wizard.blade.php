@@ -624,6 +624,31 @@
 
                 <!-- DAFTAR KARTU PETUGAS TERPILIH (TAMPIL SAAT MANUAL ATAU SETELAH IMPORT TEMPLATE) -->
                 <div x-show="alokasiMode === 'manual' || (alokasiImportResult && alokasiImportResult.success_rows > 0)" class="space-y-4">
+                    <!-- Toolbar Alokasi Tanggal Translok Serentak / Per Individu -->
+                    <div class="p-3.5 sm:p-4 rounded-2xl bg-amber-50/60 border border-amber-200/80 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs">
+                        <div class="flex flex-wrap items-center gap-3">
+                            <label class="inline-flex items-center gap-2 font-semibold text-slate-700 cursor-pointer select-none">
+                                <input type="checkbox"
+                                       :checked="isAllTranslokSelected()"
+                                       @change="toggleSelectAllTranslok()"
+                                       class="w-4 h-4 rounded border-amber-300 text-amber-600 focus:ring-amber-300 cursor-pointer">
+                                <span>Pilih Semua Petugas</span>
+                            </label>
+                            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-white text-amber-800 border border-amber-200"
+                                  x-text="selectedTranslokUserIds.length + ' petugas dicentang'"></span>
+                        </div>
+                        <button type="button"
+                                @click="openTranslokModalFor(selectedTranslokUserIds)"
+                                :disabled="selectedTranslokUserIds.length === 0"
+                                class="inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-bold rounded-xl transition shadow-2xs"
+                                :class="selectedTranslokUserIds.length > 0
+                                    ? 'bg-amber-500 hover:bg-amber-600 text-white cursor-pointer'
+                                    : 'bg-slate-200 text-slate-400 cursor-not-allowed'">
+                            <i data-lucide="calendar-check" class="w-3.5 h-3.5"></i>
+                            <span>Alokasikan Tanggal Translok (<span x-text="selectedTranslokUserIds.length"></span>)</span>
+                        </button>
+                    </div>
+
                     <template x-for="(assign, index) in assignments" :key="assign.user_id">
                         <div
                             class="p-5 rounded-2xl border transition space-y-4 shadow-2xs"
@@ -640,6 +665,11 @@
                             <div class="flex items-start justify-between gap-3">
                                 <div class="space-y-1">
                                     <div class="flex flex-wrap items-center gap-2">
+                                        <input type="checkbox"
+                                               :value="String(assign.user_id)"
+                                               x-model="selectedTranslokUserIds"
+                                               title="Centang untuk alokasi tanggal translok"
+                                               class="w-4 h-4 rounded border-slate-300 text-amber-600 focus:ring-amber-300 cursor-pointer">
                                         <span class="w-2.5 h-2.5 rounded-full" :class="(assign.petugas?.tipe || 'organik') === 'mitra' ? 'bg-sky-500' : 'bg-emerald-500'"></span>
                                         <h3 class="text-base font-bold text-slate-800" x-text="assign.petugas?.name || ('Petugas ID #' + assign.user_id)"></h3>
                                         <span
@@ -666,14 +696,25 @@
                                         ID/NIP: <span class="font-mono text-slate-700 font-semibold" x-text="assign.petugas?.nip_sobat || '-'"></span> &bull; Domisili: Kec. <span class="text-slate-700 font-medium" x-text="assign.petugas?.kecamatan_nama || '-'"></span>
                                     </p>
                                 </div>
-                                <button
-                                    type="button"
-                                    @click="removeAssignment(index)"
-                                    class="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-100/70 rounded-xl transition cursor-pointer"
-                                    title="Hapus dari daftar penugasan ini"
-                                >
-                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
-                                </button>
+                                <div class="flex items-center gap-1.5 shrink-0">
+                                    <button
+                                        type="button"
+                                        @click="openTranslokModalFor([assign.user_id])"
+                                        class="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200/80 rounded-xl transition cursor-pointer"
+                                        title="Atur tanggal translok khusus petugas ini"
+                                    >
+                                        <i data-lucide="calendar" class="w-3 h-3"></i>
+                                        <span>Atur Tgl Translok</span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        @click="removeAssignment(index)"
+                                        class="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-100/70 rounded-xl transition cursor-pointer"
+                                        title="Hapus dari daftar penugasan ini"
+                                    >
+                                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                    </button>
+                                </div>
                             </div>
 
                             <!-- Baris 2: PENGISIAN WILAYAH TUGAS (BISA >1) SESUAI LEVEL -->
@@ -1568,6 +1609,114 @@
             </div>
         </div>
     </form>
+
+    <!-- MODAL ALOKASI TANGGAL TRANSLOK & WILAYAH OTOMATIS -->
+    <div x-show="openTranslokDateModal" x-cloak
+         class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-[2px] p-4">
+        <div class="bg-white rounded-3xl border border-slate-200/80 shadow-2xl w-full max-w-lg overflow-hidden" x-transition>
+            <div class="px-6 py-4 bg-gradient-to-r from-amber-50/80 via-sky-50/70 to-emerald-50/60 border-b border-slate-100 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                    <span class="w-10 h-10 rounded-2xl bg-white text-amber-600 border border-amber-200/80 shadow-2xs flex items-center justify-center">
+                        <i data-lucide="calendar-check" class="w-5 h-5"></i>
+                    </span>
+                    <div>
+                        <h3 class="text-sm font-bold text-slate-800">Alokasikan Tanggal Translok</h3>
+                        <p class="text-[11px] text-slate-500">
+                            Diterapkan untuk <strong class="text-amber-700" x-text="selectedTranslokUserIds.length"></strong> petugas terpilih
+                        </p>
+                    </div>
+                </div>
+                <button type="button" @click="openTranslokDateModal = false"
+                    class="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-white/80 transition cursor-pointer">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <div class="p-6 space-y-5 text-xs max-h-[70vh] overflow-y-auto">
+                <!-- Pembantu Rentang Tanggal Cepat -->
+                <div class="p-3.5 rounded-2xl bg-sky-50/60 border border-sky-200/70 space-y-2.5">
+                    <p class="font-bold text-sky-900 text-[11px] uppercase tracking-wider">Isi Cepat dari Rentang Tanggal (Opsional)</p>
+                    <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
+                        <div class="sm:col-span-4">
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Dari Tanggal</label>
+                            <input type="date" x-model="translokModal.rangeStart" class="w-full border border-slate-200 rounded-xl px-2.5 py-2 bg-white text-xs">
+                        </div>
+                        <div class="sm:col-span-4">
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Sampai Tanggal</label>
+                            <input type="date" x-model="translokModal.rangeEnd" class="w-full border border-slate-200 rounded-xl px-2.5 py-2 bg-white text-xs">
+                        </div>
+                        <div class="sm:col-span-4">
+                            <button type="button" @click="fillTranslokRange()"
+                                class="w-full px-3 py-2 text-xs font-bold bg-sky-600 hover:bg-sky-700 text-white rounded-xl transition cursor-pointer">
+                                Buat Rentang
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Daftar Tanggal Translok -->
+                <div class="space-y-2">
+                    <div class="flex items-center justify-between">
+                        <label class="font-bold text-slate-800">Daftar Tanggal Tugas Translok</label>
+                        <button type="button" @click="translokModal.dates.push('')"
+                            class="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200/70 rounded-lg transition cursor-pointer">
+                            <i data-lucide="plus" class="w-3 h-3"></i>
+                            <span>Tambah Tanggal</span>
+                        </button>
+                    </div>
+                    <div class="space-y-2">
+                        <template x-for="(dt, dIdx) in translokModal.dates" :key="dIdx">
+                            <div class="flex items-center gap-2">
+                                <span class="w-6 text-center font-bold text-slate-400" x-text="(dIdx + 1) + '.'"></span>
+                                <input type="date" x-model="translokModal.dates[dIdx]"
+                                    class="flex-1 border border-slate-200 rounded-xl px-3.5 py-2 bg-slate-50/70 focus:bg-white focus:outline-none">
+                                <button type="button"
+                                    @click="translokModal.dates.splice(dIdx, 1)"
+                                    x-show="translokModal.dates.length > 1"
+                                    class="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition cursor-pointer">
+                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                </button>
+                            </div>
+                        </template>
+                    </div>
+                </div>
+
+                <!-- Opsi Wilayah Kerja Otomatis -->
+                <div class="p-4 rounded-2xl border transition"
+                     :class="translokModal.autoWilayah ? 'bg-emerald-50/60 border-emerald-200/80' : 'bg-slate-50/70 border-slate-200/80'">
+                    <label class="flex items-start gap-3 cursor-pointer">
+                        <input type="checkbox" x-model="translokModal.autoWilayah"
+                               class="mt-0.5 w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-300">
+                        <div class="space-y-1">
+                            <span class="font-bold text-slate-800 block">
+                                Gunakan wilayah kerja yang sudah dialokasikan di awal secara otomatis sebagai tujuan translok
+                            </span>
+                            <p class="text-[11px] text-slate-500 leading-relaxed">
+                                <span x-show="translokModal.autoWilayah">
+                                    Aktif: Rute tujuan translok &amp; tarif otomatis diisi mengikuti kecamatan wilayah kerja / domisili masing-masing petugas.
+                                </span>
+                                <span x-show="!translokModal.autoWilayah">
+                                    Nonaktif: Hanya tanggal &amp; jumlah hari translok yang diisi (rute tujuan tidak diubah).
+                                </span>
+                            </p>
+                        </div>
+                    </label>
+                </div>
+            </div>
+
+            <div class="px-6 py-4 bg-slate-50/80 border-t border-slate-100 flex items-center justify-end gap-2.5">
+                <button type="button" @click="openTranslokDateModal = false"
+                    class="px-4 py-2 text-xs font-semibold text-slate-600 bg-white border border-slate-200 hover:bg-slate-100 rounded-xl transition cursor-pointer">
+                    Batal
+                </button>
+                <button type="button" @click="applyTranslokModal()"
+                    class="inline-flex items-center gap-1.5 px-5 py-2 text-xs font-bold text-white bg-slate-800 hover:bg-slate-900 rounded-xl shadow-xs transition cursor-pointer">
+                    <i data-lucide="check" class="w-3.5 h-3.5"></i>
+                    <span>Terapkan (<span x-text="selectedTranslokUserIds.length"></span> Petugas)</span>
+                </button>
+            </div>
+        </div>
+    </div>
 </div>
 
 <script>
@@ -1593,6 +1742,14 @@ function penugasanWizard() {
         pengawasCandidatesList: @json($pengawasCandidates),
         pengawasAssignments: [],
         assignments: [],
+        selectedTranslokUserIds: [],
+        openTranslokDateModal: false,
+        translokModal: {
+            dates: [''],
+            rangeStart: '',
+            rangeEnd: '',
+            autoWilayah: true,
+        },
         alokasiMode: 'manual', // 'manual' | 'template'
         pengawasMode: 'manual', // 'manual' | 'template'
         alokasiImporting: false,
@@ -1970,6 +2127,123 @@ function penugasanWizard() {
             assign.rute_raw_total = rawSum;
             assign.rute_summary = parts.join(' + ');
             assign.nominal_transport = Math.min(rawSum, this.maksDalamKab);
+        },
+
+        isAllTranslokSelected() {
+            return this.assignments.length > 0 && this.selectedTranslokUserIds.length === this.assignments.length;
+        },
+
+        toggleSelectAllTranslok() {
+            if (this.isAllTranslokSelected()) {
+                this.selectedTranslokUserIds = [];
+            } else {
+                this.selectedTranslokUserIds = this.assignments.map(a => String(a.user_id));
+            }
+        },
+
+        openTranslokModalFor(userIds) {
+            const normalized = (userIds || []).map(id => String(id));
+            if (normalized.length === 0) return;
+
+            this.selectedTranslokUserIds = normalized;
+            const firstAssign = this.assignments.find(a => normalized.includes(String(a.user_id)));
+            const existingDates = (firstAssign?.tgl_tugas_transport || '')
+                .split(',')
+                .map(s => s.trim())
+                .filter(Boolean);
+
+            this.translokModal = {
+                dates: existingDates.length > 0 ? existingDates : [this.defaultDeadline || ''],
+                rangeStart: '{{ $periode->tgl_mulai?->format("Y-m-d") ?? "" }}',
+                rangeEnd: '{{ $periode->tgl_selesai?->format("Y-m-d") ?? "" }}',
+                autoWilayah: true,
+            };
+            this.openTranslokDateModal = true;
+            this.$nextTick(() => { lucide.createIcons(); });
+        },
+
+        fillTranslokRange() {
+            if (!this.translokModal.rangeStart || !this.translokModal.rangeEnd) {
+                alert('Isi tanggal mulai dan tanggal selesai terlebih dahulu.');
+                return;
+            }
+            const start = new Date(this.translokModal.rangeStart + 'T00:00:00');
+            const end = new Date(this.translokModal.rangeEnd + 'T00:00:00');
+            if (isNaN(start) || isNaN(end) || end < start) {
+                alert('Rentang tanggal tidak valid.');
+                return;
+            }
+            const generated = [];
+            const cur = new Date(start);
+            let guard = 0;
+            while (cur <= end && guard < 62) {
+                const y = cur.getFullYear();
+                const m = String(cur.getMonth() + 1).padStart(2, '0');
+                const d = String(cur.getDate()).padStart(2, '0');
+                generated.push(`${y}-${m}-${d}`);
+                cur.setDate(cur.getDate() + 1);
+                guard++;
+            }
+            if (generated.length > 0) {
+                this.translokModal.dates = generated;
+            }
+        },
+
+        resolveKecamatanIdsFromAssignment(assign) {
+            const found = [];
+            if (assign.kecamatan_id) {
+                found.push(String(assign.kecamatan_id));
+            }
+            const entries = Object.entries(this.kecamatanNamesMap || {});
+            (assign.wilayah_tugas || []).forEach(w => {
+                const lw = String(w || '').toLowerCase();
+                if (!lw) return;
+                for (const [kId, kName] of entries) {
+                    if (lw.includes(String(kName).toLowerCase()) && !found.includes(String(kId))) {
+                        found.push(String(kId));
+                    }
+                }
+            });
+            if (found.length === 0 && assign.petugas?.kecamatan_id) {
+                found.push(String(assign.petugas.kecamatan_id));
+            }
+            return found;
+        },
+
+        applyTranslokModal() {
+            const cleanDates = Array.from(new Set(
+                (this.translokModal.dates || []).map(d => String(d || '').trim()).filter(Boolean)
+            )).sort();
+
+            if (cleanDates.length === 0) {
+                alert('Pilih minimal 1 tanggal translok terlebih dahulu.');
+                return;
+            }
+
+            const selectedSet = new Set(this.selectedTranslokUserIds.map(String));
+            this.assignments.forEach(assign => {
+                if (!selectedSet.has(String(assign.user_id))) return;
+
+                assign.dapat_transport = true;
+                assign.tgl_tugas_transport = cleanDates.join(', ');
+                assign.jumlah_hari_transport = cleanDates.length;
+
+                if (this.translokModal.autoWilayah) {
+                    assign.jenis_perjalanan = 'dalam_kab';
+                    assign.asal_kec_id = assign.asal_kec_id || this.defaultWonosoboId;
+                    assign.asal_perjalanan = 'Kec. ' + (this.kecamatanNamesMap[assign.asal_kec_id] || 'Wonosobo');
+                    const kecIds = this.resolveKecamatanIdsFromAssignment(assign);
+                    if (kecIds.length > 0) {
+                        assign.kecamatan_id = kecIds[0];
+                        assign.rute_tujuan_ids = kecIds;
+                    }
+                }
+
+                this.recalculateTransport(assign);
+            });
+
+            this.openTranslokDateModal = false;
+            this.$nextTick(() => { lucide.createIcons(); });
         },
 
         removeWilayahItem(assign, idx) {

@@ -78,6 +78,10 @@ class PenugasanController extends Controller
                 }
             });
 
+            if ($master = $sub->periodeKegiatan?->masterKegiatan) {
+                app(\App\Services\RencanaSyncService::class)->syncMasterToRencana($master, false);
+            }
+
             return back()->with('success', "Penugasan berhasil didistribusikan ({$estimasiJamTotal} jam kerja).");
         } catch (InvalidArgumentException $e) {
             return back()->withInput()->with('error', $e->getMessage());
@@ -145,7 +149,12 @@ class PenugasanController extends Controller
 
     public function destroy(Penugasan $penugasan): RedirectResponse
     {
+        $master = $penugasan->subKegiatan?->periodeKegiatan?->masterKegiatan;
         $penugasan->delete();
+
+        if ($master) {
+            app(\App\Services\RencanaSyncService::class)->syncMasterToRencana($master, false);
+        }
 
         return back()->with('success', 'Penugasan berhasil dihapus.');
     }
@@ -157,6 +166,10 @@ class PenugasanController extends Controller
 
     public function import(Request $request, PeriodeKegiatan $periode): RedirectResponse
     {
+        if ($periode->subKegiatans()->count() === 0) {
+            return back()->with('error', 'Input tahapan kegiatan terlebih dahulu sebelum melakukan distribusi/import petugas.');
+        }
+
         $request->validate([
             'file' => ['required', 'file', 'mimes:xlsx,csv,xls', 'max:5120'],
         ]);

@@ -9,6 +9,7 @@
     addPeriodeMaster: null,
     editMaster: null,
     editPeriode: null,
+    incompleteWarning: null,
 
     openEditMaster(master) {
         this.editMaster = {
@@ -38,6 +39,18 @@
             <p class="text-xs text-slate-500">Hirarki 4 tingkat: Master Kegiatan Global &rarr; Periode &rarr; Sub-Kegiatan Custom &rarr; Distribusi Penugasan.</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
+            <form method="POST" action="{{ route('kegiatan.sync-rencana') }}" class="inline">
+                @csrf
+                @if(request('tahun'))
+                    <input type="hidden" name="tahun" value="{{ request('tahun') }}">
+                @endif
+                <button type="submit"
+                    title="Sinkronkan nama kegiatan & alokasi petugas ke Rencana Kegiatan"
+                    class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-sky-50 border border-sky-200/80 text-sky-700 hover:bg-sky-100/80 rounded-xl cursor-pointer shadow-2xs transition">
+                    <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                    <span>Sync ke Rencana</span>
+                </button>
+            </form>
             <button @click="openImport = true" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 rounded-xl cursor-pointer shadow-2xs transition">
                 <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5 text-emerald-600"></i>
                 <span>Import Kegiatan &amp; Tahapan</span>
@@ -110,6 +123,13 @@
                                 </div>
                             </td>
                             <td @click.stop class="py-3 px-4 text-right whitespace-nowrap space-x-1">
+                                <form method="POST" action="{{ route('kegiatan.master.sync-rencana', $master) }}" class="inline">
+                                    @csrf
+                                    <button type="submit" title="Sync kegiatan & petugas ini ke Rencana Kegiatan" class="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold bg-sky-50 text-sky-700 border border-sky-100 hover:bg-sky-100 rounded-lg cursor-pointer transition">
+                                        <i data-lucide="refresh-cw" class="w-3 h-3"></i>
+                                        <span>Sync</span>
+                                    </button>
+                                </form>
                                 <button @click="addPeriodeMaster = {{ $master->toJson() }}" class="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 rounded-lg cursor-pointer transition">
                                     + Tambah Periode
                                 </button>
@@ -145,11 +165,36 @@
 
                                 $persenTrans = $paguTrans > 0 ? round(($terpakaiTransport / $paguTrans) * 100, 1) : ($terpakaiTransport > 0 ? 100 : 0);
                                 $persenHonor = $paguHonor > 0 ? round(($terpakaiHonor / $paguHonor) * 100, 1) : ($terpakaiHonor > 0 ? 100 : 0);
+
+                                $missingFields = [];
+                                if (! $per->tgl_mulai) {
+                                    $missingFields[] = 'Tanggal Mulai belum diisi';
+                                }
+                                if (! $per->tgl_selesai) {
+                                    $missingFields[] = 'Tanggal Selesai belum diisi';
+                                }
+                                if ($paguTrans <= 0) {
+                                    $missingFields[] = 'Pagu Transport Lokal masih Rp 0';
+                                }
+                                if ($paguHonor <= 0) {
+                                    $missingFields[] = 'Pagu Honor masih Rp 0';
+                                }
                             @endphp
                             <tr x-show="open" x-transition.opacity.duration.150ms class="hover:bg-slate-50/50 transition-colors">
                                 <td class="py-3.5 pl-10 pr-4">
-                                    <p class="font-semibold text-slate-800">{{ $per->nama_periode }}</p>
-                                    <p class="text-[11px] text-slate-400">{{ $per->tgl_mulai->format('d M Y') }} &ndash; {{ $per->tgl_selesai->format('d M Y') }}</p>
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <p class="font-semibold text-slate-800">{{ $per->nama_periode }}</p>
+                                        @if(!empty($missingFields))
+                                            <button type="button"
+                                                @click="openEditPeriode({{ $per->toJson() }}, @js($master->nama))"
+                                                title="Klik untuk melengkapi tanggal &amp; pagu periode"
+                                                class="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded-full bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition cursor-pointer">
+                                                <i data-lucide="alert-triangle" class="w-3 h-3 text-amber-600"></i>
+                                                <span>Isian Belum Lengkap</span>
+                                            </button>
+                                        @endif
+                                    </div>
+                                    <p class="text-[11px] text-slate-400 mt-0.5">{{ $per->tgl_mulai?->format('d M Y') ?? '-' }} &ndash; {{ $per->tgl_selesai?->format('d M Y') ?? '-' }}</p>
                                 </td>
                                 <td class="py-3.5 px-4 text-slate-600">
                                     <span class="font-medium text-slate-800">{{ $per->subKegiatans->count() }} tahapan</span>
@@ -200,10 +245,24 @@
                                     </div>
                                 </td>
                                 <td class="py-3.5 px-4 text-right whitespace-nowrap space-x-1">
-                                    <a href="{{ route('kegiatan.periode.show', $per) }}" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold bg-slate-800 text-white hover:bg-slate-900 rounded-lg transition">
-                                        <span>Kelola Tahapan &amp; Tugas</span>
-                                        <i data-lucide="arrow-right" class="w-3 h-3"></i>
-                                    </a>
+                                    @if(!empty($missingFields))
+                                        <button type="button"
+                                            @click="incompleteWarning = {
+                                                per: {{ $per->toJson() }},
+                                                masterNama: @js($master->nama),
+                                                kelolaUrl: @js(route('kegiatan.periode.show', $per)),
+                                                missing: @js($missingFields)
+                                            }"
+                                            class="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold bg-amber-500 text-white hover:bg-amber-600 rounded-lg transition cursor-pointer">
+                                            <span>Kelola Tahapan &amp; Tugas</span>
+                                            <i data-lucide="arrow-right" class="w-3 h-3"></i>
+                                        </button>
+                                    @else
+                                        <a href="{{ route('kegiatan.periode.show', $per) }}" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold bg-slate-800 text-white hover:bg-slate-900 rounded-lg transition">
+                                            <span>Kelola Tahapan &amp; Tugas</span>
+                                            <i data-lucide="arrow-right" class="w-3 h-3"></i>
+                                        </a>
+                                    @endif
                                     <button type="button" @click="openEditPeriode({{ $per->toJson() }}, @js($master->nama))" title="Edit Periode" class="inline-flex items-center p-1.5 text-indigo-600 hover:bg-indigo-50 rounded-lg cursor-pointer transition">
                                         <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
                                     </button>
@@ -420,6 +479,57 @@
                     <button type="submit" class="px-4 py-2 rounded-xl bg-slate-800 text-white font-semibold cursor-pointer">Upload &amp; Import</button>
                 </div>
             </form>
+        </div>
+    </div>
+
+    <!-- Modal Peringatan Isian Periode Belum Lengkap saat Klik Kelola -->
+    <div x-show="incompleteWarning !== null" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full overflow-hidden shadow-2xl border border-slate-100" x-if="incompleteWarning">
+            <div class="px-6 py-4 bg-amber-50/80 border-b border-amber-100 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                    <span class="w-10 h-10 rounded-2xl bg-white text-amber-600 border border-amber-200 flex items-center justify-center shadow-2xs">
+                        <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+                    </span>
+                    <div>
+                        <h3 class="text-sm font-bold text-slate-800">Isian Periode Belum Lengkap</h3>
+                        <p class="text-[11px] text-slate-500" x-text="incompleteWarning.masterNama + ' — ' + incompleteWarning.per.nama_periode"></p>
+                    </div>
+                </div>
+                <button type="button" @click="incompleteWarning = null" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg cursor-pointer">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <div class="p-6 space-y-4 text-xs">
+                <p class="text-slate-600 leading-relaxed">
+                    Beberapa isian pada periode ini masih kosong atau bernilai Rp 0:
+                </p>
+                <ul class="space-y-2 p-3.5 rounded-2xl bg-amber-50/50 border border-amber-200/70 text-amber-900">
+                    <template x-for="(item, idx) in incompleteWarning.missing" :key="idx">
+                        <li class="flex items-center gap-2 font-semibold">
+                            <span class="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0"></span>
+                            <span x-text="item"></span>
+                        </li>
+                    </template>
+                </ul>
+                <p class="text-[11px] text-slate-400">
+                    Disarankan melengkapi tanggal &amp; pagu terlebih dahulu sebelum mengelola tahapan dan distribusi petugas.
+                </p>
+            </div>
+
+            <div class="px-6 py-4 bg-slate-50/80 border-t border-slate-100 flex flex-wrap items-center justify-end gap-2">
+                <button type="button" @click="incompleteWarning = null" class="px-3.5 py-2 text-xs font-semibold rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100 cursor-pointer">
+                    Batal
+                </button>
+                <a :href="incompleteWarning.kelolaUrl" class="px-3.5 py-2 text-xs font-semibold rounded-xl bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition">
+                    Tetap Lanjut Kelola
+                </a>
+                <button type="button"
+                    @click="const w = incompleteWarning; incompleteWarning = null; openEditPeriode(w.per, w.masterNama);"
+                    class="px-4 py-2 text-xs font-bold rounded-xl bg-slate-800 text-white hover:bg-slate-900 transition cursor-pointer">
+                    Lengkapi (Edit Periode)
+                </button>
+            </div>
         </div>
     </div>
 </div>
