@@ -544,21 +544,48 @@
                   class="p-6 space-y-5">
                 @csrf
 
-                {{-- Pilih Tahun Target Import --}}
-                <div class="p-4 rounded-2xl bg-indigo-50/50 border border-indigo-200/70 space-y-2.5">
+                {{-- Pilih Tahun Target Import (Custom Pastel Dropdown) --}}
+                <div class="p-4 rounded-2xl bg-gradient-to-r from-indigo-50/60 via-sky-50/50 to-white border border-indigo-200/70 space-y-3">
                     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                        <div>
-                            <label for="import-tahun" class="block text-xs font-bold text-slate-800">Tahun Rencana Kegiatan yang Diimport</label>
+                        <div class="space-y-0.5">
+                            <span class="text-[10px] font-bold uppercase tracking-wider text-indigo-600">Target Tahun Import</span>
+                            <p class="text-xs font-bold text-slate-800">Tahun Rencana Kegiatan yang Diimport</p>
                             <p class="text-[11px] text-slate-500">Pilih tahun tujuan untuk data Excel yang diunggah.</p>
                         </div>
-                        <select id="import-tahun" name="tahun" x-model.number="importTahun" required
-                            class="px-4 py-2 text-xs font-bold text-indigo-800 bg-white border border-indigo-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-200 cursor-pointer">
-                            @foreach($availableYears as $y)
-                                <option value="{{ $y }}" @selected($tahun === $y)>Tahun {{ $y }}</option>
-                            @endforeach
-                        </select>
+
+                        <div class="relative shrink-0" x-data="{ openImportYear: false }">
+                            <input type="hidden" name="tahun" :value="importTahun">
+                            <button type="button"
+                                @click="openImportYear = !openImportYear"
+                                class="inline-flex items-center justify-between gap-3 min-w-[148px] px-3.5 py-2.5 text-xs font-semibold text-slate-700 bg-white hover:bg-indigo-50/50 border border-indigo-200/80 rounded-2xl shadow-2xs transition cursor-pointer">
+                                <span class="inline-flex items-center gap-2">
+                                    <span class="w-5 h-5 rounded-lg bg-indigo-50 text-indigo-600 border border-indigo-100 flex items-center justify-center">
+                                        <i data-lucide="calendar" class="w-3 h-3"></i>
+                                    </span>
+                                    <span class="font-bold text-slate-800" x-text="'Tahun ' + importTahun"></span>
+                                </span>
+                                <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-slate-400 transition-transform duration-200" :class="openImportYear ? 'rotate-180' : ''"></i>
+                            </button>
+
+                            <div x-show="openImportYear" x-cloak
+                                 x-transition:enter="transition ease-out duration-150"
+                                 x-transition:enter-start="opacity-0 scale-95 -translate-y-1"
+                                 x-transition:enter-end="opacity-100 scale-100 translate-y-0"
+                                 class="absolute right-0 mt-2 w-44 bg-white rounded-2xl border border-slate-200/90 shadow-xl p-1.5 z-50">
+                                @foreach($availableYears as $y)
+                                    <button type="button"
+                                        @click="importTahun = {{ $y }}; openImportYear = false;"
+                                        class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition cursor-pointer"
+                                        :class="Number(importTahun) === {{ $y }} ? 'bg-indigo-50 text-indigo-700' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'">
+                                        <span>Tahun {{ $y }}</span>
+                                        <i x-show="Number(importTahun) === {{ $y }}" data-lucide="check" class="w-3.5 h-3.5 text-indigo-600"></i>
+                                    </button>
+                                @endforeach
+                            </div>
+                        </div>
                     </div>
-                    <label class="inline-flex items-center gap-2 text-[11px] font-medium text-slate-600 cursor-pointer">
+
+                    <label class="inline-flex items-center gap-2 text-[11px] font-medium text-slate-600 cursor-pointer pt-1 border-t border-indigo-100/80 w-full">
                         <input type="checkbox" name="override_tahun" value="1" x-model="overrideTahun"
                                class="w-3.5 h-3.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-200">
                         <span>Terapkan tahun pilihan di atas ke semua baris Excel (abaikan kolom tahun di file jika berbeda)</span>
