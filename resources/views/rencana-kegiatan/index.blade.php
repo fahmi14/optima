@@ -161,6 +161,71 @@
             this.selectedFileName = file.name;
             const kb = file.size / 1024;
             this.selectedFileSize = kb >= 1024 ? (kb / 1024).toFixed(2) + ' MB' : Math.max(1, Math.round(kb)) + ' KB';
+        },
+        openCloneModal: false,
+        cloneables: @json($cloneableRencanas),
+        cloneSourceTahun: {{ $tahun }},
+        cloneTargetTahun: {{ $tahun + 1 }},
+        cloneSearch: '',
+        cloneSelectedIds: [],
+        isCloning: false,
+        cloneSourceYears() {
+            return [...new Set(this.cloneables.map(item => Number(item.tahun)))].sort((a, b) => b - a);
+        },
+        openClone() {
+            const years = this.cloneSourceYears();
+            if (years.includes({{ $tahun }})) {
+                this.cloneSourceTahun = {{ $tahun }};
+            } else if (years.length > 0) {
+                this.cloneSourceTahun = years[0];
+            } else {
+                this.cloneSourceTahun = {{ $tahun }};
+            }
+            this.cloneTargetTahun = Number(this.cloneSourceTahun) + 1;
+            this.cloneSearch = '';
+            this.cloneSelectedIds = [];
+            this.isCloning = false;
+            this.openCloneModal = true;
+            this.$nextTick(() => { if (window.lucide) lucide.createIcons(); });
+        },
+        filteredCloneItems() {
+            const q = (this.cloneSearch || '').toLowerCase().trim();
+            return this.cloneables.filter(item => {
+                if (Number(item.tahun) !== Number(this.cloneSourceTahun)) return false;
+                if (!q) return true;
+                return (item.nama_kegiatan || '').toLowerCase().includes(q)
+                    || (item.tim_kerja || '').toLowerCase().includes(q);
+            });
+        },
+        isCloneSelected(id) {
+            return this.cloneSelectedIds.includes(Number(id));
+        },
+        toggleCloneItem(id) {
+            const numId = Number(id);
+            if (this.cloneSelectedIds.includes(numId)) {
+                this.cloneSelectedIds = this.cloneSelectedIds.filter(i => i !== numId);
+            } else {
+                this.cloneSelectedIds.push(numId);
+            }
+        },
+        allFilteredCloneSelected() {
+            const items = this.filteredCloneItems();
+            return items.length > 0 && items.every(item => this.cloneSelectedIds.includes(Number(item.id)));
+        },
+        toggleSelectAllClone() {
+            const items = this.filteredCloneItems();
+            const filteredIds = items.map(item => Number(item.id));
+            if (this.allFilteredCloneSelected()) {
+                this.cloneSelectedIds = this.cloneSelectedIds.filter(id => !filteredIds.includes(id));
+            } else {
+                const merged = new Set([...this.cloneSelectedIds, ...filteredIds]);
+                this.cloneSelectedIds = [...merged];
+            }
+        },
+        selectedClonePetugasTotal() {
+            return this.cloneables
+                .filter(item => this.cloneSelectedIds.includes(Number(item.id)))
+                .reduce((sum, item) => sum + Number(item.users_count || 0), 0);
         }
      }"
      @open-petugas-modal.window="modalPetugas = $event.detail">
@@ -244,6 +309,17 @@
                     </form>
                 @endif
 
+                {{-- Tombol Cloning Kegiatan --}}
+                <button type="button"
+                    x-show="cloneables.length > 0"
+                    x-cloak
+                    @click="openClone()"
+                    title="Salin rencana kegiatan beserta alokasi petugas ke tahun lain"
+                    class="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-violet-700 bg-violet-50 hover:bg-violet-100/90 border border-violet-200/80 rounded-xl shadow-2xs transition-all hover:-translate-y-0.5 cursor-pointer">
+                    <i data-lucide="copy" class="w-4 h-4"></i>
+                    <span>Cloning Kegiatan</span>
+                </button>
+
                 @if(auth()->user()->hasRole('admin'))
                     {{-- Tombol Import Excel (Khusus Admin) --}}
                     <button type="button"
@@ -286,11 +362,21 @@
                 <p class="text-xs text-slate-500 mt-1 max-w-md mx-auto">
                     Mulai susun rencana kegiatan tahunan dengan menambahkan kegiatan baru atau menyalin dari kegiatan yang sudah ada.
                 </p>
-                <a href="{{ route('rencana-kegiatan.wizard', ['tahun' => $tahun]) }}"
-                   class="inline-flex items-center gap-2 mt-4 px-4 py-2.5 text-xs font-semibold text-white bg-slate-800 hover:bg-slate-900 rounded-xl transition">
-                    <i data-lucide="wand-2" class="w-4 h-4"></i>
-                    <span>Buka Wizard Rencana Kegiatan</span>
-                </a>
+                <div class="flex flex-wrap items-center justify-center gap-2.5 mt-4">
+                    <button type="button"
+                        x-show="cloneables.length > 0"
+                        x-cloak
+                        @click="openClone()"
+                        class="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold text-violet-700 bg-violet-50 hover:bg-violet-100 border border-violet-200 rounded-xl transition cursor-pointer">
+                        <i data-lucide="copy" class="w-4 h-4"></i>
+                        <span>Cloning dari Tahun Lain</span>
+                    </button>
+                    <a href="{{ route('rencana-kegiatan.wizard', ['tahun' => $tahun]) }}"
+                       class="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold text-white bg-slate-800 hover:bg-slate-900 rounded-xl transition">
+                        <i data-lucide="wand-2" class="w-4 h-4"></i>
+                        <span>Buka Wizard Rencana Kegiatan</span>
+                    </a>
+                </div>
             </div>
         @else
             <table id="tbl-rencana-matriks" class="text-xs">
@@ -695,6 +781,146 @@
         </div>
     </div>
     @endif
+
+    {{-- Modal Cloning Rencana Kegiatan ke Tahun Lain --}}
+    <div x-show="openCloneModal" x-cloak
+         x-transition:enter="transition ease-out duration-200"
+         x-transition:enter-start="opacity-0"
+         x-transition:enter-end="opacity-100"
+         x-transition:leave="transition ease-in duration-150"
+         x-transition:leave-start="opacity-100"
+         x-transition:leave-end="opacity-0"
+         class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 backdrop-blur-xs p-4">
+        <div x-show="openCloneModal"
+             x-transition:enter="transition ease-out duration-200"
+             x-transition:enter-start="opacity-0 scale-95 translate-y-2"
+             x-transition:enter-end="opacity-100 scale-100 translate-y-0"
+             class="bg-white rounded-3xl max-w-2xl w-full shadow-2xl border border-slate-100 overflow-hidden flex flex-col max-h-[90vh]">
+            {{-- Header Modal --}}
+            <div class="px-6 py-4 bg-gradient-to-r from-violet-50/90 via-sky-50/60 to-white border-b border-slate-100 flex items-center justify-between shrink-0">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-2xl bg-violet-100 text-violet-700 border border-violet-200/80 flex items-center justify-center">
+                        <i data-lucide="copy" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-sm font-bold text-slate-800">Cloning Rencana Kegiatan</h3>
+                        <p class="text-[11px] text-slate-500">Salin kegiatan terpilih beserta jadwal bulan, tim kerja, &amp; seluruh alokasi petugasnya.</p>
+                    </div>
+                </div>
+                <button type="button" @click="openCloneModal = false" class="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition cursor-pointer">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <form method="POST" action="{{ route('rencana-kegiatan.clone') }}" @submit="isCloning = true" class="flex flex-col flex-1 overflow-hidden">
+                @csrf
+                <input type="hidden" name="target_tahun" :value="cloneTargetTahun">
+                <template x-for="sid in cloneSelectedIds" :key="'clone-hidden-' + sid">
+                    <input type="hidden" name="rencana_ids[]" :value="sid">
+                </template>
+
+                <div class="p-6 space-y-4 overflow-y-auto flex-1">
+                    {{-- Pengaturan Tahun Sumber & Tahun Tujuan --}}
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 p-4 rounded-2xl bg-gradient-to-r from-violet-50/60 via-sky-50/40 to-white border border-violet-200/70">
+                        <div>
+                            <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Ambil Daftar Dari Tahun</label>
+                            <select x-model.number="cloneSourceTahun"
+                                    @change="cloneSelectedIds = []; cloneSearch = '';"
+                                    class="w-full px-3.5 py-2.5 text-xs font-bold text-slate-800 bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-violet-200">
+                                <template x-for="yr in cloneSourceYears()" :key="'src-yr-' + yr">
+                                    <option :value="yr" x-text="'Tahun ' + yr"></option>
+                                </template>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold uppercase tracking-wider text-violet-700 mb-1.5">Cloning Ke Tahun</label>
+                            <select x-model.number="cloneTargetTahun"
+                                    class="w-full px-3.5 py-2.5 text-xs font-bold text-violet-800 bg-white border border-violet-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-violet-200">
+                                @foreach($cloneTargetYears as $ty)
+                                    <option value="{{ $ty }}">Tahun {{ $ty }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    </div>
+
+                    {{-- Pencarian & Pilih Semua --}}
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                        <div class="relative flex-1">
+                            <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                            <input type="text" x-model="cloneSearch" placeholder="Cari nama kegiatan atau tim kerja..."
+                                   class="w-full pl-9 pr-3.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-violet-200">
+                        </div>
+                        <button type="button" @click="toggleSelectAllClone()"
+                                class="inline-flex items-center justify-center gap-2 px-3.5 py-2 text-xs font-semibold rounded-xl border transition cursor-pointer shrink-0"
+                                :class="allFilteredCloneSelected() ? 'bg-violet-50 text-violet-700 border-violet-200' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'">
+                            <input type="checkbox" :checked="allFilteredCloneSelected()" class="w-3.5 h-3.5 rounded border-slate-300 text-violet-600 pointer-events-none">
+                            <span x-text="allFilteredCloneSelected() ? 'Batal Pilih Semua' : 'Pilih Semua (' + filteredCloneItems().length + ')'"></span>
+                        </button>
+                    </div>
+
+                    {{-- Daftar Rencana Kegiatan --}}
+                    <div class="border border-slate-200/80 rounded-2xl divide-y divide-slate-100 max-h-72 overflow-y-auto bg-white">
+                        <template x-if="filteredCloneItems().length === 0">
+                            <div class="p-8 text-center text-xs text-slate-400">
+                                Tidak ada rencana kegiatan yang cocok pada tahun <span class="font-semibold" x-text="cloneSourceTahun"></span>.
+                            </div>
+                        </template>
+
+                        <template x-for="item in filteredCloneItems()" :key="'clone-item-' + item.id">
+                            <label class="flex items-start gap-3 p-3.5 hover:bg-violet-50/40 transition cursor-pointer"
+                                   :class="isCloneSelected(item.id) ? 'bg-violet-50/50' : ''">
+                                <input type="checkbox"
+                                       :checked="isCloneSelected(item.id)"
+                                       @change="toggleCloneItem(item.id)"
+                                       class="mt-0.5 w-4 h-4 rounded border-slate-300 text-violet-600 focus:ring-violet-200 cursor-pointer">
+                                <div class="flex-1 min-w-0">
+                                    <div class="flex flex-wrap items-center justify-between gap-2">
+                                        <p class="text-xs font-bold text-slate-800 leading-snug" x-text="item.nama_kegiatan"></p>
+                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/70 shrink-0">
+                                            <i data-lucide="users" class="w-3 h-3"></i>
+                                            <span x-text="item.users_count + ' Petugas'"></span>
+                                        </span>
+                                    </div>
+                                    <div class="flex flex-wrap items-center gap-2 mt-1 text-[11px] text-slate-500">
+                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 font-medium" x-text="item.tim_kerja"></span>
+                                        <span class="inline-flex items-center gap-1 text-slate-500">
+                                            <i data-lucide="calendar" class="w-3 h-3 text-slate-400"></i>
+                                            <span x-text="item.periode_label"></span>
+                                        </span>
+                                    </div>
+                                </div>
+                            </label>
+                        </template>
+                    </div>
+                </div>
+
+                {{-- Footer Modal --}}
+                <div class="px-6 py-4 bg-slate-50/70 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shrink-0">
+                    <div class="text-[11px] text-slate-500">
+                        Dipilih: <span class="font-bold text-violet-700" x-text="cloneSelectedIds.length"></span> kegiatan
+                        (<span class="font-bold text-emerald-700" x-text="selectedClonePetugasTotal()"></span> alokasi petugas)
+                    </div>
+                    <div class="flex items-center justify-end gap-2.5">
+                        <button type="button" @click="openCloneModal = false"
+                                class="px-4 py-2.5 text-xs font-semibold text-slate-600 bg-white hover:bg-slate-100 border border-slate-200 rounded-xl transition cursor-pointer">
+                            Batal
+                        </button>
+                        <button type="submit"
+                                :disabled="cloneSelectedIds.length === 0 || isCloning"
+                                class="inline-flex items-center gap-2 px-5 py-2.5 text-xs font-semibold text-white rounded-xl shadow-xs transition-all duration-200"
+                                :class="cloneSelectedIds.length > 0 && !isCloning ? 'bg-violet-600 hover:bg-violet-700 hover:-translate-y-0.5 cursor-pointer' : 'bg-slate-300 cursor-not-allowed'">
+                            <svg x-show="isCloning" class="w-3.5 h-3.5 animate-spin" fill="none" viewBox="0 0 24 24">
+                                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+                            </svg>
+                            <i x-show="!isCloning" data-lucide="copy" class="w-3.5 h-3.5"></i>
+                            <span x-text="isCloning ? 'Menyalin Kegiatan...' : ('Clone ' + cloneSelectedIds.length + ' Kegiatan ke ' + cloneTargetTahun)"></span>
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
 </div>
 @endsection
 

@@ -65,6 +65,37 @@ class RencanaKegiatanController extends Controller
             ->values()
             ->all();
 
+        $cloneableRencanas = RencanaKegiatan::query()
+            ->leftJoin('tim_kerjas', 'rencana_kegiatans.tim_kerja_id', '=', 'tim_kerjas.id')
+            ->select('rencana_kegiatans.*')
+            ->withCount('users')
+            ->with('timKerja:id,nama')
+            ->orderByDesc('rencana_kegiatans.tahun')
+            ->orderByRaw('CASE WHEN tim_kerjas.nama IS NULL THEN 1 ELSE 0 END')
+            ->orderBy('tim_kerjas.nama')
+            ->orderBy('rencana_kegiatans.bulan_mulai')
+            ->orderBy('rencana_kegiatans.id')
+            ->get()
+            ->filter(fn (RencanaKegiatan $r) => $this->canManageRencana($r))
+            ->map(fn (RencanaKegiatan $r) => [
+                'id' => (int) $r->id,
+                'nama_kegiatan' => $r->nama_kegiatan,
+                'tahun' => (int) $r->tahun,
+                'periode_label' => $r->periode_label,
+                'tim_kerja' => $r->timKerja?->nama ?? 'Lintas Tim',
+                'users_count' => (int) $r->users_count,
+            ])
+            ->values()
+            ->all();
+
+        $cloneTargetYears = collect(range(now()->year - 1, now()->year + 3))
+            ->merge($availableYears)
+            ->map(fn ($y) => (int) $y)
+            ->unique()
+            ->sortDesc()
+            ->values()
+            ->all();
+
         return view('rencana-kegiatan.index', [
             'tahun' => $tahun,
             'tipe' => $tipe,
@@ -72,6 +103,8 @@ class RencanaKegiatanController extends Controller
             'rencanas' => $rencanas,
             'totalPetugasCount' => $totalPetugasCount,
             'editableRencanaIds' => $editableRencanaIds,
+            'cloneableRencanas' => $cloneableRencanas,
+            'cloneTargetYears' => $cloneTargetYears,
         ]);
     }
 
@@ -370,6 +403,62 @@ class RencanaKegiatanController extends Controller
         return redirect()
             ->route('rencana-kegiatan.index', ['tahun' => $tahun])
             ->with('success', "Rencana kegiatan \"{$nama}\" berhasil dihapus.");
+    }
+
+    public function cloneRencana(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'rencana_ids' => ['required', 'array', 'min:1'],
+            'rencana_ids.*' => ['integer', 'exists:rencana_kegiatans,id'],
+            'target_tahun' => ['required', 'integer', 'min:2020', 'max:2100'],
+        ], [
+            'rencana_ids.required' => 'Pilih minimal 1 rencana kegiatan untuk dicloning.',
+            'rencana_ids.min' => 'Pilih minimal 1 rencana kegiatan untuk dicloning.',
+            'target_tahun.required' => 'Tahun tujuan wajib dipilih.',
+        ]);
+
+        $targetTahun = (int) $validated['target_tahun'];
+        $sources = RencanaKegiatan::with('users:id')
+            ->whereIn('id', $validated['rencana_ids'])
+            ->orderBy('bulan_mulai')
+            ->orderBy('id')
+            ->get();
+
+        foreach ($sources as $source) {
+            abort_unless(
+                $this->canManageRencana($source),
+                403,
+                "Anda tidak memiliki izin untuk meng-cloning rencana kegiatan \"{$source->nama_kegiatan}\"."
+            );
+        }
+
+        $totalPetugas = 0;
+        DB::transaction(function () use ($sources, $targetTahun, &$totalPetugas) {
+            $actorId = Auth::id();
+            foreach ($sources as $source) {
+                $clone = RencanaKegiatan::create([
+                    'nama_kegiatan' => $source->nama_kegiatan,
+                    'tahun' => $targetTahun,
+                    'bulan_mulai' => $source->bulan_mulai,
+                    'bulan_selesai' => $source->bulan_selesai,
+                    'tim_kerja_id' => $source->tim_kerja_id,
+                    'master_kegiatan_id' => null,
+                    'created_by' => $actorId,
+                ]);
+
+                $userIds = $source->users->pluck('id')->all();
+                if (! empty($userIds)) {
+                    $clone->users()->sync($userIds);
+                    $totalPetugas += count($userIds);
+                }
+            }
+        });
+
+        $count = $sources->count();
+
+        return redirect()
+            ->route('rencana-kegiatan.index', ['tahun' => $targetTahun])
+            ->with('success', "Berhasil meng-cloning {$count} rencana kegiatan beserta {$totalPetugas} alokasi petugas ke tahun {$targetTahun}.");
     }
 
     public function syncToKegiatan(RencanaKegiatan $rencana, RencanaSyncService $syncService): RedirectResponse

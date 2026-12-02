@@ -128,6 +128,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/rencana-kegiatan/{rencana}/sync', [RencanaKegiatanController::class, 'syncToKegiatan'])->name('rencana-kegiatan.sync');
         Route::get('/rencana-kegiatan/template', [RencanaKegiatanController::class, 'downloadTemplate'])->middleware('role:admin')->name('rencana-kegiatan.template');
         Route::post('/rencana-kegiatan/import', [RencanaKegiatanController::class, 'importExcel'])->middleware('role:admin')->name('rencana-kegiatan.import');
+        Route::post('/rencana-kegiatan/clone', [RencanaKegiatanController::class, 'cloneRencana'])->name('rencana-kegiatan.clone');
         Route::get('/rencana-kegiatan/wizard', [RencanaKegiatanController::class, 'wizard'])->name('rencana-kegiatan.wizard');
         Route::get('/rencana-kegiatan/wizard-petugas-data', [RencanaKegiatanController::class, 'wizardPetugasData'])->name('rencana-kegiatan.wizard-petugas-data');
         Route::post('/rencana-kegiatan', [RencanaKegiatanController::class, 'store'])->name('rencana-kegiatan.store');
