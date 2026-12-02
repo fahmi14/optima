@@ -26,7 +26,11 @@ class AppServiceProvider extends ServiceProvider
             if (!empty($parsed['path']) && $parsed['path'] !== '/') {
                 URL::forceRootUrl(rtrim($appUrl, '/'));
             }
-            if (($parsed['scheme'] ?? null) === 'https') {
+            if (
+                ($parsed['scheme'] ?? null) === 'https'
+                || request()->isSecure()
+                || request()->header('X-Forwarded-Proto') === 'https'
+            ) {
                 URL::forceScheme('https');
             }
         }
