@@ -24,7 +24,7 @@ class AppServiceProvider extends ServiceProvider
         if ($appUrl && !$this->app->runningInConsole()) {
             $parsed = parse_url($appUrl);
             if (!empty($parsed['path']) && $parsed['path'] !== '/') {
-                URL::forceRootUrl(rtrim($appUrl, '/'));
+                URL::forceRootUrl(rtrim($appUrl, " \t\n\r\0\x0B/."));
             }
             if (
                 ($parsed['scheme'] ?? null) === 'https'

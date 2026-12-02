@@ -28,16 +28,18 @@ class RencanaKegiatanController extends Controller
 {
     public function index(Request $request): View
     {
-        $tahun = (int) $request->input('tahun', now()->year);
+        $defaultYear = max(2027, (int) now()->year);
+        $tahun = (int) $request->input('tahun', $defaultYear);
         $tipe = $request->input('tipe', 'all');
         if (! in_array($tipe, ['all', 'organik', 'mitra'], true)) {
             $tipe = 'all';
         }
 
-        $availableYears = collect([now()->year - 1, now()->year, now()->year + 1])
+        $availableYears = collect([2027, max(2028, now()->year + 1)])
             ->merge(RencanaKegiatan::query()->distinct()->pluck('tahun'))
             ->merge(AlokasiKepka::query()->distinct()->pluck('tahun'))
             ->map(fn ($y) => (int) $y)
+            ->filter(fn ($y) => $y >= 2027)
             ->unique()
             ->sortDesc()
             ->values();
@@ -88,9 +90,10 @@ class RencanaKegiatanController extends Controller
             ->values()
             ->all();
 
-        $cloneTargetYears = collect(range(now()->year - 1, now()->year + 3))
+        $cloneTargetYears = collect(range(2027, max(2029, now()->year + 3)))
             ->merge($availableYears)
             ->map(fn ($y) => (int) $y)
+            ->filter(fn ($y) => $y >= 2027)
             ->unique()
             ->sortDesc()
             ->values()
@@ -157,7 +160,8 @@ class RencanaKegiatanController extends Controller
 
     public function wizard(Request $request): View
     {
-        $tahun = (int) $request->input('tahun', now()->year);
+        $defaultYear = max(2027, (int) now()->year);
+        $tahun = (int) $request->input('tahun', $defaultYear);
         $editRencana = null;
 
         if ($request->filled('edit')) {
@@ -172,10 +176,11 @@ class RencanaKegiatanController extends Controller
             ? ($auth->managedTimKerjaIds()[0] ?? $auth->tim_kerja_id)
             : null;
 
-        $availableYears = collect([now()->year - 1, now()->year, now()->year + 1])
+        $availableYears = collect([2027, max(2028, now()->year + 1)])
             ->merge(RencanaKegiatan::query()->distinct()->pluck('tahun'))
             ->merge(AlokasiKepka::query()->distinct()->pluck('tahun'))
             ->map(fn ($y) => (int) $y)
+            ->filter(fn ($y) => $y >= 2027)
             ->unique()
             ->sortDesc()
             ->values();
