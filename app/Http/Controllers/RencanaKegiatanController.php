@@ -34,6 +34,16 @@ class RencanaKegiatanController extends Controller
         if (! in_array($tipe, ['all', 'organik', 'mitra'], true)) {
             $tipe = 'all';
         }
+        $bulanInput = $request->input('bulan');
+        $bulan = ($bulanInput !== null && $bulanInput !== '') ? (int) $bulanInput : null;
+        if ($bulan !== null && ($bulan < 1 || $bulan > 12)) {
+            $bulan = null;
+        }
+        $timInput = $request->input('tim_kerja_id');
+        $timKerjaId = ($timInput !== null && $timInput !== '') ? (int) $timInput : null;
+        if ($timKerjaId !== null && $timKerjaId <= 0) {
+            $timKerjaId = null;
+        }
 
         $availableYears = collect([2027, max(2028, now()->year + 1)])
             ->merge(RencanaKegiatan::query()->distinct()->pluck('tahun'))
@@ -45,12 +55,14 @@ class RencanaKegiatanController extends Controller
             ->values();
 
         // Urutkan berdasarkan Tim Kerja terlebih dahulu, lalu kronologis bulan Januari ke Desember
-        $rencanas = RencanaKegiatan::query()
+        $rencanasQuery = RencanaKegiatan::query()
             ->leftJoin('tim_kerjas', 'rencana_kegiatans.tim_kerja_id', '=', 'tim_kerjas.id')
             ->select('rencana_kegiatans.*')
             ->withCount('users')
-            ->with('timKerja:id,nama')
-            ->where('rencana_kegiatans.tahun', $tahun)
+            ->with('timKerja:id,nama');
+        $this->applyRencanaFilters($rencanasQuery, $tahun, $bulan, $timKerjaId, 'rencana_kegiatans.');
+
+        $rencanas = $rencanasQuery
             ->orderByRaw('CASE WHEN tim_kerjas.nama IS NULL THEN 1 ELSE 0 END')
             ->orderBy('tim_kerjas.nama')
             ->orderBy('rencana_kegiatans.bulan_mulai')
@@ -58,8 +70,8 @@ class RencanaKegiatanController extends Controller
             ->orderBy('rencana_kegiatans.id')
             ->get();
 
-        // Hitung total petugas yang sudah teralokasi di rencana kegiatan tahun berjalan
-        $totalPetugasCount = $this->buildAllocatedPetugasQuery($tahun, $tipe)->count();
+        // Hitung total petugas yang sudah teralokasi di rencana kegiatan tahun berjalan (sesuai filter)
+        $totalPetugasCount = $this->buildAllocatedPetugasQuery($tahun, $tipe, $bulan, $timKerjaId)->count();
         $editableRencanaIds = $rencanas
             ->filter(fn (RencanaKegiatan $r) => $this->canManageRencana($r))
             ->pluck('id')
@@ -99,9 +111,14 @@ class RencanaKegiatanController extends Controller
             ->values()
             ->all();
 
+        $timKerjas = TimKerja::query()->orderBy('nama')->get(['id', 'nama']);
+
         return view('rencana-kegiatan.index', [
             'tahun' => $tahun,
             'tipe' => $tipe,
+            'bulan' => $bulan,
+            'timKerjaId' => $timKerjaId,
+            'timKerjas' => $timKerjas,
             'availableYears' => $availableYears,
             'rencanas' => $rencanas,
             'totalPetugasCount' => $totalPetugasCount,
@@ -113,21 +130,34 @@ class RencanaKegiatanController extends Controller
 
     public function data(Request $request): JsonResponse
     {
-        $tahun = (int) $request->input('tahun', now()->year);
+        $tahun = (int) $request->input('tahun', max(2027, (int) now()->year));
         $tipe = $request->input('tipe', 'all');
         if (! in_array($tipe, ['all', 'organik', 'mitra'], true)) {
             $tipe = 'all';
         }
+        $bulanInput = $request->input('bulan');
+        $bulan = ($bulanInput !== null && $bulanInput !== '') ? (int) $bulanInput : null;
+        if ($bulan !== null && ($bulan < 1 || $bulan > 12)) {
+            $bulan = null;
+        }
+        $timInput = $request->input('tim_kerja_id');
+        $timKerjaId = ($timInput !== null && $timInput !== '') ? (int) $timInput : null;
+        if ($timKerjaId !== null && $timKerjaId <= 0) {
+            $timKerjaId = null;
+        }
 
-        $query = $this->buildAllocatedPetugasQuery($tahun, $tipe)
+        $query = $this->buildAllocatedPetugasQuery($tahun, $tipe, $bulan, $timKerjaId)
             ->select(['users.id', 'users.name', 'users.tipe', 'users.nip', 'users.tim_kerja_id'])
             ->with([
                 'timKerja:id,nama',
                 'masterMitra:id,user_id,sobat_id',
-                'rencanaKegiatans' => fn ($q) => $q->where('tahun', $tahun)->select('rencana_kegiatans.id'),
+                'rencanaKegiatans' => function ($q) use ($tahun, $bulan, $timKerjaId) {
+                    $this->applyRencanaFilters($q, $tahun, $bulan, $timKerjaId, 'rencana_kegiatans.');
+                    $q->select('rencana_kegiatans.id');
+                },
             ])
             ->withCount([
-                'rencanaKegiatans as total_kegiatan' => fn ($q) => $q->where('tahun', $tahun),
+                'rencanaKegiatans as total_kegiatan' => fn ($q) => $this->applyRencanaFilters($q, $tahun, $bulan, $timKerjaId, 'rencana_kegiatans.'),
             ]);
 
         return DataTables::eloquent($query)
@@ -802,9 +832,28 @@ class RencanaKegiatanController extends Controller
         return false;
     }
 
-    private function buildAllocatedPetugasQuery(int $tahun, string $tipe)
+    private function applyRencanaFilters($query, int $tahun, ?int $bulan = null, ?int $timKerjaId = null, string $prefix = '')
     {
-        $query = User::query()->whereHas('rencanaKegiatans', fn ($rq) => $rq->where('tahun', $tahun));
+        $query->where("{$prefix}tahun", $tahun);
+
+        if ($bulan !== null) {
+            $query->where("{$prefix}bulan_mulai", '<=', $bulan)
+                ->where("{$prefix}bulan_selesai", '>=', $bulan);
+        }
+
+        if ($timKerjaId !== null) {
+            $query->where("{$prefix}tim_kerja_id", $timKerjaId);
+        }
+
+        return $query;
+    }
+
+    private function buildAllocatedPetugasQuery(int $tahun, string $tipe, ?int $bulan = null, ?int $timKerjaId = null)
+    {
+        $query = User::query()->whereHas(
+            'rencanaKegiatans',
+            fn ($rq) => $this->applyRencanaFilters($rq, $tahun, $bulan, $timKerjaId, 'rencana_kegiatans.')
+        );
 
         if ($tipe === 'organik') {
             $query->where('users.tipe', 'organik');

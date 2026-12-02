@@ -148,72 +148,21 @@
      class="max-w-full mx-auto space-y-5"
      x-data="rencanaKegiatanPage()"
      @open-petugas-modal.window="modalPetugas = $event.detail">
-    {{-- Header & Filter Bar --}}
-    <div class="bg-white rounded-3xl border border-slate-200/80 shadow-2xs p-5">
-        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-            <div class="flex items-center gap-2.5">
-                <span class="inline-flex items-center justify-center w-9 h-9 rounded-2xl bg-sky-50 text-sky-600 border border-sky-100">
-                    <i data-lucide="calendar-range" class="w-4.5 h-4.5"></i>
+    {{-- Header & Filter Bar (Lega, Rapi, 2-Tier) --}}
+    <div class="bg-white rounded-3xl border border-slate-200/80 shadow-2xs p-5 sm:p-6 space-y-5">
+        {{-- Baris 1: Judul Halaman & Tombol Aksi Utama --}}
+        <div class="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
+            <div class="flex items-start sm:items-center gap-3.5">
+                <span class="inline-flex items-center justify-center w-11 h-11 rounded-2xl bg-gradient-to-br from-sky-50 to-indigo-50 text-sky-600 border border-sky-200/70 shadow-2xs shrink-0">
+                    <i data-lucide="calendar-range" class="w-5 h-5"></i>
                 </span>
                 <div>
                     <h1 class="text-lg font-bold text-slate-800 tracking-tight">Rencana Kegiatan {{ $tahun }}</h1>
-                    <p class="text-xs text-slate-500">Matriks keterlibatan petugas (urut Januari – Desember). Klik angka total kegiatan untuk melihat daftar kegiatan.</p>
+                    <p class="text-xs text-slate-500 mt-0.5">Matriks keterlibatan petugas (urut Januari – Desember). Klik angka total kegiatan untuk melihat daftar kegiatan.</p>
                 </div>
             </div>
 
-            <div class="flex flex-wrap items-center gap-3">
-                {{-- Filter Tahun --}}
-                <form id="form-filter-tahun" method="GET" action="{{ route('rencana-kegiatan.index') }}"
-                      x-data="{ openYear: false }"
-                      class="relative">
-                    <input type="hidden" name="tipe" value="{{ $tipe }}">
-                    <input type="hidden" name="tahun" id="input-filter-tahun" value="{{ $tahun }}">
-                    <button type="button"
-                        @click="openYear = !openYear"
-                        class="inline-flex items-center gap-2.5 px-3.5 py-2 text-xs font-semibold text-slate-700 bg-sky-50/70 hover:bg-sky-100/70 border border-sky-200/80 rounded-2xl shadow-2xs transition cursor-pointer">
-                        <span class="w-5 h-5 rounded-lg bg-white text-sky-600 border border-sky-100 flex items-center justify-center">
-                            <i data-lucide="calendar" class="w-3 h-3"></i>
-                        </span>
-                        <span class="text-[11px] text-slate-500 font-medium">Tahun</span>
-                        <span class="font-bold text-slate-800">{{ $tahun }}</span>
-                        <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-slate-400 transition-transform duration-200" :class="openYear ? 'rotate-180' : ''"></i>
-                    </button>
-
-                    <div x-show="openYear" x-cloak
-                         x-transition:enter="transition ease-out duration-150"
-                         x-transition:enter-start="opacity-0 scale-95 -translate-y-1"
-                         x-transition:enter-end="opacity-100 scale-100 translate-y-0"
-                         class="absolute right-0 mt-2 w-40 bg-white rounded-2xl border border-slate-200/90 shadow-lg p-1.5 z-40">
-                        @foreach($availableYears as $y)
-                            <button type="button"
-                                @click="document.getElementById('input-filter-tahun').value = '{{ $y }}'; document.getElementById('form-filter-tahun').submit();"
-                                class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition cursor-pointer {{ $tahun === $y ? 'bg-sky-50 text-sky-700' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
-                                <span>Tahun {{ $y }}</span>
-                                @if($tahun === $y)
-                                    <i data-lucide="check" class="w-3.5 h-3.5 text-sky-600"></i>
-                                @endif
-                            </button>
-                        @endforeach
-                    </div>
-                </form>
-
-                {{-- Filter Semua / Organik / Mitra --}}
-                <div class="inline-flex items-center p-1 bg-slate-100/80 rounded-xl border border-slate-200/60">
-                    @php
-                        $tabs = [
-                            'all' => 'Semua',
-                            'organik' => 'Organik',
-                            'mitra' => 'Mitra',
-                        ];
-                    @endphp
-                    @foreach($tabs as $key => $label)
-                        <a href="{{ route('rencana-kegiatan.index', ['tahun' => $tahun, 'tipe' => $key]) }}"
-                           class="px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-all {{ $tipe === $key ? 'bg-white text-slate-800 shadow-2xs' : 'text-slate-500 hover:text-slate-800' }}">
-                            {{ $label }}
-                        </a>
-                    @endforeach
-                </div>
-
+            <div class="flex flex-wrap items-center gap-2.5 shrink-0">
                 {{-- Tombol Sync ke Kegiatan & Penugasan --}}
                 @if($rencanas->isNotEmpty())
                     <form method="POST" action="{{ route('rencana-kegiatan.sync-all') }}" class="inline">
@@ -221,7 +170,7 @@
                         <input type="hidden" name="tahun" value="{{ $tahun }}">
                         <button type="submit"
                             title="Kirim semua rencana kegiatan & petugas ke menu Kegiatan & Penugasan"
-                            class="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-sky-700 bg-sky-50 hover:bg-sky-100/90 border border-sky-200/80 rounded-xl shadow-2xs transition-all hover:-translate-y-0.5 cursor-pointer">
+                            class="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold text-sky-700 bg-sky-50 hover:bg-sky-100/90 border border-sky-200/80 rounded-xl shadow-2xs transition-all duration-200 hover:-translate-y-0.5 cursor-pointer">
                             <i data-lucide="refresh-cw" class="w-4 h-4"></i>
                             <span>Sync ke Kegiatan</span>
                         </button>
@@ -234,7 +183,7 @@
                     x-cloak
                     @click="openClone()"
                     title="Salin rencana kegiatan beserta alokasi petugas ke tahun lain"
-                    class="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-violet-700 bg-violet-50 hover:bg-violet-100/90 border border-violet-200/80 rounded-xl shadow-2xs transition-all hover:-translate-y-0.5 cursor-pointer">
+                    class="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold text-violet-700 bg-violet-50 hover:bg-violet-100/90 border border-violet-200/80 rounded-xl shadow-2xs transition-all duration-200 hover:-translate-y-0.5 cursor-pointer">
                     <i data-lucide="copy" class="w-4 h-4"></i>
                     <span>Cloning Kegiatan</span>
                 </button>
@@ -243,7 +192,7 @@
                     {{-- Tombol Import Excel (Khusus Admin) --}}
                     <button type="button"
                         @click="openImportModal = true; selectedFileName = ''; selectedFileSize = ''; isUploading = false;"
-                        class="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100/90 border border-emerald-200/80 rounded-xl shadow-2xs transition-all hover:-translate-y-0.5 cursor-pointer">
+                        class="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100/90 border border-emerald-200/80 rounded-xl shadow-2xs transition-all duration-200 hover:-translate-y-0.5 cursor-pointer">
                         <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
                         <span>Import Excel</span>
                     </button>
@@ -251,22 +200,176 @@
 
                 {{-- Tombol Tambah Rencana Kegiatan --}}
                 <a href="{{ route('rencana-kegiatan.wizard', ['tahun' => $tahun]) }}"
-                   class="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-slate-800 hover:bg-slate-900 rounded-xl shadow-xs transition-all">
+                   class="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold text-white bg-slate-800 hover:bg-slate-900 rounded-xl shadow-xs transition-all duration-200 hover:-translate-y-0.5">
                     <i data-lucide="plus" class="w-4 h-4"></i>
                     <span>Tambah Rencana Kegiatan</span>
                 </a>
             </div>
         </div>
 
-        <div class="mt-4 pt-3.5 border-t border-slate-100 flex flex-wrap items-center gap-2 text-xs">
-            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-50 text-sky-700 border border-sky-100 font-medium">
-                <i data-lucide="layers" class="w-3.5 h-3.5"></i>
-                {{ $rencanas->count() }} Rencana Kegiatan
-            </span>
-            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100 font-medium">
-                <i data-lucide="users" class="w-3.5 h-3.5"></i>
-                {{ $totalPetugasCount }} Petugas Teralokasi
-            </span>
+        {{-- Baris 2: Filter Bar (Tahun, Bulan, Tim Kerja, Tipe Petugas) & Ringkasan Statistik --}}
+        @php
+            $selectedBulanLabel = $bulan ? ($bulanNames[$bulan] ?? 'Semua Bulan') : 'Semua Bulan';
+            $selectedTim = $timKerjaId ? $timKerjas->firstWhere('id', $timKerjaId) : null;
+            $selectedTimLabel = $selectedTim?->nama ?? 'Semua Tim';
+            $hasActiveFilter = $bulan !== null || $timKerjaId !== null || $tipe !== 'all';
+        @endphp
+        <div class="pt-4 border-t border-slate-100 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3.5">
+            <form id="form-filter-rencana" method="GET" action="{{ route('rencana-kegiatan.index') }}"
+                  x-data="{ openFilter: null }"
+                  class="flex flex-wrap items-center gap-2.5">
+                <input type="hidden" name="tahun" id="input-filter-tahun" value="{{ $tahun }}">
+                <input type="hidden" name="bulan" id="input-filter-bulan" value="{{ $bulan ?? '' }}">
+                <input type="hidden" name="tim_kerja_id" id="input-filter-tim" value="{{ $timKerjaId ?? '' }}">
+                <input type="hidden" name="tipe" value="{{ $tipe }}">
+
+                {{-- Filter Tahun --}}
+                <div class="relative">
+                    <button type="button"
+                        @click="openFilter = openFilter === 'year' ? null : 'year'"
+                        class="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold text-slate-700 bg-sky-50/70 hover:bg-sky-100/70 border border-sky-200/80 rounded-xl shadow-2xs transition cursor-pointer">
+                        <span class="w-5 h-5 rounded-lg bg-white text-sky-600 border border-sky-100 flex items-center justify-center">
+                            <i data-lucide="calendar" class="w-3 h-3"></i>
+                        </span>
+                        <span class="text-[11px] text-slate-500 font-medium">Tahun</span>
+                        <span class="font-bold text-slate-800">{{ $tahun }}</span>
+                        <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-slate-400 transition-transform duration-200" :class="openFilter === 'year' ? 'rotate-180' : ''"></i>
+                    </button>
+
+                    <div x-show="openFilter === 'year'" x-cloak
+                         x-transition:enter="transition ease-out duration-150"
+                         x-transition:enter-start="opacity-0 scale-95 -translate-y-1"
+                         x-transition:enter-end="opacity-100 scale-100 translate-y-0"
+                         class="absolute left-0 mt-2 w-44 bg-white rounded-2xl border border-slate-200/90 shadow-lg p-1.5 z-40">
+                        @foreach($availableYears as $y)
+                            <button type="button"
+                                @click="document.getElementById('input-filter-tahun').value = '{{ $y }}'; document.getElementById('form-filter-rencana').submit();"
+                                class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition cursor-pointer {{ $tahun === $y ? 'bg-sky-50 text-sky-700' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
+                                <span>Tahun {{ $y }}</span>
+                                @if($tahun === $y)
+                                    <i data-lucide="check" class="w-3.5 h-3.5 text-sky-600"></i>
+                                @endif
+                            </button>
+                        @endforeach
+                    </div>
+                </div>
+
+                {{-- Filter Bulan --}}
+                <div class="relative">
+                    <button type="button"
+                        @click="openFilter = openFilter === 'bulan' ? null : 'bulan'"
+                        class="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold rounded-xl shadow-2xs transition cursor-pointer border {{ $bulan ? 'bg-indigo-50/80 text-indigo-800 border-indigo-200/90 hover:bg-indigo-100/70' : 'bg-slate-50/80 text-slate-700 border-slate-200/80 hover:bg-slate-100/80' }}">
+                        <span class="w-5 h-5 rounded-lg bg-white border flex items-center justify-center {{ $bulan ? 'text-indigo-600 border-indigo-100' : 'text-slate-500 border-slate-200/70' }}">
+                            <i data-lucide="calendar-days" class="w-3 h-3"></i>
+                        </span>
+                        <span class="text-[11px] text-slate-500 font-medium">Bulan</span>
+                        <span class="font-bold">{{ $selectedBulanLabel }}</span>
+                        <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-slate-400 transition-transform duration-200" :class="openFilter === 'bulan' ? 'rotate-180' : ''"></i>
+                    </button>
+
+                    <div x-show="openFilter === 'bulan'" x-cloak
+                         x-transition:enter="transition ease-out duration-150"
+                         x-transition:enter-start="opacity-0 scale-95 -translate-y-1"
+                         x-transition:enter-end="opacity-100 scale-100 translate-y-0"
+                         class="absolute left-0 mt-2 w-48 max-h-72 overflow-y-auto bg-white rounded-2xl border border-slate-200/90 shadow-lg p-1.5 z-40">
+                        <button type="button"
+                            @click="document.getElementById('input-filter-bulan').value = ''; document.getElementById('form-filter-rencana').submit();"
+                            class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition cursor-pointer {{ $bulan === null ? 'bg-indigo-50 text-indigo-700' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
+                            <span>Semua Bulan</span>
+                            @if($bulan === null)
+                                <i data-lucide="check" class="w-3.5 h-3.5 text-indigo-600"></i>
+                            @endif
+                        </button>
+                        @foreach($bulanNames as $bNum => $bLabel)
+                            <button type="button"
+                                @click="document.getElementById('input-filter-bulan').value = '{{ $bNum }}'; document.getElementById('form-filter-rencana').submit();"
+                                class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition cursor-pointer {{ $bulan === $bNum ? 'bg-indigo-50 text-indigo-700' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
+                                <span>{{ $bLabel }}</span>
+                                @if($bulan === $bNum)
+                                    <i data-lucide="check" class="w-3.5 h-3.5 text-indigo-600"></i>
+                                @endif
+                            </button>
+                        @endforeach
+                    </div>
+                </div>
+
+                {{-- Filter Tim Kerja --}}
+                <div class="relative">
+                    <button type="button"
+                        @click="openFilter = openFilter === 'tim' ? null : 'tim'"
+                        class="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold rounded-xl shadow-2xs transition cursor-pointer border {{ $timKerjaId ? 'bg-teal-50/80 text-teal-800 border-teal-200/90 hover:bg-teal-100/70' : 'bg-slate-50/80 text-slate-700 border-slate-200/80 hover:bg-slate-100/80' }}">
+                        <span class="w-5 h-5 rounded-lg bg-white border flex items-center justify-center {{ $timKerjaId ? 'text-teal-600 border-teal-100' : 'text-slate-500 border-slate-200/70' }}">
+                            <i data-lucide="briefcase" class="w-3 h-3"></i>
+                        </span>
+                        <span class="text-[11px] text-slate-500 font-medium">Tim</span>
+                        <span class="font-bold max-w-[160px] truncate">{{ $selectedTimLabel }}</span>
+                        <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-slate-400 transition-transform duration-200" :class="openFilter === 'tim' ? 'rotate-180' : ''"></i>
+                    </button>
+
+                    <div x-show="openFilter === 'tim'" x-cloak
+                         x-transition:enter="transition ease-out duration-150"
+                         x-transition:enter-start="opacity-0 scale-95 -translate-y-1"
+                         x-transition:enter-end="opacity-100 scale-100 translate-y-0"
+                         class="absolute left-0 mt-2 w-64 max-h-72 overflow-y-auto bg-white rounded-2xl border border-slate-200/90 shadow-lg p-1.5 z-40">
+                        <button type="button"
+                            @click="document.getElementById('input-filter-tim').value = ''; document.getElementById('form-filter-rencana').submit();"
+                            class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition cursor-pointer {{ $timKerjaId === null ? 'bg-teal-50 text-teal-700' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
+                            <span>Semua Tim</span>
+                            @if($timKerjaId === null)
+                                <i data-lucide="check" class="w-3.5 h-3.5 text-teal-600"></i>
+                            @endif
+                        </button>
+                        @foreach($timKerjas as $tim)
+                            <button type="button"
+                                @click="document.getElementById('input-filter-tim').value = '{{ $tim->id }}'; document.getElementById('form-filter-rencana').submit();"
+                                class="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-semibold transition cursor-pointer text-left {{ $timKerjaId === (int) $tim->id ? 'bg-teal-50 text-teal-700' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
+                                <span class="truncate">{{ $tim->nama }}</span>
+                                @if($timKerjaId === (int) $tim->id)
+                                    <i data-lucide="check" class="w-3.5 h-3.5 text-teal-600 shrink-0"></i>
+                                @endif
+                            </button>
+                        @endforeach
+                    </div>
+                </div>
+
+                {{-- Filter Semua / Organik / Mitra --}}
+                <div class="inline-flex items-center p-1 bg-slate-100/80 rounded-xl border border-slate-200/60">
+                    @php
+                        $tabs = [
+                            'all' => 'Semua',
+                            'organik' => 'Organik',
+                            'mitra' => 'Mitra',
+                        ];
+                    @endphp
+                    @foreach($tabs as $key => $label)
+                        <a href="{{ route('rencana-kegiatan.index', array_filter(['tahun' => $tahun, 'tipe' => $key, 'bulan' => $bulan, 'tim_kerja_id' => $timKerjaId], fn ($v) => $v !== null && $v !== '')) }}"
+                           class="px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-all {{ $tipe === $key ? 'bg-white text-slate-800 shadow-2xs' : 'text-slate-500 hover:text-slate-800' }}">
+                            {{ $label }}
+                        </a>
+                    @endforeach
+                </div>
+
+                @if($hasActiveFilter)
+                    <a href="{{ route('rencana-kegiatan.index', ['tahun' => $tahun]) }}"
+                       class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-rose-600 bg-rose-50/70 hover:bg-rose-100/80 border border-rose-200/70 rounded-xl transition"
+                       title="Reset semua filter ke default">
+                        <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                        <span>Reset</span>
+                    </a>
+                @endif
+            </form>
+
+            {{-- Ringkasan Statistik --}}
+            <div class="flex flex-wrap items-center gap-2 text-xs shrink-0">
+                <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-sky-50 text-sky-700 border border-sky-100 font-semibold">
+                    <i data-lucide="layers" class="w-3.5 h-3.5"></i>
+                    {{ $rencanas->count() }} Rencana Kegiatan
+                </span>
+                <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100 font-semibold">
+                    <i data-lucide="users" class="w-3.5 h-3.5"></i>
+                    {{ $totalPetugasCount }} Petugas Teralokasi
+                </span>
+            </div>
         </div>
     </div>
 
@@ -1018,6 +1121,8 @@ document.addEventListener('DOMContentLoaded', function () {
             data: (d) => Object.assign(d, {
                 tahun: @json($tahun),
                 tipe: @json($tipe),
+                bulan: @json($bulan),
+                tim_kerja_id: @json($timKerjaId),
             })
         },
         pageLength: 15,
