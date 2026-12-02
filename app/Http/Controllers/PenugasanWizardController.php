@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AlokasiKepka;
 use App\Models\Desa;
 use App\Models\Kecamatan;
 use App\Models\MasterTransport;
 use App\Models\Nks;
 use App\Models\Pengaturan;
 use App\Models\Penugasan;
+use App\Models\RencanaKegiatan;
 use App\Models\Sls;
 use App\Models\SubKegiatan;
 use App\Models\SubSls;
@@ -48,17 +50,25 @@ class PenugasanWizardController extends Controller
         $page = max(1, (int) $request->query('page', 1));
         $perPage = max(5, min(100, (int) $request->query('per_page', 15)));
 
+        $rencanaIds = $this->getRencanaPetugasIds($sub);
+        $hasKepkaForYear = AlokasiKepka::query()->where('tahun', $tahun)->exists();
+
         $query = User::with(['timKerja', 'kecamatan'])
-            ->where(function ($q) use ($tahun) {
+            ->where(function ($q) use ($tahun, $hasKepkaForYear, $rencanaIds) {
                 $q->where(function ($org) {
                     $org->where('tipe', 'organik')
                         ->whereIn('role', ['organik', 'katim', 'keuangan', 'admin', 'pimpinan']);
-                })->orWhere(function ($mit) use ($tahun) {
-                    $mit->where('tipe', 'mitra')
-                        ->where(function ($mq) use ($tahun) {
-                            $mq->whereHas('masterMitra.alokasiKepkas', fn($kq) => $kq->where('tahun', $tahun))
-                               ->orWhereDoesntHave('masterMitra'); // Fallback jika belum diimport
+                })->orWhere(function ($mit) use ($tahun, $hasKepkaForYear, $rencanaIds) {
+                    $mit->where('tipe', 'mitra');
+                    if ($hasKepkaForYear) {
+                        $mit->where(function ($mq) use ($tahun, $rencanaIds) {
+                            $mq->whereHas('masterMitra.alokasiKepkas', fn ($kq) => $kq->where('tahun', $tahun))
+                                ->orWhereDoesntHave('masterMitra');
+                            if (! empty($rencanaIds)) {
+                                $mq->orWhereIn('id', $rencanaIds);
+                            }
                         });
+                    }
                 });
             });
 
@@ -75,13 +85,20 @@ class PenugasanWizardController extends Controller
             });
         }
 
+        $querySelectedIds = array_values(array_filter(array_map('intval', explode(',', (string) $request->query('selected_ids', '')))));
+        $priorityIds = array_values(array_unique(array_merge($rencanaIds, $querySelectedIds)));
+
         $totalFiltered = $query->count();
+        if (! empty($priorityIds)) {
+            $idList = implode(',', $priorityIds);
+            $query->orderByRaw("CASE WHEN users.id IN ({$idList}) THEN 0 ELSE 1 END");
+        }
         $users = $query->orderBy('name')
             ->skip(($page - 1) * $perPage)
             ->take($perPage)
             ->get();
 
-        $data = $users->map(function (User $u) use ($monthDate) {
+        $data = $users->map(function (User $u) use ($monthDate, $rencanaIds) {
             $wl = $this->workloadService->calculateUserWorkload($u, $monthDate);
             return [
                 'id' => $u->id,
@@ -93,6 +110,7 @@ class PenugasanWizardController extends Controller
                 'tim' => $u->timKerja?->nama ?? '-',
                 'kecamatan_id' => $u->kecamatan_id,
                 'kecamatan_nama' => $u->kecamatan?->nama ?? '-',
+                'in_rencana' => in_array((int) $u->id, $rencanaIds, true),
                 'workload' => $wl,
             ];
         });
@@ -176,6 +194,8 @@ class PenugasanWizardController extends Controller
             'sbml' => $this->workloadService->getSbmlLimit('mitra', $kategoriSbml),
         ];
 
+        $rencanaPetugasIds = $this->getRencanaPetugasIds($sub);
+
         // Ambil daftar calon pengawas (pegawai organik DAN mitra KEPKA tahun kegiatan)
         $pengawasOrganik = User::with('kecamatan')
             ->where('tipe', 'organik')
@@ -195,16 +215,41 @@ class PenugasanWizardController extends Controller
                 ->get(['id', 'name', 'nip', 'id_sobat', 'role', 'tipe', 'kecamatan_id']);
         }
 
-        $pengawasCandidates = $pengawasOrganik->concat($pengawasMitra)->map(function (User $u) {
-            return [
-                'id' => $u->id,
-                'name' => $u->name,
-                'tipe' => $u->tipe,
-                'role_label' => $u->roleLabel(),
-                'kecamatan_id' => $u->kecamatan_id,
-                'kecamatan_nama' => $u->kecamatan?->nama ?? '-',
-            ];
-        })->values();
+        $pengawasCandidates = $pengawasOrganik->concat($pengawasMitra)
+            ->map(function (User $u) use ($rencanaPetugasIds) {
+                return [
+                    'id' => $u->id,
+                    'name' => $u->name,
+                    'tipe' => $u->tipe,
+                    'role_label' => $u->roleLabel(),
+                    'kecamatan_id' => $u->kecamatan_id,
+                    'kecamatan_nama' => $u->kecamatan?->nama ?? '-',
+                    'in_rencana' => in_array((int) $u->id, $rencanaPetugasIds, true),
+                ];
+            })
+            ->sortByDesc('in_rencana')
+            ->values();
+
+        $rencanaPetugasMap = [];
+        if (! empty($rencanaPetugasIds)) {
+            $preUsers = User::with(['timKerja', 'kecamatan'])->whereIn('id', $rencanaPetugasIds)->get();
+            foreach ($preUsers as $u) {
+                $wl = $this->workloadService->calculateUserWorkload($u, $monthDate);
+                $rencanaPetugasMap[$u->id] = [
+                    'id' => $u->id,
+                    'name' => $u->name,
+                    'tipe' => $u->tipe,
+                    'role' => $u->role,
+                    'role_label' => $u->roleLabel(),
+                    'nip_sobat' => $u->nip ?: ($u->id_sobat ?: '-'),
+                    'tim' => $u->timKerja?->nama ?? '-',
+                    'kecamatan_id' => $u->kecamatan_id,
+                    'kecamatan_nama' => $u->kecamatan?->nama ?? '-',
+                    'in_rencana' => true,
+                    'workload' => $wl,
+                ];
+            }
+        }
 
         return view('penugasan.wizard', compact(
             'sub',
@@ -216,8 +261,36 @@ class PenugasanWizardController extends Controller
             'maksDalamKab',
             'tarifLuarKab',
             'infoBulan',
-            'tahun'
+            'tahun',
+            'rencanaPetugasIds',
+            'rencanaPetugasMap'
         ));
+    }
+
+    private function getRencanaPetugasIds(SubKegiatan $sub): array
+    {
+        $sub->loadMissing('periodeKegiatan.masterKegiatan');
+        $master = $sub->periodeKegiatan?->masterKegiatan;
+        if (! $master) {
+            return [];
+        }
+
+        $rencana = RencanaKegiatan::query()
+            ->with('users:id')
+            ->where('master_kegiatan_id', $master->id)
+            ->first();
+
+        if (! $rencana) {
+            $rencana = RencanaKegiatan::query()
+                ->with('users:id')
+                ->where('nama_kegiatan', $master->nama)
+                ->where('tahun', $master->tahun)
+                ->first();
+        }
+
+        return $rencana
+            ? $rencana->users->pluck('id')->map(fn ($id) => (int) $id)->values()->all()
+            : [];
     }
 
     /**
@@ -350,9 +423,11 @@ class PenugasanWizardController extends Controller
                             'nama' => $namaTahapanPengawasan,
                         ],
                         [
-                            'jenis_tahapan' => 'Lapangan',
+                            'jenis_tahapan' => 'Pelaksanaan',
+                            'kategori_sbml' => 'pengawasan',
                             'level_wilayah' => $levelWilayah,
                             'ada_pengawas' => false,
+                            'tgl_mulai_tahapan' => $sub->tgl_mulai_tahapan,
                             'deadline_tahapan' => $sub->deadline_tahapan,
                             'urutan' => $sub->periodeKegiatan->subKegiatans()->count() + 1,
                             'estimasi_jam_per_satuan' => $sub->estimasi_jam_per_satuan ?: 7,
@@ -533,6 +608,42 @@ class PenugasanWizardController extends Controller
             $sheet2->setCellValue("C{$row}", $r[2]);
             $sheet2->setCellValue("D{$row}", $r[3]);
             $sheet2->setCellValue("E{$row}", $r[4]);
+        }
+
+        // Sheet 3: Master Petugas (beserta penanda yang sudah dialokasikan di Rencana Kegiatan)
+        $rencanaIds = $this->getRencanaPetugasIds($sub);
+        $sheet3 = $spreadsheet->createSheet();
+        $sheet3->setTitle('Master Petugas');
+        $headers3 = ['email', 'nama', 'tipe', 'sobat_id_nip', 'kecamatan_domisili', 'status_rencana_kegiatan'];
+        foreach ($headers3 as $colIdx => $h) {
+            $col = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($colIdx + 1);
+            $sheet3->setCellValue("{$col}1", $h);
+            $sheet3->getColumnDimension($col)->setAutoSize(true);
+        }
+        $sheet3->getStyle('A1:F1')->applyFromArray([
+            'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
+            'fill' => [
+                'fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID,
+                'startColor' => ['rgb' => '0F766E'],
+            ],
+        ]);
+
+        $masterPetugas = User::with(['kecamatan', 'masterMitra:id,user_id,sobat_id'])
+            ->whereIn('tipe', ['organik', 'mitra'])
+            ->orderBy('name')
+            ->get(['id', 'name', 'email', 'tipe', 'nip', 'id_sobat', 'kecamatan_id'])
+            ->sortByDesc(fn (User $u) => in_array((int) $u->id, $rencanaIds, true) ? 1 : 0)
+            ->values();
+
+        foreach ($masterPetugas as $idx => $mp) {
+            $row = $idx + 2;
+            $inRencana = in_array((int) $mp->id, $rencanaIds, true);
+            $sheet3->setCellValue("A{$row}", $mp->email);
+            $sheet3->setCellValue("B{$row}", $mp->name);
+            $sheet3->setCellValue("C{$row}", $mp->tipe);
+            $sheet3->setCellValue("D{$row}", $mp->tipe === 'mitra' ? ($mp->masterMitra?->sobat_id ?? $mp->id_sobat ?? '-') : ($mp->nip ?? '-'));
+            $sheet3->setCellValue("E{$row}", $mp->kecamatan?->nama ?? '-');
+            $sheet3->setCellValue("F{$row}", $inRencana ? 'Terdaftar di Rencana Kegiatan' : '-');
         }
 
         $spreadsheet->setActiveSheetIndex(0);

@@ -9,6 +9,7 @@
     addPeriodeMaster: null,
     editMaster: null,
     editPeriode: null,
+    copyPeriodeModal: null,
     incompleteWarning: null,
 
     openEditMaster(master) {
@@ -26,10 +27,19 @@
             id: per.id,
             master_nama: masterNama,
             nama_periode: per.nama_periode,
-            tgl_mulai: per.tgl_mulai ? String(per.tgl_mulai).substring(0, 10) : '',
-            tgl_selesai: per.tgl_selesai ? String(per.tgl_selesai).substring(0, 10) : '',
             pagu_transport: Number(per.pagu_transport || 0),
             pagu_honor: Number(per.pagu_honor || 0)
+        };
+    },
+
+    openCopyPeriode(per, masterNama) {
+        this.copyPeriodeModal = {
+            id: per.id,
+            master_nama: masterNama,
+            source_nama: per.nama_periode,
+            nama_periode: per.nama_periode + ' (Salinan)',
+            copy_tahapan: true,
+            copy_petugas: true
         };
     }
 }">
@@ -167,12 +177,6 @@
                                 $persenHonor = $paguHonor > 0 ? round(($terpakaiHonor / $paguHonor) * 100, 1) : ($terpakaiHonor > 0 ? 100 : 0);
 
                                 $missingFields = [];
-                                if (! $per->tgl_mulai) {
-                                    $missingFields[] = 'Tanggal Mulai belum diisi';
-                                }
-                                if (! $per->tgl_selesai) {
-                                    $missingFields[] = 'Tanggal Selesai belum diisi';
-                                }
                                 if ($paguTrans <= 0) {
                                     $missingFields[] = 'Pagu Transport Lokal masih Rp 0';
                                 }
@@ -187,14 +191,13 @@
                                         @if(!empty($missingFields))
                                             <button type="button"
                                                 @click="openEditPeriode({{ $per->toJson() }}, @js($master->nama))"
-                                                title="Klik untuk melengkapi tanggal &amp; pagu periode"
+                                                title="Klik untuk melengkapi pagu periode"
                                                 class="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded-full bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition cursor-pointer">
                                                 <i data-lucide="alert-triangle" class="w-3 h-3 text-amber-600"></i>
                                                 <span>Isian Belum Lengkap</span>
                                             </button>
                                         @endif
                                     </div>
-                                    <p class="text-[11px] text-slate-400 mt-0.5">{{ $per->tgl_mulai?->format('d M Y') ?? '-' }} &ndash; {{ $per->tgl_selesai?->format('d M Y') ?? '-' }}</p>
                                 </td>
                                 <td class="py-3.5 px-4 text-slate-600">
                                     <span class="font-medium text-slate-800">{{ $per->subKegiatans->count() }} tahapan</span>
@@ -263,6 +266,10 @@
                                             <i data-lucide="arrow-right" class="w-3 h-3"></i>
                                         </a>
                                     @endif
+                                    <button type="button" @click="openCopyPeriode({{ $per->toJson() }}, @js($master->nama))" title="Copy Periode" class="inline-flex items-center gap-1 px-2 py-1.5 text-[11px] font-semibold text-sky-700 bg-sky-50 hover:bg-sky-100 border border-sky-100 rounded-lg cursor-pointer transition">
+                                        <i data-lucide="copy" class="w-3 h-3"></i>
+                                        <span>Copy</span>
+                                    </button>
                                     <button type="button" @click="openEditPeriode({{ $per->toJson() }}, @js($master->nama))" title="Edit Periode" class="inline-flex items-center p-1.5 text-indigo-600 hover:bg-indigo-50 rounded-lg cursor-pointer transition">
                                         <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
                                     </button>
@@ -389,16 +396,6 @@
                     <label class="block font-semibold text-slate-700 mb-1.5">Nama Periode</label>
                     <input type="text" name="nama_periode" required placeholder="Contoh: Periode April" class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5">
                 </div>
-                <div class="grid grid-cols-2 gap-3">
-                    <div>
-                        <label class="block font-semibold text-slate-700 mb-1.5">Tanggal Mulai</label>
-                        <input type="date" name="tgl_mulai" required class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5">
-                    </div>
-                    <div>
-                        <label class="block font-semibold text-slate-700 mb-1.5">Tanggal Selesai</label>
-                        <input type="date" name="tgl_selesai" required class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5">
-                    </div>
-                </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                         <label class="block font-semibold text-slate-700 mb-1.5">Pagu Transport Lokal (Rp)</label>
@@ -433,16 +430,6 @@
                 <div>
                     <label class="block font-semibold text-slate-700 mb-1.5">Nama Periode</label>
                     <input type="text" name="nama_periode" x-model="editPeriode.nama_periode" required class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 font-semibold">
-                </div>
-                <div class="grid grid-cols-2 gap-3">
-                    <div>
-                        <label class="block font-semibold text-slate-700 mb-1.5">Tanggal Mulai</label>
-                        <input type="date" name="tgl_mulai" x-model="editPeriode.tgl_mulai" required class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5">
-                    </div>
-                    <div>
-                        <label class="block font-semibold text-slate-700 mb-1.5">Tanggal Selesai</label>
-                        <input type="date" name="tgl_selesai" x-model="editPeriode.tgl_selesai" required class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5">
-                    </div>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
@@ -513,7 +500,7 @@
                     </template>
                 </ul>
                 <p class="text-[11px] text-slate-400">
-                    Disarankan melengkapi tanggal &amp; pagu terlebih dahulu sebelum mengelola tahapan dan distribusi petugas.
+                    Disarankan melengkapi pagu periode terlebih dahulu sebelum mengelola tahapan dan distribusi petugas.
                 </p>
             </div>
 
@@ -530,6 +517,70 @@
                     Lengkapi (Edit Periode)
                 </button>
             </div>
+        </div>
+    </div>
+
+    <!-- Modal Copy Periode -->
+    <div x-show="copyPeriodeModal !== null" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full overflow-hidden shadow-2xl border border-slate-100" x-if="copyPeriodeModal">
+            <div class="px-6 py-4 bg-sky-50/80 border-b border-sky-100 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                    <span class="w-10 h-10 rounded-2xl bg-white text-sky-600 border border-sky-200 flex items-center justify-center shadow-2xs">
+                        <i data-lucide="copy" class="w-5 h-5"></i>
+                    </span>
+                    <div>
+                        <h3 class="text-sm font-bold text-slate-800">Salin (Copy) Periode</h3>
+                        <p class="text-[11px] text-slate-500" x-text="copyPeriodeModal.master_nama + ' — dari ' + copyPeriodeModal.source_nama"></p>
+                    </div>
+                </div>
+                <button type="button" @click="copyPeriodeModal = null" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg cursor-pointer">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <form method="POST" :action="'/periode/' + copyPeriodeModal.id + '/copy'" class="p-6 space-y-4 text-xs">
+                @csrf
+                <div>
+                    <label class="block font-semibold text-slate-700 mb-1.5">Nama Periode Baru <span class="text-rose-500">*</span></label>
+                    <input type="text" name="nama_periode" x-model="copyPeriodeModal.nama_periode" required
+                           placeholder="Contoh: Periode Mei 2026"
+                           class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 font-semibold focus:outline-none focus:ring-2 focus:ring-sky-200">
+                    <p class="text-[11px] text-slate-400 mt-1">Pagu transport dan pagu honor disamakan dengan periode sumber.</p>
+                </div>
+
+                <div class="p-3.5 rounded-2xl bg-slate-50/80 border border-slate-200/80 space-y-2.5">
+                    <p class="font-bold text-slate-700 text-[11px] uppercase tracking-wider">Opsi yang Ikut Disalin</p>
+                    <label class="flex items-start gap-2.5 cursor-pointer">
+                        <input type="checkbox" name="copy_tahapan" value="1" x-model="copyPeriodeModal.copy_tahapan"
+                               @change="if(!copyPeriodeModal.copy_tahapan) copyPeriodeModal.copy_petugas = false"
+                               class="mt-0.5 w-4 h-4 rounded border-slate-300 text-sky-600 focus:ring-sky-200">
+                        <div>
+                            <span class="font-semibold text-slate-800 block">Salin Tahapan (Sub-Kegiatan)</span>
+                            <span class="text-[11px] text-slate-500">Menyalin seluruh tahapan beserta jadwal, SBML, dan honornya.</span>
+                        </div>
+                    </label>
+
+                    <label class="flex items-start gap-2.5 pl-4 transition"
+                           :class="copyPeriodeModal.copy_tahapan ? 'cursor-pointer' : 'opacity-50 cursor-not-allowed'">
+                        <input type="checkbox" name="copy_petugas" value="1"
+                               x-model="copyPeriodeModal.copy_petugas"
+                               :disabled="!copyPeriodeModal.copy_tahapan"
+                               class="mt-0.5 w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-200">
+                        <div>
+                            <span class="font-semibold text-slate-800 block">Salin Alokasi Petugas (Penugasan)</span>
+                            <span class="text-[11px] text-slate-500">Menyalin daftar petugas, wilayah, dan target pada tiap tahapan (progres direset ke 0%).</span>
+                        </div>
+                    </label>
+                </div>
+
+                <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                    <button type="button" @click="copyPeriodeModal = null" class="px-4 py-2.5 rounded-xl border border-slate-200 font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer">Batal</button>
+                    <button type="submit" class="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-slate-800 text-white font-semibold hover:bg-slate-900 cursor-pointer">
+                        <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                        <span>Salin Periode</span>
+                    </button>
+                </div>
+            </form>
         </div>
     </div>
 </div>

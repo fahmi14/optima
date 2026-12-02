@@ -12,6 +12,7 @@ use App\Services\ExcelImportExportService;
 use App\Services\RencanaSyncService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -194,8 +195,8 @@ class KegiatanController extends Controller
     {
         $data = $request->validate([
             'nama_periode' => ['required', 'string', 'max:255'],
-            'tgl_mulai' => ['required', 'date'],
-            'tgl_selesai' => ['required', 'date', 'after_or_equal:tgl_mulai'],
+            'tgl_mulai' => ['nullable', 'date'],
+            'tgl_selesai' => ['nullable', 'date', 'after_or_equal:tgl_mulai'],
             'pagu_transport' => ['required', 'numeric', 'min:0'],
             'pagu_honor' => ['nullable', 'numeric', 'min:0'],
         ]);
@@ -211,8 +212,8 @@ class KegiatanController extends Controller
     {
         $data = $request->validate([
             'nama_periode' => ['required', 'string', 'max:255'],
-            'tgl_mulai' => ['required', 'date'],
-            'tgl_selesai' => ['required', 'date', 'after_or_equal:tgl_mulai'],
+            'tgl_mulai' => ['nullable', 'date'],
+            'tgl_selesai' => ['nullable', 'date', 'after_or_equal:tgl_mulai'],
             'pagu_transport' => ['required', 'numeric', 'min:0'],
             'pagu_honor' => ['nullable', 'numeric', 'min:0'],
         ]);
@@ -221,6 +222,61 @@ class KegiatanController extends Controller
         $periode->update($data);
 
         return back()->with('success', 'Periode Kegiatan berhasil diperbarui.');
+    }
+
+    public function copyPeriode(Request $request, PeriodeKegiatan $periode): RedirectResponse
+    {
+        $data = $request->validate([
+            'nama_periode' => ['required', 'string', 'max:255'],
+            'copy_tahapan' => ['nullable', 'boolean'],
+            'copy_petugas' => ['nullable', 'boolean'],
+        ], [
+            'nama_periode.required' => 'Nama periode baru wajib diisi.',
+        ]);
+
+        $copyTahapan = $request->boolean('copy_tahapan');
+        $copyPetugas = $copyTahapan && $request->boolean('copy_petugas');
+
+        $copiedSubs = 0;
+        $copiedTasks = 0;
+
+        DB::transaction(function () use ($periode, $data, $copyTahapan, $copyPetugas, &$copiedSubs, &$copiedTasks) {
+            $periode->loadMissing('subKegiatans.penugasans');
+
+            $newPeriode = $periode->replicate();
+            $newPeriode->nama_periode = $data['nama_periode'];
+            $newPeriode->save();
+
+            if ($copyTahapan) {
+                foreach ($periode->subKegiatans as $sub) {
+                    $newSub = $sub->replicate();
+                    $newSub->periode_kegiatan_id = $newPeriode->id;
+                    $newSub->save();
+                    $copiedSubs++;
+
+                    if ($copyPetugas) {
+                        foreach ($sub->penugasans as $tugas) {
+                            $newTugas = $tugas->replicate();
+                            $newTugas->sub_kegiatan_id = $newSub->id;
+                            $newTugas->realisasi_volume = 0;
+                            $newTugas->progres_persen = 0;
+                            $newTugas->status = 'Belum Mulai';
+                            $newTugas->file_bukti = null;
+                            $newTugas->verified_by = null;
+                            $newTugas->verified_at = null;
+                            $newTugas->save();
+                            $copiedTasks++;
+                        }
+                    }
+                }
+            }
+        });
+
+        $detail = $copyTahapan
+            ? ($copyPetugas ? " beserta {$copiedSubs} tahapan dan {$copiedTasks} alokasi petugas" : " beserta {$copiedSubs} tahapan")
+            : ' (tanpa tahapan)';
+
+        return back()->with('success', "Periode \"{$data['nama_periode']}\" berhasil disalin dari \"{$periode->nama_periode}\"{$detail}.");
     }
 
     public function destroyPeriode(PeriodeKegiatan $periode): RedirectResponse

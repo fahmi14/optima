@@ -67,16 +67,14 @@ class RencanaSyncService
             }
 
             // Pastikan minimal ada 1 PeriodeKegiatan
-            $periode = $master->periodes()->orderBy('tgl_mulai')->first();
-            $tglMulai = Carbon::create($rencana->tahun, max(1, min(12, $rencana->bulan_mulai)), 1)->startOfDay();
-            $tglSelesai = Carbon::create($rencana->tahun, max(1, min(12, $rencana->bulan_selesai)), 1)->endOfMonth();
+            $periode = $master->periodes()->orderBy('id')->first();
 
             if (! $periode) {
                 $periode = PeriodeKegiatan::create([
                     'master_kegiatan_id' => $master->id,
-                    'nama_periode' => $rencana->periode_label,
-                    'tgl_mulai' => $tglMulai->toDateString(),
-                    'tgl_selesai' => $tglSelesai->toDateString(),
+                    'nama_periode' => 'Periode 1 (silahkan edit)',
+                    'tgl_mulai' => null,
+                    'tgl_selesai' => null,
                     'pagu_transport' => 0,
                     'pagu_honor' => 0,
                 ]);

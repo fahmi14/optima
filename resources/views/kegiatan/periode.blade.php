@@ -3,6 +3,10 @@
 @section('title', $periode->masterKegiatan->nama . ' - ' . $periode->nama_periode)
 
 @section('content')
+@php
+    $groupedSubs = $periode->subKegiatans->groupBy(fn ($s) => $s->jenis_tahapan ?: 'Lainnya');
+    $firstJenisTab = $groupedSubs->keys()->first() ?? '';
+@endphp
 <div x-data="{
     openSub: false,
     openClone: false,
@@ -12,7 +16,7 @@
     verifyTask: null,
     editTask: null,
     editSub: null,
-    activeSubId: {{ $periode->subKegiatans->first()?->id ?? 'null' }},
+    activeJenisTab: @js($firstJenisTab),
 
     openEditSubModal(sub) {
         this.editSub = {
@@ -56,7 +60,10 @@
             </a>
             <h1 class="text-lg font-bold text-slate-800">{{ $periode->masterKegiatan->nama }} &mdash; {{ $periode->nama_periode }}</h1>
             <p class="text-xs text-slate-500">
-                {{ $periode->masterKegiatan->timKerja?->nama }} &middot; {{ $periode->tgl_mulai->format('d M Y') }} s/d {{ $periode->tgl_selesai->format('d M Y') }}
+                {{ $periode->masterKegiatan->timKerja?->nama }}
+                @if($periode->tgl_mulai && $periode->tgl_selesai)
+                    &middot; {{ $periode->tgl_mulai->format('d M Y') }} s/d {{ $periode->tgl_selesai->format('d M Y') }}
+                @endif
             </p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
@@ -104,84 +111,108 @@
         </div>
     </div>
 
-    <!-- TAMPILAN TAHAPAN KEGIATAN BERBENTUK TAB DENGAN EDIT PETUGAS -->
+    <!-- TAMPILAN TAHAPAN KEGIATAN BERBENTUK TAB JENIS TAHAPAN -->
     @if($periode->subKegiatans->isNotEmpty())
         <div class="space-y-4">
-            <!-- Tab Headers (Lega, Rapi, Pastel) -->
-            <div class="bg-white p-2 rounded-2xl border border-slate-200/80 shadow-2xs flex flex-wrap gap-1.5 items-center">
-                @foreach($periode->subKegiatans as $subItem)
+            <!-- Tab Headers: Jenis Tahapan -->
+            <div class="bg-white p-2 rounded-2xl border border-slate-200/80 shadow-2xs flex flex-wrap gap-2 items-center">
+                @foreach($groupedSubs as $jenis => $items)
                     <button
                         type="button"
-                        @click="activeSubId = {{ $subItem->id }}"
-                        class="px-4 py-2.5 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer"
-                        :class="activeSubId === {{ $subItem->id }} 
-                            ? 'bg-slate-800 text-white shadow-2xs' 
+                        @click="activeJenisTab = @js($jenis)"
+                        class="px-4 py-2.5 rounded-xl text-xs font-bold transition-all duration-200 flex items-center gap-2 cursor-pointer"
+                        :class="activeJenisTab === @js($jenis)
+                            ? 'bg-slate-800 text-white shadow-sm scale-[1.01]'
                             : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'"
                     >
-                        <span>{{ $subItem->nama }}</span>
+                        <span>{{ $jenis }}</span>
                         <span
-                            class="px-2 py-0.5 rounded-full text-[10px]"
-                            :class="activeSubId === {{ $subItem->id }} ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-500'"
+                            class="px-2 py-0.5 rounded-full text-[10px] transition-colors"
+                            :class="activeJenisTab === @js($jenis) ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-500'"
                         >
-                            {{ $subItem->penugasans->count() }}
+                            {{ $items->count() }} tahapan
                         </span>
                     </button>
                 @endforeach
             </div>
 
-            <!-- Tab Contents (Menampilkan 1 Tahapan yang Aktif) -->
-            @foreach($periode->subKegiatans as $sub)
-                <div x-show="activeSubId === {{ $sub->id }}" x-cloak class="bg-white border border-slate-200/80 rounded-3xl shadow-2xs overflow-hidden">
-                    <div class="p-5 sm:p-6 bg-slate-50/70 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                        <div class="space-y-1.5">
-                            <div class="flex flex-wrap items-center gap-2">
-                                <span class="px-2.5 py-0.5 text-[10px] font-bold rounded-md bg-slate-200/80 text-slate-700">{{ $sub->jenis_tahapan }}</span>
-                                <span class="px-2.5 py-0.5 text-[10px] font-bold rounded-md bg-violet-50 text-violet-800 border border-violet-200/80">
-                                    PJ: {{ $sub->timKerja?->nama ?? $periode->masterKegiatan?->timKerja?->nama ?? '-' }}
-                                </span>
-                                <span class="px-2.5 py-0.5 text-[10px] font-bold rounded-md bg-amber-50 text-amber-800 border border-amber-200/80">
-                                    SBML: {{ ucfirst($sub->kategori_sbml ?: 'pendataan') }}
-                                </span>
-                                <span class="px-2.5 py-0.5 text-[10px] font-bold rounded-md bg-indigo-50 text-indigo-700 border border-indigo-100">
-                                    Level: {{ ucfirst($sub->level_wilayah ?: 'kecamatan') }}
-                                </span>
-                                @if($sub->tgl_mulai_tahapan && $sub->deadline_tahapan)
-                                    <span class="text-[11px] text-slate-500">Jadwal: {{ $sub->tgl_mulai_tahapan->format('d M Y') }} – {{ $sub->deadline_tahapan->format('d M Y') }}</span>
-                                @elseif($sub->deadline_tahapan)
-                                    <span class="text-[11px] text-slate-500">Deadline: {{ $sub->deadline_tahapan->format('d M Y') }}</span>
-                                @endif
-                                <span class="text-[11px] font-semibold text-sky-700 bg-sky-50 px-2 py-0.5 rounded-md border border-sky-100">
-                                    Estimasi: {{ (float) ($sub->estimasi_jam_per_satuan ?: 1) }} jam / satuan
-                                </span>
-                                @if($sub->honor_per_satuan > 0)
-                                    <span class="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-100">
-                                        Honor: Rp {{ number_format($sub->honor_per_satuan, 0, ',', '.') }} / satuan
-                                    </span>
-                                @endif
+            <!-- Tab Contents: Daftar Nama Tahapan di dalam Jenis Tahapan yang Aktif -->
+            @foreach($groupedSubs as $jenis => $items)
+                <div x-show="activeJenisTab === @js($jenis)"
+                     x-cloak
+                     x-transition:enter="transition ease-out duration-300"
+                     x-transition:enter-start="opacity-0 translate-y-2"
+                     x-transition:enter-end="opacity-100 translate-y-0"
+                     class="space-y-5">
+                    @foreach($items as $sub)
+                        <div class="bg-white border border-slate-200/80 rounded-3xl shadow-2xs overflow-hidden transition-all duration-200 hover:shadow-sm hover:border-slate-300/80">
+                    <div class="p-5 sm:p-6 bg-gradient-to-r from-slate-50/80 via-white to-sky-50/30 border-b border-slate-100 space-y-3.5">
+                        {{-- Baris 1: Nama Tahapan & Tombol Aksi --}}
+                        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                            <div class="min-w-0 space-y-1">
+                                <div class="flex flex-wrap items-center gap-2.5">
+                                    <h3 class="text-base font-bold text-slate-800 tracking-tight">{{ $sub->nama }}</h3>
+                                    @if($sub->no_surat_tugas)
+                                        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-200/70 font-mono">
+                                            ST: {{ $sub->no_surat_tugas }}
+                                        </span>
+                                    @endif
+                                </div>
                             </div>
-                            <h3 class="text-base font-bold text-slate-800">{{ $sub->nama }}</h3>
-                            @if($sub->no_surat_tugas)
-                                <p class="text-[11px] font-semibold text-slate-500">
-                                    No. Surat Tugas: <span class="font-mono text-slate-700">{{ $sub->no_surat_tugas }}</span>
-                                </p>
-                            @endif
+
+                            <div class="flex items-center gap-2 shrink-0">
+                                <a href="{{ route('penugasan.wizard', $sub) }}"
+                                   class="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-slate-800 text-white hover:bg-slate-900 rounded-xl shadow-2xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md whitespace-nowrap cursor-pointer">
+                                    <i data-lucide="user-plus" class="w-3.5 h-3.5"></i>
+                                    <span>Tambah Petugas</span>
+                                </a>
+                                <button type="button" @click="openEditSubModal({{ $sub->toJson() }})"
+                                    class="inline-flex items-center gap-1 px-3 py-2 text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-100 hover:bg-indigo-100 rounded-xl transition-all duration-200 hover:-translate-y-0.5 whitespace-nowrap cursor-pointer"
+                                    title="Edit tahapan ini">
+                                    <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
+                                    <span>Edit</span>
+                                </button>
+                                <form method="POST" action="{{ route('kegiatan.sub.destroy', $sub) }}" onsubmit="return optimaConfirm(event, 'Tahapan {{ $sub->nama }} beserta seluruh penugasan di dalamnya akan dihapus permanen. Lanjutkan?', 'Hapus Tahapan Kegiatan')">
+                                    @csrf @method('DELETE')
+                                    <button type="submit" class="p-2 text-slate-400 hover:text-rose-600 rounded-xl hover:bg-rose-50 transition cursor-pointer" title="Hapus tahapan ini">
+                                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                    </button>
+                                </form>
+                            </div>
                         </div>
 
-                        <div class="flex items-center gap-2">
-                            <a href="{{ route('penugasan.wizard', $sub) }}" class="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-slate-800 text-white hover:bg-slate-900 rounded-xl transition shadow-2xs cursor-pointer">
-                                <i data-lucide="users" class="w-3.5 h-3.5"></i>
-                                <span>Distribusi Petugas (Wizard)</span>
-                            </a>
-                            <button type="button" @click="openEditSubModal({{ $sub->toJson() }})" class="inline-flex items-center gap-1 px-3 py-2 text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-100 hover:bg-indigo-100 rounded-xl transition cursor-pointer" title="Edit tahapan ini">
-                                <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
-                                <span>Edit</span>
-                            </button>
-                            <form method="POST" action="{{ route('kegiatan.sub.destroy', $sub) }}" onsubmit="return optimaConfirm(event, 'Tahapan {{ $sub->nama }} beserta seluruh penugasan di dalamnya akan dihapus permanen. Lanjutkan?', 'Hapus Tahapan Kegiatan')">
-                                @csrf @method('DELETE')
-                                <button type="submit" class="p-2 text-slate-400 hover:text-rose-600 rounded-xl hover:bg-rose-50 transition cursor-pointer" title="Hapus tahapan ini">
-                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
-                                </button>
-                            </form>
+                        {{-- Baris 2: Info Metadata Tahapan (Rapi & Tidak Bertumpuk) --}}
+                        <div class="flex flex-wrap items-center gap-2 pt-3 border-t border-slate-100 text-[11px]">
+                            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-semibold bg-violet-50 text-violet-800 border border-violet-200/70">
+                                <span class="text-violet-500">PJ:</span> {{ $sub->timKerja?->nama ?? $periode->masterKegiatan?->timKerja?->nama ?? '-' }}
+                            </span>
+                            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-semibold bg-amber-50 text-amber-800 border border-amber-200/70">
+                                <span class="text-amber-600">SBML:</span> {{ ucfirst($sub->kategori_sbml ?: 'pendataan') }}
+                            </span>
+                            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200/60">
+                                <span class="text-indigo-500">Level:</span> {{ ucfirst($sub->level_wilayah ?: 'kecamatan') }}
+                            </span>
+                            @if($sub->tgl_mulai_tahapan && $sub->deadline_tahapan)
+                                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-medium bg-slate-100/80 text-slate-700 border border-slate-200/60">
+                                    <i data-lucide="calendar" class="w-3 h-3 text-slate-500"></i>
+                                    <span>{{ $sub->tgl_mulai_tahapan->format('d M Y') }} – {{ $sub->deadline_tahapan->format('d M Y') }}</span>
+                                </span>
+                            @elseif($sub->deadline_tahapan)
+                                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-medium bg-slate-100/80 text-slate-700 border border-slate-200/60">
+                                    <i data-lucide="calendar" class="w-3 h-3 text-slate-500"></i>
+                                    <span>Deadline: {{ $sub->deadline_tahapan->format('d M Y') }}</span>
+                                </span>
+                            @endif
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-semibold bg-sky-50 text-sky-700 border border-sky-200/60">
+                                <i data-lucide="clock" class="w-3 h-3 text-sky-500"></i>
+                                <span>{{ (float) ($sub->estimasi_jam_per_satuan ?: 1) }} jam / satuan</span>
+                            </span>
+                            @if($sub->honor_per_satuan > 0)
+                                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/60">
+                                    <i data-lucide="wallet" class="w-3 h-3 text-emerald-500"></i>
+                                    <span>Rp {{ number_format($sub->honor_per_satuan, 0, ',', '.') }} / satuan</span>
+                                </span>
+                            @endif
                         </div>
                     </div>
 
@@ -289,13 +320,15 @@
                                 @empty
                                     <tr>
                                         <td colspan="8" class="py-10 px-4 text-center text-slate-400 italic">
-                                            Belum ada petugas pada tahapan ini. Silakan gunakan tombol <strong class="text-slate-600">"Distribusi Petugas (Wizard)"</strong> di atas.
+                                            Belum ada petugas pada tahapan ini. Silakan gunakan tombol <strong class="text-slate-600">"Tambah Petugas"</strong> di atas.
                                         </td>
                                     </tr>
                                 @endforelse
                             </tbody>
                         </table>
                     </div>
+                </div>
+                    @endforeach
                 </div>
             @endforeach
         </div>
@@ -310,10 +343,10 @@
                     <i data-lucide="plus" class="w-3.5 h-3.5"></i>
                     <span>Tambah Tahapan</span>
                 </button>
-                <button type="button" disabled title="Tambahkan tahapan terlebih dahulu untuk membuka Wizard Petugas"
+                <button type="button" disabled title="Tambahkan tahapan terlebih dahulu untuk menambah petugas"
                     class="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-semibold bg-slate-100 text-slate-400 border border-slate-200 rounded-xl cursor-not-allowed">
-                    <i data-lucide="users" class="w-3.5 h-3.5"></i>
-                    <span>Distribusi Petugas (Wizard)</span>
+                    <i data-lucide="user-plus" class="w-3.5 h-3.5"></i>
+                    <span>Tambah Petugas</span>
                 </button>
             </div>
         </div>
@@ -582,11 +615,11 @@
                 <div class="grid grid-cols-2 gap-4">
                     <div>
                         <label class="block font-semibold text-slate-700 mb-1.5">Tanggal Mulai Tahapan</label>
-                        <input type="date" name="tgl_mulai_tahapan" value="{{ $periode->tgl_mulai->format('Y-m-d') }}" class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 bg-slate-50/60 focus:bg-white focus:outline-none focus:ring-1 focus:ring-slate-400">
+                        <input type="date" name="tgl_mulai_tahapan" value="{{ $periode->tgl_mulai?->format('Y-m-d') ?? '' }}" class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 bg-slate-50/60 focus:bg-white focus:outline-none focus:ring-1 focus:ring-slate-400">
                     </div>
                     <div>
                         <label class="block font-semibold text-slate-700 mb-1.5">Tanggal Selesai (Deadline)</label>
-                        <input type="date" name="deadline_tahapan" value="{{ $periode->tgl_selesai->format('Y-m-d') }}" class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 bg-slate-50/60 focus:bg-white focus:outline-none focus:ring-1 focus:ring-slate-400">
+                        <input type="date" name="deadline_tahapan" value="{{ $periode->tgl_selesai?->format('Y-m-d') ?? '' }}" class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 bg-slate-50/60 focus:bg-white focus:outline-none focus:ring-1 focus:ring-slate-400">
                     </div>
                 </div>
                 <div class="flex justify-end gap-3 pt-3 border-t border-slate-100">

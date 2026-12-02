@@ -146,6 +146,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/kegiatan/{master}/periode', [KegiatanController::class, 'storePeriode'])->name('kegiatan.periode.store');
         Route::get('/periode/{periode}', [KegiatanController::class, 'showPeriode'])->name('kegiatan.periode.show');
         Route::put('/periode/{periode}', [KegiatanController::class, 'updatePeriode'])->name('kegiatan.periode.update');
+        Route::post('/periode/{periode}/copy', [KegiatanController::class, 'copyPeriode'])->name('kegiatan.periode.copy');
         Route::delete('/periode/{periode}', [KegiatanController::class, 'destroyPeriode'])->name('kegiatan.periode.destroy');
 
         Route::post('/periode/{periode}/sub', [KegiatanController::class, 'storeSubKegiatan'])->name('kegiatan.sub.store');
