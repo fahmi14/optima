@@ -254,7 +254,7 @@
 
             <div class="space-y-4">
                 <template x-for="(item, idx) in translokModalTask.items" :key="item.id">
-                    <form method="POST" :action="'/tugas-saya/translok/' + item.id" class="p-4 rounded-2xl border space-y-3 text-xs"
+                    <form method="POST" :action="'{{ url('/tugas-saya/translok') }}/' + item.id" class="p-4 rounded-2xl border space-y-3 text-xs"
                           :class="item.tujuan_terisi ? 'bg-emerald-50/40 border-emerald-200' : 'bg-amber-50/40 border-amber-200'">
                         @csrf
                         <div class="flex items-center justify-between pb-2 border-b border-slate-200/60">
@@ -342,7 +342,7 @@
             </div>
 
             <!-- Simpan Seluruh Tanggal Sekaligus -->
-            <form method="POST" :action="'/tugas-saya/translok-batch/' + translokModalTask.id" class="pt-4 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <form method="POST" :action="'{{ url('/tugas-saya/translok-batch') }}/' + translokModalTask.id" class="pt-4 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 @csrf
                 <template x-for="(item, idx) in translokModalTask.items" :key="'batch-' + item.id">
                     <div class="hidden">
@@ -385,7 +385,7 @@
                 </button>
             </div>
 
-            <form method="POST" :action="'/tugas-saya/' + activeTask.id + '/progress'" enctype="multipart/form-data" class="space-y-4 text-xs">
+            <form method="POST" :action="'{{ url('/tugas-saya') }}/' + activeTask.id + '/progress'" enctype="multipart/form-data" class="space-y-4 text-xs">
                 @csrf
                 <div class="grid grid-cols-2 gap-4">
                     <div>

@@ -67,7 +67,7 @@
     <div x-show="editTim" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
         <div class="bg-white rounded-2xl max-w-md w-full p-6 space-y-4" x-if="editTim">
             <h3 class="text-sm font-bold text-slate-800">Edit Tim Kerja</h3>
-            <form method="POST" :action="'/master/tim/' + editTim.id" class="space-y-3 text-xs">
+            <form method="POST" :action="'{{ url('/master/tim') }}/' + editTim.id" class="space-y-3 text-xs">
                 @csrf @method('PUT')
                 <div><label class="block font-semibold mb-1">Kode</label><input type="text" name="kode" x-model="editTim.kode" required class="w-full border border-slate-200 rounded-xl px-3 py-2"></div>
                 <div><label class="block font-semibold mb-1">Nama Tim Kerja</label><input type="text" name="nama" x-model="editTim.nama" required class="w-full border border-slate-200 rounded-xl px-3 py-2"></div>

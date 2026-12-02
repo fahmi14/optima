@@ -347,7 +347,7 @@
                 </div>
                 <button @click="editMaster = null" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button>
             </div>
-            <form method="POST" :action="'/kegiatan/master/' + editMaster.id" class="space-y-4 text-xs">
+            <form method="POST" :action="'{{ url('/kegiatan/master') }}/' + editMaster.id" class="space-y-4 text-xs">
                 @csrf
                 @method('PUT')
                 <div>
@@ -390,7 +390,7 @@
                 </div>
                 <button @click="addPeriodeMaster = null" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button>
             </div>
-            <form method="POST" :action="'/kegiatan/' + addPeriodeMaster.id + '/periode'" class="space-y-4 text-xs">
+            <form method="POST" :action="'{{ url('/kegiatan') }}/' + addPeriodeMaster.id + '/periode'" class="space-y-4 text-xs">
                 @csrf
                 <div>
                     <label class="block font-semibold text-slate-700 mb-1.5">Nama Periode</label>
@@ -424,7 +424,7 @@
                 </div>
                 <button @click="editPeriode = null" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button>
             </div>
-            <form method="POST" :action="'/periode/' + editPeriode.id" class="space-y-4 text-xs">
+            <form method="POST" :action="'{{ url('/periode') }}/' + editPeriode.id" class="space-y-4 text-xs">
                 @csrf
                 @method('PUT')
                 <div>
@@ -538,7 +538,7 @@
                 </button>
             </div>
 
-            <form method="POST" :action="'/periode/' + copyPeriodeModal.id + '/copy'" class="p-6 space-y-4 text-xs">
+            <form method="POST" :action="'{{ url('/periode') }}/' + copyPeriodeModal.id + '/copy'" class="p-6 space-y-4 text-xs">
                 @csrf
                 <div>
                     <label class="block font-semibold text-slate-700 mb-1.5">Nama Periode Baru <span class="text-rose-500">*</span></label>

@@ -218,7 +218,7 @@
                     <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
             </div>
-            <form method="POST" :action="'/user/' + editUser.id" class="space-y-4 text-xs">
+            <form method="POST" :action="'{{ url('/user') }}/' + editUser.id" class="space-y-4 text-xs">
                 @csrf @method('PUT')
                 <div class="grid grid-cols-2 gap-4">
                     <div>

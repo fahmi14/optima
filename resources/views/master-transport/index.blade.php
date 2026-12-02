@@ -253,7 +253,7 @@
                 <h3 class="text-base font-bold text-slate-800">Edit Tarif Rute Transport</h3>
                 <button @click="editItem = null" class="p-1 text-slate-400 hover:text-slate-600 rounded-lg cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button>
             </div>
-            <form method="POST" :action="'/master/transport/' + editItem.id" class="space-y-4 text-xs">
+            <form method="POST" :action="'{{ url('/master/transport') }}/' + editItem.id" class="space-y-4 text-xs">
                 @csrf
                 @method('PUT')
                 <div>

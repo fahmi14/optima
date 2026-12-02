@@ -220,7 +220,7 @@
                 </div>
                 <button @click="editMitra = null" class="text-slate-400 hover:text-slate-600 p-2 rounded-xl hover:bg-slate-100 transition cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
             </div>
-            <form method="POST" :action="'/mitra/' + editMitra.id" class="space-y-4 text-xs">
+            <form method="POST" :action="'{{ url('/mitra') }}/' + editMitra.id" class="space-y-4 text-xs">
                 @csrf @method('PUT')
                 <div class="grid grid-cols-2 gap-4">
                     <div>

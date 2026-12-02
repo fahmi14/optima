@@ -365,7 +365,7 @@
                 </button>
             </div>
 
-            <form method="POST" :action="'/penugasan/' + editTask.id" class="space-y-4 text-xs">
+            <form method="POST" :action="'{{ url('/penugasan') }}/' + editTask.id" class="space-y-4 text-xs">
                 @csrf
                 @method('PUT')
 
@@ -464,7 +464,7 @@
                 </button>
             </div>
 
-            <form method="POST" :action="'/sub/' + editSub.id" class="space-y-4 text-xs">
+            <form method="POST" :action="'{{ url('/sub') }}/' + editSub.id" class="space-y-4 text-xs">
                 @csrf
                 @method('PUT')
                 <div>
@@ -676,7 +676,7 @@
                 </button>
             </div>
 
-            <form method="POST" :action="'/penugasan/' + verifyTask.id + '/verify'" class="space-y-4 text-xs">
+            <form method="POST" :action="'{{ url('/penugasan') }}/' + verifyTask.id + '/verify'" class="space-y-4 text-xs">
                 @csrf
                 <div>
                     <label class="block font-semibold text-slate-700 mb-1.5">Keputusan Verifikasi</label>

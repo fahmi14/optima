@@ -129,7 +129,7 @@
     <div x-show="editSpj" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
         <div class="bg-white rounded-2xl max-w-md w-full p-6 space-y-4" x-if="editSpj">
             <h3 class="text-sm font-bold text-slate-800">Verifikasi Kelayakan SPJ Transport</h3>
-            <form method="POST" :action="'/transport/' + editSpj.id + '/status'" class="space-y-3 text-xs">
+            <form method="POST" :action="'{{ url('/transport') }}/' + editSpj.id + '/status'" class="space-y-3 text-xs">
                 @csrf
                 <div>
                     <label class="block font-semibold mb-1">Status SPJ</label>

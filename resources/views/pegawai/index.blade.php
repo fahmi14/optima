@@ -165,7 +165,7 @@
                 <h3 class="text-sm font-bold text-slate-800">Edit Data Pegawai</h3>
                 <button @click="editPegawai = null" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-4 h-4"></i></button>
             </div>
-            <form method="POST" :action="'/pegawai/' + editPegawai.id" class="space-y-3 text-xs">
+            <form method="POST" :action="'{{ url('/pegawai') }}/' + editPegawai.id" class="space-y-3 text-xs">
                 @csrf @method('PUT')
                 <div class="grid grid-cols-3 gap-3">
                     <div class="col-span-3 sm:col-span-1"><label class="block font-semibold mb-1">Nama Lengkap</label><input type="text" name="name" x-model="editPegawai.name" required class="w-full border border-slate-200 rounded-xl px-3 py-2"></div>
