@@ -146,88 +146,7 @@
 
 <div id="rencana-kegiatan-root"
      class="max-w-full mx-auto space-y-5"
-     x-data="{
-        modalPetugas: null,
-        deleteTarget: null,
-        openImportModal: false,
-        importTahun: {{ $tahun }},
-        overrideTahun: true,
-        dragOver: false,
-        selectedFileName: '',
-        selectedFileSize: '',
-        isUploading: false,
-        handleFile(file) {
-            if (!file) return;
-            this.selectedFileName = file.name;
-            const kb = file.size / 1024;
-            this.selectedFileSize = kb >= 1024 ? (kb / 1024).toFixed(2) + ' MB' : Math.max(1, Math.round(kb)) + ' KB';
-        },
-        openCloneModal: false,
-        cloneables: @json($cloneableRencanas),
-        cloneSourceTahun: {{ $tahun }},
-        cloneTargetTahun: {{ $tahun + 1 }},
-        cloneSearch: '',
-        cloneSelectedIds: [],
-        isCloning: false,
-        cloneSourceYears() {
-            return [...new Set(this.cloneables.map(item => Number(item.tahun)))].sort((a, b) => b - a);
-        },
-        openClone() {
-            const years = this.cloneSourceYears();
-            if (years.includes({{ $tahun }})) {
-                this.cloneSourceTahun = {{ $tahun }};
-            } else if (years.length > 0) {
-                this.cloneSourceTahun = years[0];
-            } else {
-                this.cloneSourceTahun = {{ $tahun }};
-            }
-            this.cloneTargetTahun = Number(this.cloneSourceTahun) + 1;
-            this.cloneSearch = '';
-            this.cloneSelectedIds = [];
-            this.isCloning = false;
-            this.openCloneModal = true;
-            this.$nextTick(() => { if (window.lucide) lucide.createIcons(); });
-        },
-        filteredCloneItems() {
-            const q = (this.cloneSearch || '').toLowerCase().trim();
-            return this.cloneables.filter(item => {
-                if (Number(item.tahun) !== Number(this.cloneSourceTahun)) return false;
-                if (!q) return true;
-                return (item.nama_kegiatan || '').toLowerCase().includes(q)
-                    || (item.tim_kerja || '').toLowerCase().includes(q);
-            });
-        },
-        isCloneSelected(id) {
-            return this.cloneSelectedIds.includes(Number(id));
-        },
-        toggleCloneItem(id) {
-            const numId = Number(id);
-            if (this.cloneSelectedIds.includes(numId)) {
-                this.cloneSelectedIds = this.cloneSelectedIds.filter(i => i !== numId);
-            } else {
-                this.cloneSelectedIds.push(numId);
-            }
-        },
-        allFilteredCloneSelected() {
-            const items = this.filteredCloneItems();
-            return items.length > 0 && items.every(item => this.cloneSelectedIds.includes(Number(item.id)));
-        },
-        toggleSelectAllClone() {
-            const items = this.filteredCloneItems();
-            const filteredIds = items.map(item => Number(item.id));
-            if (this.allFilteredCloneSelected()) {
-                this.cloneSelectedIds = this.cloneSelectedIds.filter(id => !filteredIds.includes(id));
-            } else {
-                const merged = new Set([...this.cloneSelectedIds, ...filteredIds]);
-                this.cloneSelectedIds = [...merged];
-            }
-        },
-        selectedClonePetugasTotal() {
-            return this.cloneables
-                .filter(item => this.cloneSelectedIds.includes(Number(item.id)))
-                .reduce((sum, item) => sum + Number(item.users_count || 0), 0);
-        }
-     }"
+     x-data="rencanaKegiatanPage()"
      @open-petugas-modal.window="modalPetugas = $event.detail">
     {{-- Header & Filter Bar --}}
     <div class="bg-white rounded-3xl border border-slate-200/80 shadow-2xs p-5">
@@ -923,6 +842,95 @@
     </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+window.rencanaKegiatanPage = function () {
+    return {
+        modalPetugas: null,
+        deleteTarget: null,
+        openImportModal: false,
+        importTahun: {{ $tahun }},
+        overrideTahun: true,
+        dragOver: false,
+        selectedFileName: '',
+        selectedFileSize: '',
+        isUploading: false,
+        handleFile(file) {
+            if (!file) return;
+            this.selectedFileName = file.name;
+            const kb = file.size / 1024;
+            this.selectedFileSize = kb >= 1024 ? (kb / 1024).toFixed(2) + ' MB' : Math.max(1, Math.round(kb)) + ' KB';
+        },
+        openCloneModal: false,
+        cloneables: @json($cloneableRencanas),
+        cloneSourceTahun: {{ $tahun }},
+        cloneTargetTahun: {{ $tahun + 1 }},
+        cloneSearch: '',
+        cloneSelectedIds: [],
+        isCloning: false,
+        cloneSourceYears() {
+            return [...new Set(this.cloneables.map(item => Number(item.tahun)))].sort((a, b) => b - a);
+        },
+        openClone() {
+            const years = this.cloneSourceYears();
+            if (years.includes({{ $tahun }})) {
+                this.cloneSourceTahun = {{ $tahun }};
+            } else if (years.length > 0) {
+                this.cloneSourceTahun = years[0];
+            } else {
+                this.cloneSourceTahun = {{ $tahun }};
+            }
+            this.cloneTargetTahun = Number(this.cloneSourceTahun) + 1;
+            this.cloneSearch = '';
+            this.cloneSelectedIds = [];
+            this.isCloning = false;
+            this.openCloneModal = true;
+            this.$nextTick(() => { if (window.lucide) lucide.createIcons(); });
+        },
+        filteredCloneItems() {
+            const q = (this.cloneSearch || '').toLowerCase().trim();
+            return this.cloneables.filter(item => {
+                if (Number(item.tahun) !== Number(this.cloneSourceTahun)) return false;
+                if (!q) return true;
+                return (item.nama_kegiatan || '').toLowerCase().includes(q)
+                    || (item.tim_kerja || '').toLowerCase().includes(q);
+            });
+        },
+        isCloneSelected(id) {
+            return this.cloneSelectedIds.includes(Number(id));
+        },
+        toggleCloneItem(id) {
+            const numId = Number(id);
+            if (this.cloneSelectedIds.includes(numId)) {
+                this.cloneSelectedIds = this.cloneSelectedIds.filter(i => i !== numId);
+            } else {
+                this.cloneSelectedIds.push(numId);
+            }
+        },
+        allFilteredCloneSelected() {
+            const items = this.filteredCloneItems();
+            return items.length > 0 && items.every(item => this.cloneSelectedIds.includes(Number(item.id)));
+        },
+        toggleSelectAllClone() {
+            const items = this.filteredCloneItems();
+            const filteredIds = items.map(item => Number(item.id));
+            if (this.allFilteredCloneSelected()) {
+                this.cloneSelectedIds = this.cloneSelectedIds.filter(id => !filteredIds.includes(id));
+            } else {
+                const merged = new Set([...this.cloneSelectedIds, ...filteredIds]);
+                this.cloneSelectedIds = [...merged];
+            }
+        },
+        selectedClonePetugasTotal() {
+            return this.cloneables
+                .filter(item => this.cloneSelectedIds.includes(Number(item.id)))
+                .reduce((sum, item) => sum + Number(item.users_count || 0), 0);
+        }
+    };
+};
+</script>
+@endpush
 
 @if($rencanas->isNotEmpty())
 @push('scripts')
