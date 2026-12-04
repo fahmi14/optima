@@ -22,6 +22,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use InvalidArgumentException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -298,6 +299,19 @@ class PenugasanWizardController extends Controller
      */
     public function storeBatch(Request $request, SubKegiatan $sub): RedirectResponse
     {
+        if ($request->filled('assignments_json')) {
+            $decodedAssignments = json_decode((string) $request->input('assignments_json'), true);
+            if (is_array($decodedAssignments)) {
+                $request->merge(['assignments' => $decodedAssignments]);
+            }
+        }
+        if ($request->filled('pengawas_assignments_json')) {
+            $decodedPengawas = json_decode((string) $request->input('pengawas_assignments_json'), true);
+            if (is_array($decodedPengawas)) {
+                $request->merge(['pengawas_assignments' => $decodedPengawas]);
+            }
+        }
+
         $data = $request->validate([
             'level_wilayah' => ['nullable', 'string', 'in:kecamatan,desa,sls,sub_sls,nks'],
             'ada_pengawas' => ['nullable', 'boolean'],
@@ -351,6 +365,8 @@ class PenugasanWizardController extends Controller
                     'ada_pengawas' => $adaPengawas,
                 ]);
 
+                $validWilayahSet = $this->buildValidWilayahSet($levelWilayah);
+
                 foreach ($data['assignments'] as $item) {
                     $targetVol = (int) $item['target_volume'];
                     $jamPerSatuan = (float) $item['estimasi_jam_per_satuan'];
@@ -361,6 +377,13 @@ class PenugasanWizardController extends Controller
 
                     $rawWilayah = $item['wilayah_tugas'] ?? [];
                     $cleanedWilayah = array_values(array_filter(array_map('trim', (array) $rawWilayah)));
+                    foreach ($cleanedWilayah as $wVal) {
+                        if (!isset($validWilayahSet[$wVal])) {
+                            throw new InvalidArgumentException(
+                                "Wilayah \"{$wVal}\" tidak ditemukan pada Master Wilayah ({$levelWilayah}). Wajib memilih dari daftar Master Wilayah."
+                            );
+                        }
+                    }
 
                     $jenisPerjalanan = $item['jenis_perjalanan'] ?? 'dalam_kab';
                     $asalPerjalanan = $item['asal_perjalanan'] ?? ($jenisPerjalanan === 'luar_kab' ? 'Kabupaten Wonosobo' : 'Kecamatan Wonosobo');
@@ -415,7 +438,7 @@ class PenugasanWizardController extends Controller
                 if ($adaPengawas && !empty($data['pengawas_assignments'])) {
                     $namaTahapanPengawasan = stripos($sub->nama, 'pengawasan') !== false
                         ? $sub->nama
-                        : 'Pengawasan - ' . $sub->nama;
+                        : 'Pengawasan';
 
                     $subPengawasan = SubKegiatan::firstOrCreate(
                         [
@@ -946,5 +969,365 @@ class PenugasanWizardController extends Controller
             'success_rows' => $successCount,
             'errors' => $errors,
         ]);
+    }
+
+    /**
+     * Cek nama pendata, nama pengawas (organik/mitra dengan kemiripan > 95%), dan ID Wilayah (7/10/14/16 digit)
+     * untuk mode Copas Langsung (Spreadsheet).
+     */
+    public function checkCopas(Request $request, SubKegiatan $sub): JsonResponse
+    {
+        $data = $request->validate([
+            'rows' => ['required', 'array', 'min:1', 'max:1000'],
+            'rows.*.nama_pendata' => ['nullable', 'string', 'max:255'],
+            'rows.*.nama_pengawas' => ['nullable', 'string', 'max:255'],
+            'rows.*.id_wilayah' => ['nullable', 'string', 'max:100'],
+        ]);
+
+        $allUsers = $this->getEligibleUsersForCopas($sub);
+
+        $results = [];
+        foreach ($data['rows'] as $idx => $row) {
+            $namaPendata = trim((string) ($row['nama_pendata'] ?? ''));
+            $namaPengawas = trim((string) ($row['nama_pengawas'] ?? ''));
+            $rawWilayah = trim((string) ($row['id_wilayah'] ?? ''));
+
+            $results[] = [
+                'index' => $idx,
+                'pendata' => $this->matchUserByName($namaPendata, $allUsers, true),
+                'pengawas' => $this->matchUserByName($namaPengawas, $allUsers, false),
+                'wilayah' => $this->resolveWilayahByCode($rawWilayah),
+            ];
+        }
+
+        return response()->json([
+            'ok' => true,
+            'results' => $results,
+        ]);
+    }
+
+    /**
+     * Autocomplete pencarian user (Organik & Mitra) beserta email, kecamatan, dan desa untuk modal Copas.
+     */
+    public function searchCopasUsers(Request $request, SubKegiatan $sub): JsonResponse
+    {
+        $q = trim((string) $request->query('q', ''));
+        $users = $this->getEligibleUsersForCopas($sub, $q, 30);
+
+        return response()->json([
+            'ok' => true,
+            'users' => $users,
+        ]);
+    }
+
+    private function getEligibleUsersForCopas(SubKegiatan $sub, string $search = '', ?int $limit = null): array
+    {
+        $sub->loadMissing('periodeKegiatan.masterKegiatan');
+        $tahun = (int) ($sub->periodeKegiatan?->masterKegiatan?->tahun ?? now()->year);
+        $hasKepkaForYear = AlokasiKepka::where('tahun', $tahun)->exists();
+
+        $query = User::with([
+                'kecamatan:id,nama',
+                'timKerja:id,nama',
+                'masterMitra:id,user_id,alamat_kecamatan,alamat_desa,sobat_id',
+            ])
+            ->where(function ($q) use ($tahun, $hasKepkaForYear) {
+                $q->where(function ($org) {
+                    $org->where('tipe', 'organik')->orWhere('role', 'pegawai');
+                })->orWhere(function ($mit) use ($tahun, $hasKepkaForYear) {
+                    $mit->where('tipe', 'mitra');
+                    if ($hasKepkaForYear) {
+                        $mit->whereHas('alokasiKepkas', fn ($kq) => $kq->where('tahun', $tahun));
+                    }
+                });
+            });
+
+        if ($search !== '') {
+            $query->where(function ($sq) use ($search) {
+                $sq->where('name', 'like', "%{$search}%")
+                    ->orWhere('email', 'like', "%{$search}%")
+                    ->orWhere('nip', 'like', "%{$search}%")
+                    ->orWhere('sobat_id', 'like', "%{$search}%")
+                    ->orWhereHas('kecamatan', fn ($kq) => $kq->where('nama', 'like', "%{$search}%"))
+                    ->orWhereHas('masterMitra', function ($mq) use ($search) {
+                        $mq->where('alamat_kecamatan', 'like', "%{$search}%")
+                            ->orWhere('alamat_desa', 'like', "%{$search}%");
+                    });
+            });
+        }
+
+        $query->orderBy('name');
+        if ($limit !== null) {
+            $query->limit($limit);
+        }
+
+        return $query->get()
+            ->map(function (User $u) {
+                $norm = $this->normalizeNameForMatch($u->name);
+                $kecNama = $u->kecamatan?->nama ?: ($u->masterMitra?->alamat_kecamatan ?: '-');
+                $desaNama = $u->masterMitra?->alamat_desa ?: '-';
+                $sobatId = $u->sobat_id ?: ($u->masterMitra?->sobat_id ?: '-');
+                return [
+                    'id' => $u->id,
+                    'name' => $u->name,
+                    'norm' => $norm,
+                    'email' => $u->email,
+                    'tipe' => $u->tipe ?? ($u->role === 'mitra' ? 'mitra' : 'organik'),
+                    'nip' => $u->nip ?? '-',
+                    'sobat_id' => $sobatId,
+                    'jabatan' => $u->jabatan ?? '-',
+                    'kecamatan_id' => $u->kecamatan_id,
+                    'kecamatan_nama' => $kecNama,
+                    'desa_nama' => $desaNama,
+                    'tim_kerja_nama' => $u->timKerja?->nama ?? '-',
+                ];
+            })
+            ->values()
+            ->all();
+    }
+
+    private function normalizeNameForMatch(string $name): string
+    {
+        $clean = mb_strtolower(trim($name), 'UTF-8');
+        $clean = preg_replace('/[.,\'"]+/', '', $clean) ?? $clean;
+        $clean = preg_replace('/\s+/', ' ', $clean) ?? $clean;
+        return trim($clean);
+    }
+
+    private function matchUserByName(string $inputName, array $users, bool $required): array
+    {
+        if ($inputName === '') {
+            return [
+                'status' => $required ? 'empty_error' : 'empty',
+                'selected' => null,
+                'candidates' => [],
+                'message' => $required ? 'Nama pendata wajib diisi.' : 'Tanpa pengawas',
+            ];
+        }
+
+        $normInput = $this->normalizeNameForMatch($inputName);
+        $exactMatches = [];
+        $highMatches = [];
+
+        foreach ($users as $u) {
+            if ($u['norm'] === $normInput) {
+                $uCopy = $u;
+                $uCopy['similarity'] = 100.0;
+                $exactMatches[] = $uCopy;
+                continue;
+            }
+            similar_text($normInput, $u['norm'], $percent);
+            if ($percent > 95.0) {
+                $uCopy = $u;
+                $uCopy['similarity'] = round($percent, 1);
+                $highMatches[] = $uCopy;
+            }
+        }
+
+        $pool = !empty($exactMatches) ? $exactMatches : $highMatches;
+        usort($pool, fn ($a, $b) => $b['similarity'] <=> $a['similarity']);
+
+        if (count($pool) === 1) {
+            return [
+                'status' => 'matched',
+                'selected' => $pool[0],
+                'candidates' => $pool,
+                'message' => "Cocok ({$pool[0]['similarity']}%)",
+            ];
+        }
+
+        if (count($pool) > 1) {
+            return [
+                'status' => 'ambiguous',
+                'selected' => null,
+                'candidates' => $pool,
+                'message' => count($pool) . ' kandidat mirip (>95%), klik untuk pilih',
+            ];
+        }
+
+        $suggestions = [];
+        foreach ($users as $u) {
+            similar_text($normInput, $u['norm'], $percent);
+            if ($percent >= 75.0) {
+                $uCopy = $u;
+                $uCopy['similarity'] = round($percent, 1);
+                $suggestions[] = $uCopy;
+            }
+        }
+        usort($suggestions, fn ($a, $b) => $b['similarity'] <=> $a['similarity']);
+        $suggestions = array_slice($suggestions, 0, 10);
+
+        return [
+            'status' => 'not_found',
+            'selected' => null,
+            'candidates' => $suggestions,
+            'message' => 'Tidak ditemukan (>95%)',
+        ];
+    }
+
+    private function resolveWilayahByCode(string $rawCode): array
+    {
+        $digits = preg_replace('/\D+/', '', $rawCode) ?? '';
+        if ($digits === '') {
+            return [
+                'valid' => false,
+                'level' => null,
+                'code' => '',
+                'label' => '',
+                'detail' => 'ID Wilayah kosong.',
+                'kecamatan_id' => null,
+            ];
+        }
+
+        $len = strlen($digits);
+
+        if ($len === 16) {
+            $ss = SubSls::with(['kecamatan:id,kode,nama', 'desa:id,kd_desa,desa'])
+                ->where('id_subsls', $digits)
+                ->first();
+            if ($ss) {
+                $kecNama = $ss->kecamatan?->nama ?? '-';
+                $desaNama = $ss->desa?->desa ?? '-';
+                return [
+                    'valid' => true,
+                    'level' => 'sub_sls',
+                    'code' => $digits,
+                    'label' => "{$ss->subsls} (Kec {$kecNama}, Desa {$desaNama})",
+                    'detail' => "Sub-SLS (16 digit): {$ss->subsls} • Desa {$desaNama} • Kec. {$kecNama}",
+                    'kecamatan_id' => $ss->id_kec,
+                ];
+            }
+            return [
+                'valid' => false,
+                'level' => 'sub_sls',
+                'code' => $digits,
+                'label' => '',
+                'detail' => "ID Sub-SLS {$digits} (16 digit) tidak ditemukan di Master Wilayah.",
+                'kecamatan_id' => null,
+            ];
+        }
+
+        if ($len === 14) {
+            $s = Sls::with(['kecamatan:id,kode,nama', 'desa:id,kd_desa,desa'])
+                ->where('id_sls', $digits)
+                ->first();
+            if ($s) {
+                $kecNama = $s->kecamatan?->nama ?? '-';
+                $desaNama = $s->desa?->desa ?? '-';
+                return [
+                    'valid' => true,
+                    'level' => 'sls',
+                    'code' => $digits,
+                    'label' => "{$s->sls} (Kec {$kecNama}, Desa {$desaNama})",
+                    'detail' => "SLS (14 digit): {$s->sls} • Desa {$desaNama} • Kec. {$kecNama}",
+                    'kecamatan_id' => $s->id_kec,
+                ];
+            }
+            return [
+                'valid' => false,
+                'level' => 'sls',
+                'code' => $digits,
+                'label' => '',
+                'detail' => "ID SLS {$digits} (14 digit) tidak ditemukan di Master Wilayah.",
+                'kecamatan_id' => null,
+            ];
+        }
+
+        if ($len === 10) {
+            $d = Desa::with('kecamatan:id,kode,nama')
+                ->where('kd_desa', $digits)
+                ->first();
+            if ($d) {
+                $kecNama = $d->kecamatan?->nama ?? '-';
+                return [
+                    'valid' => true,
+                    'level' => 'desa',
+                    'code' => $digits,
+                    'label' => "{$d->desa} (Kec {$kecNama})",
+                    'detail' => "Desa (10 digit): {$d->desa} • Kec. {$kecNama}",
+                    'kecamatan_id' => $d->id_kec,
+                ];
+            }
+            return [
+                'valid' => false,
+                'level' => 'desa',
+                'code' => $digits,
+                'label' => '',
+                'detail' => "ID Desa {$digits} (10 digit) tidak ditemukan di Master Wilayah.",
+                'kecamatan_id' => null,
+            ];
+        }
+
+        if ($len === 7) {
+            $k = Kecamatan::where('kode', $digits)->first();
+            if ($k) {
+                return [
+                    'valid' => true,
+                    'level' => 'kecamatan',
+                    'code' => $digits,
+                    'label' => "Kec. {$k->nama}",
+                    'detail' => "Kecamatan (7 digit): Kec. {$k->nama}",
+                    'kecamatan_id' => $k->id,
+                ];
+            }
+            return [
+                'valid' => false,
+                'level' => 'kecamatan',
+                'code' => $digits,
+                'label' => '',
+                'detail' => "ID Kecamatan {$digits} (7 digit) tidak ditemukan di Master Wilayah.",
+                'kecamatan_id' => null,
+            ];
+        }
+
+        return [
+            'valid' => false,
+            'level' => null,
+            'code' => $digits,
+            'label' => '',
+            'detail' => "Panjang ID Wilayah {$len} digit tidak valid (harus 7, 10, 14, atau 16 digit).",
+            'kecamatan_id' => null,
+        ];
+    }
+
+    /**
+     * Kumpulan nilai wilayah yang sah sesuai format MasterWilayahController::search().
+     *
+     * @return array<string, bool>
+     */
+    private function buildValidWilayahSet(string $level): array
+    {
+        $set = [];
+        if ($level === 'kecamatan') {
+            foreach (Kecamatan::query()->get(['nama']) as $k) {
+                $set["Kec. {$k->nama}"] = true;
+            }
+        } elseif ($level === 'desa') {
+            foreach (Desa::with('kecamatan:id,nama')->get(['id', 'id_kec', 'desa']) as $d) {
+                $kecNama = $d->kecamatan?->nama ?? '-';
+                $set["{$d->desa} (Kec {$kecNama})"] = true;
+            }
+        } elseif ($level === 'sls') {
+            foreach (Sls::with(['kecamatan:id,nama', 'desa:id,desa'])->get(['id', 'id_kec', 'id_desa', 'sls']) as $s) {
+                $kecNama = $s->kecamatan?->nama ?? '-';
+                $desaNama = $s->desa?->desa ?? '-';
+                $set["{$s->sls} (Kec {$kecNama}, Desa {$desaNama})"] = true;
+            }
+        } elseif ($level === 'sub_sls') {
+            foreach (SubSls::with(['kecamatan:id,nama', 'desa:id,desa'])->get(['id', 'id_kec', 'id_desa', 'subsls']) as $sub) {
+                $kecNama = $sub->kecamatan?->nama ?? '-';
+                $desaNama = $sub->desa?->desa ?? '-';
+                $set["{$sub->subsls} (Kec {$kecNama}, Desa {$desaNama})"] = true;
+            }
+        } elseif ($level === 'nks') {
+            foreach (Nks::with(['kecamatan:id,nama', 'desa:id,desa'])->get(['id', 'id_kec', 'id_desa', 'nks', 'sls']) as $n) {
+                $kecNama = $n->kecamatan?->nama ?? '-';
+                $desaNama = $n->desa?->desa ?? '-';
+                $slsText = $n->sls ? " - {$n->sls}" : '';
+                $set["NKS {$n->nks}{$slsText} (Kec {$kecNama}, Desa {$desaNama})"] = true;
+            }
+        }
+
+        return $set;
     }
 }

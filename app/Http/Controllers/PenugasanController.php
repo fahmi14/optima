@@ -2,11 +2,18 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AlokasiTransport;
+use App\Models\Desa;
+use App\Models\Kecamatan;
+use App\Models\Nks;
 use App\Models\Penugasan;
 use App\Models\PeriodeKegiatan;
+use App\Models\Sls;
 use App\Models\SubKegiatan;
+use App\Models\SubSls;
 use App\Services\ExcelImportExportService;
 use App\Services\TransportValidationService;
+use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -97,6 +104,11 @@ class PenugasanController extends Controller
             'deadline_tugas' => ['nullable', 'date'],
             'status' => ['required', 'in:Belum Mulai,Berjalan,Menunggu Verifikasi,Selesai,Revisi'],
             'wilayah_tugas' => ['nullable'],
+            'translok_items' => ['nullable', 'array'],
+            'translok_items.*.id' => ['nullable', 'integer'],
+            'translok_items.*.tgl_tugas' => ['nullable', 'date'],
+            'translok_items.*.kecamatan_id' => ['nullable', 'exists:kecamatans,id'],
+            'translok_items.*.nominal' => ['nullable', 'numeric', 'min:0'],
         ]);
 
         $sub = $penugasan->subKegiatan;
@@ -114,18 +126,38 @@ class PenugasanController extends Controller
             $cleanedWilayah = array_values(array_filter(array_map('trim', preg_split('/,\s*(?![^()]*\))/', (string) $data['wilayah_tugas']) ?: [])));
         }
 
-        $penugasan->update([
-            'kecamatan_id' => $data['kecamatan_id'] ?? null,
-            'target_volume' => $targetVol,
-            'satuan_volume' => $data['satuan_volume'],
-            'deadline_tugas' => $data['deadline_tugas'] ?? $penugasan->deadline_tugas,
-            'status' => $data['status'],
-            'estimasi_jam_total' => $jamTotal,
-            'bobot_poin' => (int) round($jamTotal),
-            'honor_satuan' => $honorSatuan,
-            'honor_total' => $honorTotal,
-            'wilayah_tugas' => $cleanedWilayah ?: $penugasan->wilayah_tugas,
-        ]);
+        $levelWilayah = $penugasan->level_wilayah ?: ($sub?->level_wilayah ?: 'kecamatan');
+        if (!empty($cleanedWilayah)) {
+            $validSet = $this->buildValidWilayahSet($levelWilayah);
+            foreach ($cleanedWilayah as $wVal) {
+                if (!isset($validSet[$wVal])) {
+                    return back()->with('error', "Wilayah \"{$wVal}\" tidak ditemukan di Master Wilayah ({$levelWilayah}). Wajib memilih dari daftar autocomplete.");
+                }
+            }
+        }
+
+        try {
+            DB::transaction(function () use ($request, $penugasan, $sub, $data, $targetVol, $jamTotal, $honorSatuan, $honorTotal, $cleanedWilayah) {
+                $penugasan->update([
+                    'kecamatan_id' => $data['kecamatan_id'] ?? null,
+                    'target_volume' => $targetVol,
+                    'satuan_volume' => $data['satuan_volume'],
+                    'deadline_tugas' => $data['deadline_tugas'] ?? $penugasan->deadline_tugas,
+                    'status' => $data['status'],
+                    'estimasi_jam_total' => $jamTotal,
+                    'bobot_poin' => (int) round($jamTotal),
+                    'honor_satuan' => $honorSatuan,
+                    'honor_total' => $honorTotal,
+                    'wilayah_tugas' => $cleanedWilayah,
+                ]);
+
+                if ($request->has('translok_items') && is_array($request->input('translok_items'))) {
+                    $this->syncTranslokItems($penugasan, $sub, $request->input('translok_items'), $data['kecamatan_id'] ?? null);
+                }
+            });
+        } catch (InvalidArgumentException $e) {
+            return back()->with('error', $e->getMessage());
+        }
 
         return back()->with('success', "Penugasan untuk {$penugasan->user?->name} berhasil diperbarui.");
     }
@@ -159,9 +191,18 @@ class PenugasanController extends Controller
         return back()->with('success', 'Penugasan berhasil dihapus.');
     }
 
-    public function downloadTemplate(): StreamedResponse
+    public function downloadTemplate(Request $request): StreamedResponse
     {
-        return $this->excelService->downloadTemplatePenugasan();
+        $level = (string) $request->query('level', 'kecamatan');
+        if (!in_array($level, ['kecamatan', 'desa', 'sls', 'sub_sls', 'nks'], true)) {
+            $level = 'kecamatan';
+        }
+
+        $periode = $request->filled('periode_id')
+            ? PeriodeKegiatan::with('subKegiatans')->find($request->integer('periode_id'))
+            : null;
+
+        return $this->excelService->downloadTemplatePenugasan($level, $periode);
     }
 
     public function import(Request $request, PeriodeKegiatan $periode): RedirectResponse
@@ -172,14 +213,136 @@ class PenugasanController extends Controller
 
         $request->validate([
             'file' => ['required', 'file', 'mimes:xlsx,csv,xls', 'max:5120'],
+            'sub_kegiatan_id' => ['nullable', 'integer'],
+            'level_wilayah' => ['nullable', 'string', 'in:kecamatan,desa,sls,sub_sls,nks'],
         ]);
 
-        $report = $this->excelService->importPenugasan($request->file('file'), $periode);
+        $report = $this->excelService->importPenugasan(
+            $request->file('file'),
+            $periode,
+            $request->filled('sub_kegiatan_id') ? $request->integer('sub_kegiatan_id') : null,
+            $request->input('level_wilayah')
+        );
 
         return back()->with('import_report', [
             'title' => "Laporan Import Penugasan ({$periode->nama_periode})",
             'success_count' => $report['success_count'],
             'errors' => $report['errors'],
         ]);
+    }
+
+    private function syncTranslokItems(Penugasan $penugasan, ?SubKegiatan $sub, array $items, $defaultKecId): void
+    {
+        $periodeId = $sub?->periode_kegiatan_id;
+        $existingIds = $penugasan->alokasiTransports()->pluck('id')->all();
+        $keptIds = [];
+        $usedDates = [];
+
+        foreach (array_values($items) as $idx => $item) {
+            $tgl = !empty($item['tgl_tugas']) ? Carbon::parse($item['tgl_tugas'])->format('Y-m-d') : null;
+            $kecId = !empty($item['kecamatan_id']) ? (int) $item['kecamatan_id'] : ($defaultKecId ? (int) $defaultKecId : $penugasan->kecamatan_id);
+            $nominal = isset($item['nominal']) && $item['nominal'] !== '' ? (float) $item['nominal'] : 0;
+            $rowId = !empty($item['id']) ? (int) $item['id'] : null;
+
+            if ($tgl) {
+                if (in_array($tgl, $usedDates, true)) {
+                    throw new InvalidArgumentException("Tanggal translok {$tgl} duplikat pada penugasan ini.");
+                }
+                $usedDates[] = $tgl;
+
+                $conflict = AlokasiTransport::with(['periodeKegiatan.masterKegiatan'])
+                    ->where('user_id', $penugasan->user_id)
+                    ->whereDate('tgl_tugas', $tgl)
+                    ->when($rowId, fn ($q) => $q->where('id', '!=', $rowId))
+                    ->first();
+
+                if ($conflict) {
+                    $kegName = $conflict->periodeKegiatan?->masterKegiatan?->nama ?? 'kegiatan lain';
+                    throw new InvalidArgumentException("Bentrok Anti-Double SPJ: Petugas sudah tercatat transport pada tanggal {$tgl} ({$kegName}).");
+                }
+            }
+
+            if ($rowId && in_array($rowId, $existingIds, true)) {
+                $alokasi = AlokasiTransport::find($rowId);
+                if ($alokasi) {
+                    $alokasi->update([
+                        'hari_ke' => $idx + 1,
+                        'tgl_tugas' => $tgl,
+                        'kecamatan_id' => $kecId,
+                        'nominal' => $nominal,
+                        'tujuan_terisi' => (bool) ($kecId || $alokasi->tujuan_luar_kab),
+                    ]);
+                    $keptIds[] = $rowId;
+                }
+            } else {
+                $created = AlokasiTransport::create([
+                    'penugasan_id' => $penugasan->id,
+                    'periode_kegiatan_id' => $periodeId,
+                    'user_id' => $penugasan->user_id,
+                    'kecamatan_id' => $kecId,
+                    'hari_ke' => $idx + 1,
+                    'jenis_perjalanan' => $penugasan->jenis_perjalanan ?? 'dalam_kab',
+                    'asal_perjalanan' => $penugasan->asal_perjalanan ?? 'Kecamatan Wonosobo',
+                    'tujuan_luar_kab' => $penugasan->tujuan_luar_kab,
+                    'rute_kecamatan_ids' => $kecId ? [$kecId] : null,
+                    'tujuan_terisi' => (bool) $kecId,
+                    'tgl_tugas' => $tgl,
+                    'nominal' => $nominal,
+                    'status_spj' => 'Draft',
+                ]);
+                $keptIds[] = $created->id;
+            }
+        }
+
+        // Hapus baris Draft yang dibuang oleh user
+        $toDelete = array_diff($existingIds, $keptIds);
+        if (!empty($toDelete)) {
+            AlokasiTransport::whereIn('id', $toDelete)
+                ->where('status_spj', 'Draft')
+                ->delete();
+        }
+
+        $penugasan->update([
+            'jumlah_hari_transport' => $penugasan->alokasiTransports()->count(),
+        ]);
+    }
+
+    /**
+     * @return array<string, bool>
+     */
+    private function buildValidWilayahSet(string $level): array
+    {
+        $set = [];
+        if ($level === 'kecamatan') {
+            foreach (Kecamatan::query()->get(['nama']) as $k) {
+                $set["Kec. {$k->nama}"] = true;
+            }
+        } elseif ($level === 'desa') {
+            foreach (Desa::with('kecamatan:id,nama')->get(['id', 'id_kec', 'desa']) as $d) {
+                $kecNama = $d->kecamatan?->nama ?? '-';
+                $set["{$d->desa} (Kec {$kecNama})"] = true;
+            }
+        } elseif ($level === 'sls') {
+            foreach (Sls::with(['kecamatan:id,nama', 'desa:id,desa'])->get(['id', 'id_kec', 'id_desa', 'sls']) as $s) {
+                $kecNama = $s->kecamatan?->nama ?? '-';
+                $desaNama = $s->desa?->desa ?? '-';
+                $set["{$s->sls} (Kec {$kecNama}, Desa {$desaNama})"] = true;
+            }
+        } elseif ($level === 'sub_sls') {
+            foreach (SubSls::with(['kecamatan:id,nama', 'desa:id,desa'])->get(['id', 'id_kec', 'id_desa', 'subsls']) as $sub) {
+                $kecNama = $sub->kecamatan?->nama ?? '-';
+                $desaNama = $sub->desa?->desa ?? '-';
+                $set["{$sub->subsls} (Kec {$kecNama}, Desa {$desaNama})"] = true;
+            }
+        } elseif ($level === 'nks') {
+            foreach (Nks::with(['kecamatan:id,nama', 'desa:id,desa'])->get(['id', 'id_kec', 'id_desa', 'nks', 'sls']) as $n) {
+                $kecNama = $n->kecamatan?->nama ?? '-';
+                $desaNama = $n->desa?->desa ?? '-';
+                $slsText = $n->sls ? " - {$n->sls}" : '';
+                $set["NKS {$n->nks}{$slsText} (Kec {$kecNama}, Desa {$desaNama})"] = true;
+            }
+        }
+
+        return $set;
     }
 }

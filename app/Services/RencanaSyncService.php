@@ -46,7 +46,7 @@ class RencanaSyncService
                     'tim_kerja_id' => $fallbackTimId,
                     'nama' => $rencana->nama_kegiatan,
                     'tahun' => $rencana->tahun,
-                    'deskripsi' => 'Disinkronkan dari Rencana Kegiatan',
+                    'deskripsi' => null,
                 ]);
                 $masterCreated = true;
             } else {

@@ -55,6 +55,32 @@
             box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.02), 0 1px 2px -1px rgba(0, 0, 0, 0.03);
             border-radius: 1.25rem;
         }
+        /* Animasi Fade In On Scroll */
+        .reveal-on-scroll {
+            opacity: 0;
+            transform: translateY(18px);
+            transition: opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1), transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+            will-change: opacity, transform;
+        }
+        .reveal-on-scroll.is-visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+        .reveal-fade-only {
+            opacity: 0;
+            transition: opacity 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+            will-change: opacity;
+        }
+        .reveal-fade-only.is-visible {
+            opacity: 1;
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .reveal-on-scroll, .reveal-fade-only {
+                opacity: 1 !important;
+                transform: none !important;
+                transition: none !important;
+            }
+        }
         /* Tema Pastel Kalem & Lega untuk Semua Datepicker (Flatpickr) */
         .flatpickr-calendar {
             font-family: 'Plus Jakarta Sans', system-ui, sans-serif !important;
@@ -157,6 +183,23 @@
             border-color: #bae6fd !important;
             color: #0369a1 !important;
         }
+        /* Tanggal Merah (Sabtu, Minggu, Libur Nasional & Cuti Bersama) */
+        .flatpickr-day.optima-weekend {
+            color: #e11d48 !important;
+            background: #fff1f2 !important;
+        }
+        .flatpickr-day.optima-holiday {
+            color: #be123c !important;
+            background: #ffe4e6 !important;
+            border-color: #fecdd3 !important;
+            font-weight: 700 !important;
+        }
+        .flatpickr-day.optima-holiday.selected,
+        .flatpickr-day.optima-weekend.selected {
+            background: #1e293b !important;
+            color: #ffffff !important;
+            border-color: #1e293b !important;
+        }
         .flatpickr-monthSelect-month.selected {
             background: #e0f2fe !important;
             border-color: #7dd3fc !important;
@@ -254,6 +297,30 @@
             </div>
             @endif
 
+            @if(auth()->user()->hasAnyRole(['admin', 'katim', 'keuangan', 'organik', 'pimpinan']))
+            <div>
+                <p class="px-3 text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2.5">Administrasi</p>
+                <div class="space-y-1">
+                    <a href="{{ route('administrasi.no-surat.index') }}" class="flex items-center gap-3 px-3.5 py-2.5 text-xs font-semibold rounded-xl transition-all {{ request()->routeIs('administrasi.no-surat.*') ? 'bg-slate-800 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
+                        <i data-lucide="file-text" class="w-4 h-4 {{ request()->routeIs('administrasi.no-surat.*') ? 'text-white' : 'text-slate-400' }}"></i>
+                        <span>No Surat</span>
+                    </a>
+                    <a href="{{ route('administrasi.landasan.index') }}" class="flex items-center gap-3 px-3.5 py-2.5 text-xs font-semibold rounded-xl transition-all {{ request()->routeIs('administrasi.landasan.*') ? 'bg-slate-800 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
+                        <i data-lucide="scale" class="w-4 h-4 {{ request()->routeIs('administrasi.landasan.*') ? 'text-white' : 'text-slate-400' }}"></i>
+                        <span>Landasan</span>
+                    </a>
+                    <a href="{{ route('administrasi.surat.index') }}" class="flex items-center gap-3 px-3.5 py-2.5 text-xs font-semibold rounded-xl transition-all {{ request()->routeIs('administrasi.surat.*') ? 'bg-slate-800 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
+                        <i data-lucide="files" class="w-4 h-4 {{ request()->routeIs('administrasi.surat.*') ? 'text-white' : 'text-slate-400' }}"></i>
+                        <span>Surat</span>
+                    </a>
+                    <a href="{{ route('administrasi.pendukung.index') }}" class="flex items-center gap-3 px-3.5 py-2.5 text-xs font-semibold rounded-xl transition-all {{ request()->routeIs('administrasi.pendukung.*') ? 'bg-slate-800 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
+                        <i data-lucide="folder-plus" class="w-4 h-4 {{ request()->routeIs('administrasi.pendukung.*') ? 'text-white' : 'text-slate-400' }}"></i>
+                        <span>Pendukung</span>
+                    </a>
+                </div>
+            </div>
+            @endif
+
             @if(auth()->user()->hasRole('admin'))
             <div>
                 <p class="px-3 text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2.5">Master Data &amp; Konfigurasi</p>
@@ -281,6 +348,10 @@
                     <a href="{{ route('pengaturan.index') }}" class="flex items-center gap-3 px-3.5 py-2.5 text-xs font-semibold rounded-xl transition-all {{ request()->routeIs('pengaturan.*') ? 'bg-slate-800 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
                         <i data-lucide="settings" class="w-4 h-4 {{ request()->routeIs('pengaturan.*') ? 'text-white' : 'text-slate-400' }}"></i>
                         <span>SBML &amp; Jam Kerja</span>
+                    </a>
+                    <a href="{{ route('hari-libur.index') }}" class="flex items-center gap-3 px-3.5 py-2.5 text-xs font-semibold rounded-xl transition-all {{ request()->routeIs('hari-libur.*') ? 'bg-slate-800 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
+                        <i data-lucide="calendar-off" class="w-4 h-4 {{ request()->routeIs('hari-libur.*') ? 'text-white' : 'text-slate-400' }}"></i>
+                        <span>Hari Libur &amp; Cuti</span>
                     </a>
                 </div>
             </div>
@@ -405,6 +476,42 @@
     <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/id.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/plugins/monthSelect/index.js"></script>
     <script>
+        window.OPTIMA_HOLIDAYS = @json(\Illuminate\Support\Facades\Schema::hasTable('hari_liburs') ? \App\Models\HariLibur::mapByDate() : []);
+
+        const DATE_RANGE_PAIRS = {
+            'tgl_mulai': 'tgl_selesai',
+            'tgl_mulai_tahapan': 'deadline_tahapan',
+            'tanggal_mulai': 'tanggal_selesai',
+            'start_date': 'end_date',
+        };
+        const XMODEL_RANGE_PAIRS = {
+            'translokModal.rangeStart': 'translokModal.rangeEnd',
+            'pmlTranslokModal.rangeStart': 'pmlTranslokModal.rangeEnd',
+        };
+
+        function syncDateRangeEnd(startEl, dateStr) {
+            if (!startEl || !dateStr) return;
+            const name = startEl.getAttribute('name');
+            const xModel = startEl.getAttribute('x-model');
+            const scope = startEl.closest('form') || startEl.closest('.grid') || startEl.parentElement?.parentElement || document;
+            let endEl = null;
+
+            if (name && DATE_RANGE_PAIRS[name]) {
+                endEl = scope.querySelector(`[name="${DATE_RANGE_PAIRS[name]}"]`);
+            } else if (xModel && XMODEL_RANGE_PAIRS[xModel]) {
+                endEl = scope.querySelector(`[x-model="${XMODEL_RANGE_PAIRS[xModel]}"]`);
+            }
+
+            if (!endEl) return;
+            if (endEl._flatpickr) {
+                endEl._flatpickr.setDate(dateStr, true);
+            } else {
+                endEl.value = dateStr;
+                endEl.dispatchEvent(new Event('input', { bubbles: true }));
+                endEl.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+        }
+
         function initPastelDatepicker(el) {
             if (!el || el._flatpickr || el.dataset.fpSkip === 'true') return;
             const origClass = (el.getAttribute('class') || 'w-full border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-semibold').trim();
@@ -419,8 +526,29 @@
                     el.value = dateStr;
                     el.dispatchEvent(new Event('input', { bubbles: true }));
                     el.dispatchEvent(new Event('change', { bubbles: true }));
+                    if (!isMonth && dateStr) {
+                        syncDateRangeEnd(el, dateStr);
+                    }
                     if (isMonth && el.form && el.getAttribute('onchange')) {
                         el.form.submit();
+                    }
+                },
+                onDayCreate(dObj, dStr, fp, dayElem) {
+                    if (isMonth || !dayElem.dateObj) return;
+                    const dt = dayElem.dateObj;
+                    const dow = dt.getDay();
+                    const y = dt.getFullYear();
+                    const m = String(dt.getMonth() + 1).padStart(2, '0');
+                    const d = String(dt.getDate()).padStart(2, '0');
+                    const key = `${y}-${m}-${d}`;
+                    const hol = window.OPTIMA_HOLIDAYS ? window.OPTIMA_HOLIDAYS[key] : null;
+                    if (hol) {
+                        dayElem.classList.add('optima-holiday');
+                        const prefix = hol.jenis === 'cuti_bersama' ? 'Cuti Bersama' : 'Libur Nasional';
+                        dayElem.title = `${prefix}: ${hol.nama}`;
+                    } else if (dow === 0 || dow === 6) {
+                        dayElem.classList.add('optima-weekend');
+                        dayElem.title = dow === 0 ? 'Hari Libur (Minggu)' : 'Hari Libur (Sabtu)';
                     }
                 }
             };
@@ -469,9 +597,40 @@
             root.querySelectorAll('input[type="date"], input[type="month"]').forEach(initPastelDatepicker);
         }
 
+        function initScrollReveals() {
+            const targets = document.querySelectorAll('.reveal-on-scroll, .reveal-fade-only');
+            if (!targets.length) return;
+
+            if (!('IntersectionObserver' in window)) {
+                targets.forEach(el => el.classList.add('is-visible'));
+                return;
+            }
+
+            const scrollRoot = document.querySelector('main');
+            const observer = new IntersectionObserver((entries, obs) => {
+                entries.forEach(entry => {
+                    if (!entry.isIntersecting) return;
+                    const el = entry.target;
+                    const delay = Number(el.dataset.revealDelay || 0);
+                    if (delay > 0) {
+                        el.style.transitionDelay = delay + 'ms';
+                    }
+                    el.classList.add('is-visible');
+                    obs.unobserve(el);
+                });
+            }, {
+                root: scrollRoot || null,
+                threshold: 0.04,
+                rootMargin: '0px 0px -16px 0px',
+            });
+
+            targets.forEach(el => observer.observe(el));
+        }
+
         document.addEventListener('DOMContentLoaded', () => {
             lucide.createIcons();
             scanPastelDatepickers();
+            initScrollReveals();
             const domObs = new MutationObserver((mutations) => {
                 for (const m of mutations) {
                     m.addedNodes.forEach(node => {

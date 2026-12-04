@@ -221,17 +221,27 @@
                                         $okCount = count($day['translok_logs'] ?? []);
                                         $hasAny = ($evCount + $okCount) > 0;
                                         $hasDeadline = collect($day['events'])->contains('is_deadline', true);
+                                        $isHoliday = !empty($day['is_holiday']);
+                                        $holName = $day['holiday_name'] ?? null;
+                                        $dayBg = $day['in_month']
+                                            ? ($holName ? 'bg-rose-50/70' : ($isHoliday ? 'bg-rose-50/35' : 'bg-white'))
+                                            : 'bg-slate-50/40 text-slate-300';
                                     @endphp
                                     <button
                                         type="button"
                                         @if($hasAny) @click="openDayModal({{ json_encode($day) }})" @endif
-                                        class="{{ $zoom === 1 ? 'min-h-[115px] p-2.5' : 'min-h-[95px] p-2' }} flex flex-col justify-between text-left transition {{ $day['in_month'] ? ($hasAny ? 'bg-white hover:bg-indigo-50/30 cursor-pointer' : 'bg-white') : 'bg-slate-50/40 text-slate-300' }}"
+                                        title="{{ $holName ? $holName : ($isHoliday ? 'Akhir Pekan' : '') }}"
+                                        class="{{ $zoom === 1 ? 'min-h-[115px] p-2.5' : 'min-h-[95px] p-2' }} flex flex-col justify-between text-left transition {{ $dayBg }} {{ $day['in_month'] && $hasAny ? 'hover:bg-indigo-50/40 cursor-pointer' : '' }}"
                                     >
-                                        <div class="flex items-center justify-between w-full">
-                                            <span class="text-xs font-bold {{ $day['is_today'] ? 'w-6 h-6 rounded-full bg-slate-800 text-white flex items-center justify-center shadow-xs' : ($day['in_month'] ? 'text-slate-700' : 'text-slate-400') }}">
+                                        <div class="flex items-center justify-between w-full gap-1">
+                                            <span class="text-xs font-bold {{ $day['is_today'] ? 'w-6 h-6 rounded-full bg-slate-800 text-white flex items-center justify-center shadow-xs' : ($day['in_month'] ? ($isHoliday ? 'text-rose-600' : 'text-slate-700') : 'text-slate-400') }}">
                                                 {{ $day['day'] }}
                                             </span>
-                                            @if($hasDeadline)
+                                            @if($holName && $day['in_month'])
+                                                <span class="px-1.5 py-0.5 rounded-md text-[9px] font-bold bg-rose-100 text-rose-700 border border-rose-200/70 truncate max-w-[95px]">
+                                                    {{ $holName }}
+                                                </span>
+                                            @elseif($hasDeadline)
                                                 <span class="text-[10px] font-extrabold text-rose-600" title="Deadline Akhir Rentang">★</span>
                                             @endif
                                         </div>
@@ -269,15 +279,17 @@
                                     $okCount = count($day['translok_logs'] ?? []);
                                     $hasAny = ($evCount + $okCount) > 0;
                                     $hasDeadline = collect($day['events'])->contains('is_deadline', true);
+                                    $isHoliday = !empty($day['is_holiday']);
+                                    $holName = $day['holiday_name'] ?? null;
                                 @endphp
                                 <button
                                     type="button"
                                     @if($hasAny) @click="openDayModal({{ json_encode($day) }})" @endif
-                                    class="min-h-[48px] p-1 rounded-xl border text-left flex flex-col justify-between transition {{ $day['in_month'] ? ($hasAny ? 'bg-slate-50/70 border-slate-200/80 hover:border-indigo-300 hover:bg-indigo-50/40 cursor-pointer' : 'bg-white border-transparent') : 'opacity-30 border-transparent' }}"
-                                    title="{{ $hasAny ? $day['formatted_date'] . ' (' . $evCount . ' kegiatan, ' . $okCount . ' OK)' : '' }}"
+                                    class="min-h-[48px] p-1 rounded-xl border text-left flex flex-col justify-between transition {{ $day['in_month'] ? ($holName ? 'bg-rose-50/80 border-rose-200/70' : ($isHoliday ? 'bg-rose-50/40 border-transparent' : ($hasAny ? 'bg-slate-50/70 border-slate-200/80 hover:border-indigo-300 hover:bg-indigo-50/40 cursor-pointer' : 'bg-white border-transparent'))) : 'opacity-30 border-transparent' }}"
+                                    title="{{ trim(($holName ? $holName . ' — ' : '') . ($hasAny ? $day['formatted_date'] . ' (' . $evCount . ' kegiatan, ' . $okCount . ' OK)' : $day['formatted_date'])) }}"
                                 >
                                     <div class="flex items-center justify-between w-full">
-                                        <span class="text-[10px] font-bold leading-none {{ $day['is_today'] ? 'px-1.5 py-0.5 rounded-full bg-slate-800 text-white' : 'text-slate-700' }}">
+                                        <span class="text-[10px] font-bold leading-none {{ $day['is_today'] ? 'px-1.5 py-0.5 rounded-full bg-slate-800 text-white' : ($isHoliday ? 'text-rose-600' : 'text-slate-700') }}">
                                             {{ $day['day'] }}
                                         </span>
                                         @if($hasDeadline)

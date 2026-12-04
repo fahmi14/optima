@@ -78,6 +78,7 @@ class KegiatanController extends Controller
             $search = $request->search;
             $query->where(function ($q) use ($search) {
                 $q->where('nama', 'like', "%{$search}%")
+                    ->orWhere('deskripsi', 'like', "%{$search}%")
                     ->orWhereHas('periodes', fn ($pq) => $pq->where('nama_periode', 'like', "%{$search}%"));
             });
         }
@@ -360,7 +361,9 @@ class KegiatanController extends Controller
         $data['estimasi_jam_per_satuan'] = $data['estimasi_jam_per_satuan'] ?? 1.0;
         $data['honor_per_satuan'] = $data['honor_per_satuan'] ?? 0;
 
-        $periode->subKegiatans()->create($data);
+        $sub = $periode->subKegiatans()->create($data);
+
+        \App\Models\NoSurat::syncFromSubKegiatan($sub);
 
         return back()->with('success', 'Sub-Kegiatan / Tahapan berhasil ditambahkan.');
     }
@@ -382,8 +385,13 @@ class KegiatanController extends Controller
             'deadline_tahapan.after_or_equal' => 'Tanggal selesai tahapan tidak boleh lebih awal dari tanggal mulai.',
         ]);
 
+        $oldNomor = $sub->no_surat_tugas;
+        $oldNama = $sub->nama;
+
         $data['tim_kerja_id'] = $data['tim_kerja_id'] ?? $sub->periodeKegiatan?->masterKegiatan?->tim_kerja_id;
         $sub->update($data);
+
+        \App\Models\NoSurat::syncFromSubKegiatan($sub, $oldNomor, $oldNama);
 
         return back()->with('success', 'Tahapan berhasil diperbarui.');
     }

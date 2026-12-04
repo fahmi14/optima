@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\AlokasiTransport;
+use App\Models\HariLibur;
 use App\Models\Kecamatan;
 use App\Models\Penugasan;
 use App\Models\TimKerja;
@@ -386,6 +387,7 @@ class KalenderController extends Controller
         }
 
         // Bangun daftar bulan untuk mode zoom 1, 2, 4, 9, atau 12 bulan
+        $holidayMap = HariLibur::mapByDate();
         $months = [];
         for ($i = 0; $i < $zoom; $i++) {
             $mCursor = $currentMonth->copy()->addMonths($i);
@@ -396,12 +398,18 @@ class KalenderController extends Controller
             $dCursor = $mStartGrid->copy();
             while ($dCursor->lte($mEndGrid)) {
                 $key = $dCursor->format('Y-m-d');
+                $hol = $holidayMap[$key] ?? null;
+                $isWeekend = $dCursor->isWeekend();
                 $monthDays[] = [
                     'date' => $key,
                     'day' => $dCursor->day,
                     'formatted_date' => $dCursor->translatedFormat('d F Y'),
                     'in_month' => $dCursor->month === $mCursor->month,
                     'is_today' => $dCursor->isToday(),
+                    'is_weekend' => $isWeekend,
+                    'holiday_name' => $hol['nama'] ?? null,
+                    'holiday_jenis' => $hol['jenis'] ?? null,
+                    'is_holiday' => $isWeekend || ($hol !== null),
                     'events' => $eventsByDate[$key] ?? [],
                     'translok_logs' => $translokByDate[$key] ?? [],
                 ];

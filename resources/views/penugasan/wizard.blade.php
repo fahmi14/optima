@@ -92,7 +92,7 @@
                 </p>
             </div>
 
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-3xl mx-auto">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-5 max-w-5xl mx-auto">
                 <!-- Opsi A: Input Manual Bertahap -->
                 <div
                     @click="metode = 'manual'"
@@ -116,7 +116,30 @@
                     </div>
                 </div>
 
-                <!-- Opsi B: Pakai File Template Excel -->
+                <!-- Opsi B: Copas Langsung (Spreadsheet) -->
+                <div
+                    @click="metode = 'copas'"
+                    class="p-6 rounded-3xl border-2 transition cursor-pointer flex flex-col justify-between space-y-4 shadow-2xs hover:border-slate-400"
+                    :class="metode === 'copas' ? 'border-sky-600 bg-sky-50/50 ring-2 ring-sky-600/10' : 'border-slate-200 bg-white'"
+                >
+                    <div class="space-y-3">
+                        <div class="w-12 h-12 rounded-2xl bg-sky-50 text-sky-700 flex items-center justify-center">
+                            <i data-lucide="table-2" class="w-6 h-6"></i>
+                        </div>
+                        <div>
+                            <h3 class="text-base font-bold text-slate-800">Copas Langsung (Spreadsheet)</h3>
+                            <p class="text-xs text-slate-500 mt-1 leading-relaxed">
+                                Tempel langsung dari Excel/Sheets (Nama Pendata, Nama Pengawas, ID Wilayah 7/10/14/16 digit) tanpa upload file, lengkap dengan cek kemiripan nama &amp; wilayah otomatis.
+                            </p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2 text-xs font-bold text-sky-800 pt-2 border-t border-sky-100">
+                        <input type="radio" name="pilih_metode" value="copas" :checked="metode === 'copas'" class="w-4 h-4 text-sky-600">
+                        <span>Gunakan Copas Spreadsheet</span>
+                    </div>
+                </div>
+
+                <!-- Opsi C: Pakai File Template Excel -->
                 <div
                     @click="metode = 'excel'"
                     class="p-6 rounded-3xl border-2 transition cursor-pointer flex flex-col justify-between space-y-4 shadow-2xs hover:border-slate-400"
@@ -183,10 +206,205 @@
                 </form>
             </div>
 
-            <!-- Navigasi Langkah Berikutnya (Untuk Metode Manual) -->
+            <!-- Navigasi Langkah Berikutnya (Untuk Metode Manual & Copas) -->
             <div x-show="metode === 'manual'" class="flex justify-end pt-4 border-t border-slate-100">
                 <button type="button" @click="step = 2" class="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-slate-800 text-white font-semibold hover:bg-slate-900 transition shadow-2xs cursor-pointer text-xs">
                     <span>Lanjut ke Langkah 2: Pilih Petugas</span>
+                    <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <div x-show="metode === 'copas'" class="flex justify-end pt-4 border-t border-slate-100">
+                <button type="button" @click="step = 'copas'; $nextTick(() => lucide.createIcons())" class="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-sky-600 text-white font-semibold hover:bg-sky-700 transition shadow-2xs cursor-pointer text-xs">
+                    <span>Buka Spreadsheet Copas Langsung</span>
+                    <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================================= -->
+    <!-- HALAMAN COPAS: Spreadsheet Copas Langsung (Tanpa Import File)             -->
+    <!-- ========================================================================= -->
+    <div x-show="step === 'copas'" x-cloak class="space-y-6">
+        <div class="bg-white border border-slate-200/80 rounded-3xl p-6 sm:p-8 shadow-2xs space-y-6">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-slate-100">
+                <div>
+                    <span class="inline-block px-3 py-1 text-[11px] font-bold rounded-lg bg-sky-50 text-sky-700 border border-sky-100">Alternatif Copas Langsung</span>
+                    <h2 class="text-xl font-bold text-slate-800 tracking-tight mt-1">Spreadsheet Penugasan (Tanpa Upload Excel)</h2>
+                    <p class="text-xs text-slate-500 mt-0.5">
+                        Tempel kolom <strong>Nama Pendata</strong>, <strong>Nama Pengawas</strong>, dan <strong>ID Wilayah</strong> (7 digit Kec / 10 digit Desa / 14 digit SLS / 16 digit Sub-SLS), lalu klik <strong>Cek Nama &amp; ID Wilayah</strong>.
+                    </p>
+                </div>
+                <button type="button" @click="step = 1" class="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 text-xs font-semibold cursor-pointer shrink-0">
+                    &larr; Kembali ke Langkah 1
+                </button>
+            </div>
+
+            {{-- Kotak Tempel Cepat dari Excel / Google Sheets --}}
+            <div class="p-4 rounded-2xl bg-sky-50/50 border border-sky-200/80 space-y-2.5 text-xs">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <label class="font-bold text-sky-900">Tempel Langsung dari Excel / Google Sheets (3 Kolom: Nama Pendata &rarr; Nama Pengawas &rarr; ID Wilayah)</label>
+                    <span class="text-[11px] text-sky-700">Contoh ID Sub-SLS 16 digit: <code>3307130006001700</code> &bull; Desa 10 digit: <code>3307130006</code></span>
+                </div>
+                <div class="flex flex-col sm:flex-row gap-2.5">
+                    <textarea x-model="copasPasteText" rows="3"
+                        @paste="setTimeout(() => parseCopasPaste(), 50)"
+                        placeholder="Tempel baris dari Excel di sini (Ctrl+V)&#10;Contoh:&#10;Budi Santoso&#9;Arif Priyono&#9;3307080006004100"
+                        class="flex-1 border border-sky-200 rounded-xl px-3.5 py-2.5 bg-white font-mono text-[11px] focus:outline-none focus:ring-1 focus:ring-sky-400"></textarea>
+                    <div class="flex sm:flex-col gap-2 shrink-0">
+                        <button type="button" @click="parseCopasPaste()"
+                            class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold cursor-pointer transition">
+                            Isi ke Tabel
+                        </button>
+                        <button type="button" @click="clearCopasRows()"
+                            class="px-4 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-600 font-semibold cursor-pointer transition">
+                            Reset Tabel
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            {{-- Toolbar Spreadsheet --}}
+            <div class="flex flex-wrap items-center justify-between gap-3 text-xs">
+                <div class="flex items-center gap-2">
+                    <button type="button" @click="addCopasRow()"
+                        class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold cursor-pointer transition">
+                        <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                        <span>Tambah Baris</span>
+                    </button>
+                    <span class="text-slate-500 font-medium" x-text="copasRows.length + ' baris'"></span>
+                </div>
+                <button type="button" @click="checkCopasRows()" :disabled="copasChecking"
+                    class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold shadow-2xs cursor-pointer transition disabled:opacity-60">
+                    <i data-lucide="search-check" class="w-4 h-4"></i>
+                    <span x-text="copasChecking ? 'Memeriksa Nama & Wilayah...' : 'Cek Nama & ID Wilayah'"></span>
+                </button>
+            </div>
+
+            {{-- Tabel Spreadsheet --}}
+            <div class="border border-slate-200 rounded-2xl overflow-x-auto">
+                <table class="w-full text-left border-collapse text-xs">
+                    <thead>
+                        <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-600 uppercase">
+                            <th class="p-3 w-10 text-center">#</th>
+                            <th class="p-3 min-w-[230px]">Nama Pendata (Organik / Mitra)</th>
+                            <th class="p-3 min-w-[230px]">Nama Pengawas (Opsional)</th>
+                            <th class="p-3 min-w-[270px]">ID Wilayah (7 / 10 / 14 / 16 Digit)</th>
+                            <th class="p-3 w-12 text-center">Hapus</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        <template x-for="(row, rIdx) in copasRows" :key="'copas-' + rIdx">
+                            <tr class="hover:bg-slate-50/50 align-top">
+                                <td class="p-2.5 text-center font-bold text-slate-400" x-text="rIdx + 1"></td>
+                                <td class="p-2.5 space-y-1.5">
+                                    <div class="flex items-center gap-1.5">
+                                        <input type="text" x-model="row.nama_pendata" @input="row.pendata_check = null; row.pendata_locked = false; copasChecked = false"
+                                            placeholder="Ketik / tempel nama pendata"
+                                            class="flex-1 border border-slate-200 rounded-xl px-3 py-2 bg-white font-medium focus:outline-none focus:ring-1 focus:ring-sky-400">
+                                        <button type="button" @click="openCopasCandidateModal(rIdx, 'pendata')" title="Cari manual pendata (Organik / Mitra)"
+                                            class="p-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-sky-50 hover:border-sky-300 text-slate-500 hover:text-sky-700 cursor-pointer shrink-0 transition">
+                                            <i data-lucide="search" class="w-3.5 h-3.5"></i>
+                                        </button>
+                                    </div>
+                                    <template x-if="row.pendata_check">
+                                        <div class="flex flex-wrap items-center gap-1">
+                                            <span x-show="row.pendata_check.status === 'matched'"
+                                                class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">
+                                                &#10003; <span x-text="row.pendata_check.selected?.name + ' (' + (row.pendata_check.selected?.tipe || '') + ')'"></span>
+                                                <span x-show="row.pendata_locked" class="ml-1 px-1 py-0.2 rounded bg-emerald-200/70 text-emerald-900">Terkunci</span>
+                                            </span>
+                                            <button type="button" x-show="row.pendata_locked"
+                                                @click="row.pendata_locked = false; row.pendata_check = null; copasChecked = false"
+                                                class="text-[10px] font-semibold text-slate-500 hover:text-slate-800 underline cursor-pointer">
+                                                Ubah
+                                            </button>
+                                            <button type="button" x-show="row.pendata_check.status === 'ambiguous'"
+                                                @click="openCopasCandidateModal(rIdx, 'pendata')"
+                                                class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-300 hover:bg-amber-100 text-[10px] font-bold cursor-pointer">
+                                                &#9888; <span x-text="row.pendata_check.message"></span>
+                                            </button>
+                                            <button type="button" x-show="row.pendata_check.status === 'not_found' || row.pendata_check.status === 'empty_error'"
+                                                @click="openCopasCandidateModal(rIdx, 'pendata')"
+                                                class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 text-[10px] font-bold cursor-pointer">
+                                                &#10007; <span x-text="row.pendata_check.message + ' • Klik cari manual'"></span>
+                                            </button>
+                                        </div>
+                                    </template>
+                                </td>
+                                <td class="p-2.5 space-y-1.5">
+                                    <div class="flex items-center gap-1.5">
+                                        <input type="text" x-model="row.nama_pengawas" @input="row.pengawas_check = null; row.pengawas_locked = false; copasChecked = false"
+                                            placeholder="Nama pengawas (kosongkan jika tidak ada)"
+                                            class="flex-1 border border-slate-200 rounded-xl px-3 py-2 bg-white font-medium focus:outline-none focus:ring-1 focus:ring-sky-400">
+                                        <button type="button" @click="openCopasCandidateModal(rIdx, 'pengawas')" title="Cari manual pengawas (Organik / Mitra)"
+                                            class="p-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-sky-50 hover:border-sky-300 text-slate-500 hover:text-sky-700 cursor-pointer shrink-0 transition">
+                                            <i data-lucide="search" class="w-3.5 h-3.5"></i>
+                                        </button>
+                                    </div>
+                                    <template x-if="row.pengawas_check && row.pengawas_check.status !== 'empty'">
+                                        <div class="flex flex-wrap items-center gap-1">
+                                            <span x-show="row.pengawas_check.status === 'matched'"
+                                                class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">
+                                                &#10003; <span x-text="row.pengawas_check.selected?.name + ' (' + (row.pengawas_check.selected?.tipe || '') + ')'"></span>
+                                                <span x-show="row.pengawas_locked" class="ml-1 px-1 py-0.2 rounded bg-emerald-200/70 text-emerald-900">Terkunci</span>
+                                            </span>
+                                            <button type="button" x-show="row.pengawas_locked"
+                                                @click="row.pengawas_locked = false; row.pengawas_check = null; copasChecked = false"
+                                                class="text-[10px] font-semibold text-slate-500 hover:text-slate-800 underline cursor-pointer">
+                                                Ubah
+                                            </button>
+                                            <button type="button" x-show="row.pengawas_check.status === 'ambiguous'"
+                                                @click="openCopasCandidateModal(rIdx, 'pengawas')"
+                                                class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-300 hover:bg-amber-100 text-[10px] font-bold cursor-pointer">
+                                                &#9888; <span x-text="row.pengawas_check.message"></span>
+                                            </button>
+                                            <button type="button" x-show="row.pengawas_check.status === 'not_found'"
+                                                @click="openCopasCandidateModal(rIdx, 'pengawas')"
+                                                class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 text-[10px] font-bold cursor-pointer">
+                                                &#10007; <span x-text="row.pengawas_check.message + ' • Klik cari manual'"></span>
+                                            </button>
+                                        </div>
+                                    </template>
+                                </td>
+                                <td class="p-2.5 space-y-1.5">
+                                    <input type="text" x-model="row.id_wilayah" @input="row.wilayah_check = null; copasChecked = false"
+                                        placeholder="3307130006001700"
+                                        class="w-full border border-slate-200 rounded-xl px-3 py-2 bg-white font-mono focus:outline-none focus:ring-1 focus:ring-sky-400">
+                                    <template x-if="row.wilayah_check">
+                                        <div>
+                                            <span x-show="row.wilayah_check.valid"
+                                                class="inline-block px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-semibold"
+                                                x-text="row.wilayah_check.detail"></span>
+                                            <span x-show="!row.wilayah_check.valid"
+                                                class="inline-block px-2 py-0.5 rounded-md bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-semibold"
+                                                x-text="row.wilayah_check.detail"></span>
+                                        </div>
+                                    </template>
+                                </td>
+                                <td class="p-2.5 text-center">
+                                    <button type="button" @click="removeCopasRow(rIdx)" x-show="copasRows.length > 1"
+                                        class="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer">&times;</button>
+                                </td>
+                            </tr>
+                        </template>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-4 border-t border-slate-100">
+                <div class="space-y-1">
+                    <p class="text-[11px] text-slate-500">
+                        Setelah semua baris berstatus valid (&#10003;), klik lanjut untuk melengkapi honor, tanggal deadline, dan transport pada halaman penugasan.
+                    </p>
+                    <p x-show="copasChecked && !canApplyCopas()" x-cloak class="text-[11px] font-semibold text-rose-600">
+                        Masih ada petugas/pengawas yang belum cocok di database (Mitra KEPKA / Organik) atau ID wilayah belum valid. Selesaikan terlebih dahulu sebelum lanjut.
+                    </p>
+                </div>
+                <button type="button" @click="applyCopasToAssignments()" :disabled="!canApplyCopas()"
+                    class="inline-flex items-center gap-2 px-6 py-3 rounded-xl font-semibold text-xs transition shadow-2xs"
+                    :class="canApplyCopas() ? 'bg-slate-800 hover:bg-slate-900 text-white cursor-pointer' : 'bg-slate-200 text-slate-400 cursor-not-allowed'">
+                    <span>Terapkan &amp; Lanjut ke Rincian Penugasan</span>
                     <i data-lucide="arrow-right" class="w-4 h-4"></i>
                 </button>
             </div>
@@ -385,8 +603,10 @@
     <!-- ========================================================================= -->
     <!-- FORM UTAMA UNTUK LANGKAH 3 (WILAYAH & BEBAN) DAN LANGKAH 4 (PENGAWAS)    -->
     <!-- ========================================================================= -->
-    <form method="POST" action="{{ route('penugasan.wizard.store', $sub) }}" class="space-y-6">
+    <form method="POST" action="{{ route('penugasan.wizard.store', $sub) }}" novalidate @submit="prepareJsonPayload(); saveWizardDraft(); if (!validateAllWilayah()) { $event.preventDefault(); }" class="space-y-6">
         @csrf
+        <input type="hidden" name="assignments_json" x-ref="assignmentsJsonInput">
+        <input type="hidden" name="pengawas_assignments_json" x-ref="pengawasAssignmentsJsonInput">
         <input type="hidden" name="level_wilayah" :value="levelWilayah">
         <input type="hidden" name="ada_pengawas" :value="adaPengawas ? 1 : 0">
 
@@ -760,10 +980,17 @@
                     <template x-for="(assign, index) in assignments" :key="assign.user_id">
                         <div
                             class="p-5 rounded-2xl border transition space-y-4 shadow-2xs"
-                            :class="isAssignmentComplete(assign) 
-                                ? 'bg-emerald-50/40 border-emerald-200/80 hover:border-emerald-300' 
-                                : 'bg-rose-50/50 border-rose-200/90 hover:border-rose-300'"
+                            :class="hasCardError(assign.petugas?.name, index, false)
+                                ? 'bg-rose-50/75 border-rose-500 ring-2 ring-rose-300'
+                                : (isAssignmentComplete(assign) 
+                                    ? 'bg-emerald-50/40 border-emerald-200/80 hover:border-emerald-300' 
+                                    : 'bg-rose-50/50 border-rose-200/90 hover:border-rose-300')"
                         >
+                            <div x-show="hasCardError(assign.petugas?.name, index, false)" x-cloak
+                                 class="p-2.5 rounded-xl bg-rose-100 border border-rose-300 text-rose-800 text-[11px] font-semibold flex items-start gap-2">
+                                <span class="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[10px] font-bold shrink-0">ERROR</span>
+                                <span x-text="getCardErrorText(assign.petugas?.name, index, false)"></span>
+                            </div>
                             <input type="hidden" :name="'assignments[' + index + '][user_id]'" :value="assign.user_id">
                             <input type="hidden" :name="'assignments[' + index + '][satuan_volume]'" :value="assign.satuan_volume">
                             <input type="hidden" :name="'assignments[' + index + '][estimasi_jam_per_satuan]'" :value="assign.estimasi_jam_per_satuan">
@@ -882,6 +1109,8 @@
                                                 selectItem(item) {
                                                     this.searchQuery = item.value;
                                                     assign.wilayah_tugas[wIdx] = item.value;
+                                                    if (!assign.wilayah_invalid) assign.wilayah_invalid = [];
+                                                    assign.wilayah_invalid[wIdx] = false;
                                                     if (item.id_kec && !assign.kecamatan_id) {
                                                         assign.kecamatan_id = item.id_kec;
                                                     }
@@ -894,12 +1123,12 @@
                                                             type="text"
                                                             :name="'assignments[' + index + '][wilayah_tugas][]'"
                                                             x-model="searchQuery"
-                                                            @input="assign.wilayah_tugas[wIdx] = searchQuery; fetchSuggestions()"
+                                                            @input="assign.wilayah_tugas[wIdx] = searchQuery; if (!assign.wilayah_invalid) assign.wilayah_invalid = []; assign.wilayah_invalid[wIdx] = searchQuery.trim() !== ''; fetchSuggestions()"
                                                             @focus="fetchSuggestions()"
                                                             @click.outside="isOpen = false"
                                                             :placeholder="getWilayahPlaceholder(assign)"
                                                             class="w-full border rounded-xl pl-3.5 pr-8 py-2.5 bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:ring-1"
-                                                            :class="assign.wilayah_tugas[wIdx] && assign.wilayah_tugas[wIdx].trim() !== '' ? 'border-slate-200 focus:ring-slate-400' : 'border-rose-300 ring-1 ring-rose-200'"
+                                                            :class="(assign.wilayah_invalid && assign.wilayah_invalid[wIdx]) ? 'border-rose-400 ring-2 ring-rose-100 bg-rose-50/30' : (assign.wilayah_tugas[wIdx] && assign.wilayah_tugas[wIdx].trim() !== '' ? 'border-slate-200 focus:ring-slate-400' : 'border-rose-300 ring-1 ring-rose-200')"
                                                         >
                                                         <!-- Icon Loading / Search -->
                                                         <div class="absolute right-3 top-3 text-slate-400 pointer-events-none">
@@ -921,6 +1150,9 @@
                                                         <i data-lucide="x" class="w-4 h-4"></i>
                                                     </button>
                                                 </div>
+                                                <p x-show="assign.wilayah_invalid && assign.wilayah_invalid[wIdx]" x-cloak class="text-[10px] font-semibold text-rose-600 mt-1">
+                                                    Wajib pilih dari daftar Master Wilayah (klik pilihan autocomplete).
+                                                </p>
 
                                                 <!-- DROPDOWN SUGGESTION AUTOCOMPLETE (BERJENJANG SESUAI LEVEL PREVIOUS) -->
                                                 <div
@@ -1579,14 +1811,22 @@
                         <span class="inline-block px-3 py-1 text-[11px] font-bold rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-100">Langkah 5</span>
                         <h2 class="text-xl font-bold text-slate-800 tracking-tight mt-1">Atur Honor &amp; Transport Pengawas</h2>
                         <p class="text-xs text-slate-500 mt-0.5">
-                            Saat disimpan, sistem otomatis menambahkan tahapan baru <strong>"Pengawasan - {{ $sub->nama }}"</strong> berisi daftar pengawas di bawah ini beserta honor &amp; transportnya.
+                            Saat disimpan, sistem otomatis menambahkan tahapan baru <strong>"Pengawasan"</strong> berisi daftar pengawas di bawah ini beserta honor &amp; transportnya.
                         </p>
                     </div>
 
-                    <div class="flex flex-wrap items-center gap-2 bg-slate-50 p-2.5 rounded-2xl border border-slate-200/80 text-xs">
-                        <span class="font-bold text-slate-600 text-[11px]">Set Honor Pengawas Serentak:</span>
-                        <input type="number" x-model.number="bulkPengawasHonor" placeholder="Rp" class="w-28 bg-white border border-slate-200 rounded-lg px-2.5 py-1 font-bold">
-                        <button type="button" @click="applyBulkPengawasHonor()" class="px-2.5 py-1 bg-slate-800 text-white font-semibold rounded-lg hover:bg-slate-900 transition cursor-pointer">Terapkan</button>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <div class="flex flex-wrap items-center gap-2 bg-slate-50 p-2.5 rounded-2xl border border-slate-200/80 text-xs">
+                            <span class="font-bold text-slate-600 text-[11px]">Set Volume &amp; Satuan Serentak:</span>
+                            <input type="number" x-model.number="bulkPengawasVolume" min="1" placeholder="Vol" class="w-16 bg-white border border-slate-200 rounded-lg px-2 py-1 font-bold text-center">
+                            <input type="text" x-model="bulkPengawasSatuan" placeholder="Satuan" class="w-24 bg-white border border-slate-200 rounded-lg px-2.5 py-1 font-semibold">
+                            <button type="button" @click="applyBulkPengawasVolumeSatuan()" class="px-2.5 py-1 bg-slate-800 text-white font-semibold rounded-lg hover:bg-slate-900 transition cursor-pointer">Terapkan</button>
+                        </div>
+                        <div x-show="pengawasPembayaran !== 'translok'" class="flex flex-wrap items-center gap-2 bg-slate-50 p-2.5 rounded-2xl border border-slate-200/80 text-xs">
+                            <span class="font-bold text-slate-600 text-[11px]">Set Honor Pengawas Serentak:</span>
+                            <input type="number" x-model.number="bulkPengawasHonor" placeholder="Rp" class="w-28 bg-white border border-slate-200 rounded-lg px-2.5 py-1 font-bold">
+                            <button type="button" @click="applyBulkPengawasHonor()" class="px-2.5 py-1 bg-slate-800 text-white font-semibold rounded-lg hover:bg-slate-900 transition cursor-pointer">Terapkan</button>
+                        </div>
                     </div>
                 </div>
 
@@ -1654,7 +1894,15 @@
                 <!-- Daftar Card Pengawas -->
                 <div class="space-y-4">
                     <template x-for="(pmlAssign, pIdx) in pengawasAssignments" :key="pmlAssign.user_id">
-                        <div class="p-5 rounded-2xl border border-indigo-200/80 bg-indigo-50/25 space-y-4 shadow-2xs">
+                        <div class="p-5 rounded-2xl border space-y-4 shadow-2xs"
+                             :class="hasCardError(pmlAssign.name, pIdx, true)
+                                ? 'bg-rose-50/75 border-rose-500 ring-2 ring-rose-300'
+                                : 'border-indigo-200/80 bg-indigo-50/25'">
+                            <div x-show="hasCardError(pmlAssign.name, pIdx, true)" x-cloak
+                                 class="p-2.5 rounded-xl bg-rose-100 border border-rose-300 text-rose-800 text-[11px] font-semibold flex items-start gap-2">
+                                <span class="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[10px] font-bold shrink-0">ERROR</span>
+                                <span x-text="getCardErrorText(pmlAssign.name, pIdx, true)"></span>
+                            </div>
                             <input type="hidden" :name="'pengawas_assignments[' + pIdx + '][user_id]'" :value="pmlAssign.user_id">
                             <input type="hidden" :name="'pengawas_assignments[' + pIdx + '][kecamatan_id]'" :value="pmlAssign.kecamatan_id">
                             <input type="hidden" :name="'pengawas_assignments[' + pIdx + '][wilayah_tugas]'" :value="(pmlAssign.selected_wilayahs || []).join(', ')">
@@ -1730,7 +1978,13 @@
                                 </div>
                                 <div>
                                     <label class="block font-semibold text-slate-700 mb-1">Honor / Satuan (Rp)</label>
-                                    <input type="number" :name="'pengawas_assignments[' + pIdx + '][honor_per_satuan]'" x-model.number="pmlAssign.honor_per_satuan" min="0" class="w-full border border-slate-200 rounded-xl px-3 py-2 bg-white font-bold text-emerald-700">
+                                    <input type="number" :name="'pengawas_assignments[' + pIdx + '][honor_per_satuan]'"
+                                           x-model.number="pmlAssign.honor_per_satuan"
+                                           :readonly="pengawasPembayaran === 'translok'"
+                                           min="0"
+                                           :class="pengawasPembayaran === 'translok' ? 'bg-slate-100 text-slate-400 cursor-not-allowed' : 'bg-white font-bold text-emerald-700'"
+                                           class="w-full border border-slate-200 rounded-xl px-3 py-2">
+                                    <span x-show="pengawasPembayaran === 'translok'" class="block text-[10px] text-amber-600 mt-0.5">Otomatis Rp 0 (Translok Saja)</span>
                                 </div>
                                 <div>
                                     <label class="block font-semibold text-slate-700 mb-1">Deadline</label>
@@ -2105,13 +2359,83 @@
             </div>
         </div>
     </div>
+
+    <!-- MODAL PILIH KANDIDAT PETUGAS / PENGAWAS (KEMIRIPAN >95% ATAU SARAN) -->
+    <div x-show="copasCandidateModal.open" x-cloak
+         class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 backdrop-blur-[2px] p-4">
+        <div class="bg-white rounded-3xl border border-slate-200/80 shadow-2xl w-full max-w-2xl overflow-hidden" x-transition>
+            <div class="px-6 py-4 bg-gradient-to-r from-amber-50/80 via-sky-50/60 to-white border-b border-slate-100 flex items-center justify-between gap-3">
+                <div>
+                    <span class="inline-block px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded-md bg-amber-100 text-amber-800">Pilih Profil Petugas</span>
+                    <h3 class="text-sm font-bold text-slate-800 mt-0.5">
+                        Kandidat untuk "<span x-text="copasCandidateModal.inputName"></span>"
+                    </h3>
+                </div>
+                <button type="button" @click="copasCandidateModal.open = false" class="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-xl cursor-pointer">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <div class="p-5 max-h-[65vh] overflow-y-auto space-y-3 text-xs">
+                <div class="sticky top-0 bg-white pb-2 border-b border-slate-100 space-y-1.5">
+                    <label class="block text-[11px] font-bold text-slate-700">Pencarian Autocomplete (Organik &amp; Mitra)</label>
+                    <input type="text"
+                           x-ref="copasSearchInput"
+                           x-model="copasCandidateModal.searchQuery"
+                           @input.debounce.250ms="searchCopasCandidates()"
+                           placeholder="Ketik nama, email, kecamatan, atau desa..."
+                           class="w-full border border-slate-300 rounded-xl px-3.5 py-2 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-200">
+                    <p x-show="copasCandidateModal.searching" class="text-[10px] text-sky-600 font-semibold">Mencari petugas...</p>
+                </div>
+
+                <div x-show="!copasCandidateModal.searching && (!copasCandidateModal.candidates || copasCandidateModal.candidates.length === 0)"
+                     class="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-center text-slate-500">
+                    Ketik nama, email, kecamatan, atau desa pada kotak pencarian di atas untuk menemukan petugas/mitra.
+                </div>
+
+                <template x-for="cand in copasCandidateModal.candidates" :key="'cand-' + cand.id">
+                    <div class="p-4 rounded-2xl border border-slate-200 hover:border-sky-300 hover:bg-sky-50/30 transition flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                        <div class="space-y-1">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="font-bold text-slate-800 text-sm" x-text="cand.name"></span>
+                                <span class="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase"
+                                    :class="cand.tipe === 'mitra' ? 'bg-sky-100 text-sky-800' : 'bg-emerald-100 text-emerald-800'"
+                                    x-text="cand.tipe"></span>
+                                <span x-show="cand.similarity !== undefined" class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-indigo-50 text-indigo-700"
+                                    x-text="'Kemiripan ' + cand.similarity + '%'"></span>
+                            </div>
+                            <p class="text-[11px] text-slate-600">
+                                Email: <span class="font-mono font-semibold" x-text="cand.email"></span>
+                                &bull; Kec: <strong x-text="cand.kecamatan_nama || '-'"></strong>
+                                &bull; Desa: <strong x-text="cand.desa_nama || '-'"></strong>
+                            </p>
+                            <p class="text-[11px] text-slate-400">
+                                Tim: <span x-text="cand.tim_kerja_nama || '-'"></span> &bull; NIP: <span x-text="cand.nip || '-'"></span> &bull; SOBAT ID: <span x-text="cand.sobat_id || '-'"></span>
+                            </p>
+                        </div>
+                        <button type="button" @click="selectCopasCandidate(cand)"
+                            class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs cursor-pointer shrink-0">
+                            Pilih Petugas Ini
+                        </button>
+                    </div>
+                </template>
+            </div>
+        </div>
+    </div>
 </div>
 
 <script>
 function penugasanWizard() {
     return {
         step: 1,
-        metode: 'manual', // 'manual' | 'excel'
+        metode: 'manual', // 'manual' | 'copas' | 'excel'
+        draftStorageKey: 'optima_wizard_draft_{{ $sub->id }}',
+        hasServerError: @json((bool) (session('error') || $errors->any())),
+        serverErrorMessages: @json(array_values(array_filter(array_merge([session('error')], $errors->all())))),
+        copasPasteText: '',
+        copasRows: [{ nama_pendata: '', nama_pengawas: '', id_wilayah: '', pendata_check: null, pengawas_check: null, wilayah_check: null }],
+        copasChecking: false,
+        copasChecked: false,
+        copasCandidateModal: { open: false, rowIdx: 0, field: 'pendata', inputName: '', searchQuery: '', searching: false, candidates: [] },
         levelWilayah: '{{ $sub->level_wilayah ?: "kecamatan" }}',
         adaPengawas: {{ $sub->ada_pengawas ? 'true' : 'false' }},
         petugasList: [],
@@ -2126,6 +2450,8 @@ function penugasanWizard() {
         isLoading: false,
         bulkVolume: 1,
         bulkPengawasId: '',
+        bulkPengawasVolume: 1,
+        bulkPengawasSatuan: 'Dokumen',
         bulkPengawasHonor: {{ (float) ($sub->honor_per_satuan ?: 0) }},
         pengawasCandidatesList: @json($pengawasCandidates),
         pengawasAssignments: [],
@@ -2787,13 +3113,52 @@ function penugasanWizard() {
         },
 
         applyBulkPengawasHonor() {
+            if (this.pengawasPembayaran === 'translok') return;
             const h = Number(this.bulkPengawasHonor) || 0;
             this.pengawasAssignments.forEach(p => {
                 p.honor_per_satuan = h;
             });
         },
 
+        applyBulkPengawasVolumeSatuan() {
+            const v = Math.max(1, Number(this.bulkPengawasVolume) || 1);
+            const s = (this.bulkPengawasSatuan || '').trim();
+            this.pengawasAssignments.forEach(p => {
+                p.target_volume = v;
+                if (s !== '') {
+                    p.satuan_volume = s;
+                }
+            });
+        },
+
+        validateAllWilayah() {
+            if (!this.assignments || this.assignments.length === 0) {
+                alert('Belum ada petugas yang dialokasikan.');
+                return false;
+            }
+            const invalidVolUsers = [];
+            const invalidUsers = [];
+            (this.assignments || []).forEach(assign => {
+                if (!assign.target_volume || Number(assign.target_volume) < 1) {
+                    invalidVolUsers.push(assign.petugas?.name || assign.name || 'Petugas');
+                }
+                if (assign.wilayah_invalid && assign.wilayah_invalid.some(Boolean)) {
+                    invalidUsers.push(assign.petugas?.name || assign.name || 'Petugas');
+                }
+            });
+            if (invalidVolUsers.length > 0) {
+                alert('Target volume minimal 1 pada petugas:\n- ' + invalidVolUsers.join('\n- '));
+                return false;
+            }
+            if (invalidUsers.length > 0) {
+                alert('Wilayah tugas wajib dipilih dari daftar Master Wilayah (tidak boleh diketik bebas) pada petugas:\n- ' + invalidUsers.join('\n- '));
+                return false;
+            }
+            return true;
+        },
+
         proceedToStep5() {
+            if (!this.validateAllWilayah()) return;
             // Kumpulkan pengawas unik yang dipilih pada Langkah 4
             const grouped = new Map();
             this.assignments.forEach(a => {
@@ -2803,6 +3168,7 @@ function penugasanWizard() {
                     grouped.set(pid, {
                         petugasNames: [],
                         wilayahs: [],
+                        satuanVolume: a.satuan_volume || 'Dokumen',
                     });
                 }
                 const g = grouped.get(pid);
@@ -2841,11 +3207,11 @@ function penugasanWizard() {
                         selected_wilayahs: [...uniqueWilayahArr],
                         wilayah_tugas: uniqueWilayahs,
                         target_volume: info.petugasNames.length || 1,
-                        satuan_volume: 'Petugas',
+                        satuan_volume: info.satuanVolume || this.assignments[0]?.satuan_volume || 'Dokumen',
                         estimasi_jam_per_satuan: this.defaultEstimasiJam,
                         honor_per_satuan: this.defaultHonorSatuan,
                         deadline_tugas: this.defaultDeadline,
-                        dapat_transport: false,
+                        dapat_transport: this.pengawasPembayaran !== 'honor',
                         jumlah_hari_transport: 1,
                         jenis_perjalanan: 'dalam_kab',
                         asal_kec_id: this.defaultWonosoboId,
@@ -2863,7 +3229,9 @@ function penugasanWizard() {
 
             this.pengawasAssignments = nextList;
             this.selectedPmlTranslokUserIds = nextList.map(p => String(p.user_id));
+            this.bulkPengawasSatuan = nextList[0]?.satuan_volume || this.assignments[0]?.satuan_volume || 'Dokumen';
             this.step = 5;
+            this.saveWizardDraft();
             this.$nextTick(() => { lucide.createIcons(); });
         },
 
@@ -3013,6 +3381,401 @@ function penugasanWizard() {
                 persen: persen,
                 is_aman: total <= limit,
             };
+        },
+
+        parseCopasPaste() {
+            const raw = (this.copasPasteText || '').trim();
+            if (!raw) return;
+            const lines = raw.split(/\r?\n/).map(l => l.trimEnd()).filter(Boolean);
+            const parsed = lines.map(line => {
+                const cols = line.split('\t');
+                return {
+                    nama_pendata: (cols[0] || '').trim(),
+                    nama_pengawas: (cols[1] || '').trim(),
+                    id_wilayah: (cols[2] || '').trim(),
+                    pendata_check: null,
+                    pengawas_check: null,
+                    wilayah_check: null,
+                };
+            });
+            if (parsed.length > 0) {
+                this.copasRows = parsed;
+                this.copasChecked = false;
+                this.$nextTick(() => lucide.createIcons());
+            }
+        },
+
+        addCopasRow() {
+            this.copasRows.push({ nama_pendata: '', nama_pengawas: '', id_wilayah: '', pendata_check: null, pengawas_check: null, wilayah_check: null });
+            this.copasChecked = false;
+        },
+
+        removeCopasRow(idx) {
+            if (this.copasRows.length > 1) {
+                this.copasRows.splice(idx, 1);
+            }
+        },
+
+        clearCopasRows() {
+            this.copasPasteText = '';
+            this.copasRows = [{ nama_pendata: '', nama_pengawas: '', id_wilayah: '', pendata_check: null, pengawas_check: null, wilayah_check: null }];
+            this.copasChecked = false;
+        },
+
+        async checkCopasRows() {
+            const payload = this.copasRows.map(r => ({
+                nama_pendata: r.nama_pendata || '',
+                nama_pengawas: r.nama_pengawas || '',
+                id_wilayah: r.id_wilayah || '',
+            }));
+            this.copasChecking = true;
+            try {
+                const res = await fetch(@json(route('penugasan.wizard.copas_check', $sub)), {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
+                    },
+                    body: JSON.stringify({ rows: payload }),
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) {
+                    throw new Error(data.message || 'Gagal memeriksa data.');
+                }
+                (data.results || []).forEach((r, idx) => {
+                    if (!this.copasRows[idx]) return;
+                    const row = this.copasRows[idx];
+                    if (!(row.pendata_locked && row.pendata_check?.selected)) {
+                        row.pendata_check = r.pendata;
+                    }
+                    if (!(row.pengawas_locked && row.pengawas_check?.selected)) {
+                        row.pengawas_check = r.pengawas;
+                    }
+                    row.wilayah_check = r.wilayah;
+                });
+                this.copasChecked = true;
+            } catch (e) {
+                alert(e.message || 'Terjadi kesalahan saat memeriksa nama & ID wilayah.');
+            } finally {
+                this.copasChecking = false;
+            }
+        },
+
+        openCopasCandidateModal(rowIdx, field) {
+            const row = this.copasRows[rowIdx];
+            if (!row) return;
+            const check = field === 'pendata' ? row.pendata_check : row.pengawas_check;
+            const initialName = field === 'pendata' ? (row.nama_pendata || '') : (row.nama_pengawas || '');
+            const existingCandidates = (check && Array.isArray(check.candidates)) ? check.candidates : [];
+            this.copasCandidateModal = {
+                open: true,
+                rowIdx,
+                field,
+                inputName: initialName,
+                searchQuery: existingCandidates.length === 0 ? initialName : '',
+                searching: false,
+                candidates: existingCandidates,
+            };
+            if (existingCandidates.length === 0) {
+                this.searchCopasCandidates();
+            }
+            this.$nextTick(() => {
+                this.$refs.copasSearchInput?.focus();
+                lucide.createIcons();
+            });
+        },
+
+        async searchCopasCandidates() {
+            const q = (this.copasCandidateModal.searchQuery || '').trim();
+            this.copasCandidateModal.searching = true;
+            try {
+                const url = @json(route('penugasan.wizard.copas_search', $sub)) + '?q=' + encodeURIComponent(q);
+                const res = await fetch(url, { headers: { 'Accept': 'application/json' } });
+                const data = await res.json();
+                if (res.ok && data.ok) {
+                    this.copasCandidateModal.candidates = data.users || [];
+                }
+            } catch (e) {
+                console.error('Gagal mencari petugas:', e);
+            } finally {
+                this.copasCandidateModal.searching = false;
+            }
+        },
+
+        init() {
+            if (this.hasServerError) {
+                try {
+                    const raw = localStorage.getItem(this.draftStorageKey);
+                    if (raw) {
+                        const d = JSON.parse(raw);
+                        if (d && typeof d === 'object') {
+                            if (d.step !== undefined) this.step = d.step;
+                            if (d.metode !== undefined) this.metode = d.metode;
+                            if (d.copasPasteText !== undefined) this.copasPasteText = d.copasPasteText;
+                            if (Array.isArray(d.copasRows) && d.copasRows.length > 0) this.copasRows = d.copasRows;
+                            if (d.copasChecked !== undefined) this.copasChecked = d.copasChecked;
+                            if (d.levelWilayah !== undefined) this.levelWilayah = d.levelWilayah;
+                            if (d.adaPengawas !== undefined) this.adaPengawas = d.adaPengawas;
+                            if (d.alokasiMode !== undefined) this.alokasiMode = d.alokasiMode;
+                            if (d.wilayahConfirmed !== undefined) this.wilayahConfirmed = d.wilayahConfirmed;
+                            if (d.metodeConfirmed !== undefined) this.metodeConfirmed = d.metodeConfirmed;
+                            if (d.pembayaranConfirmed !== undefined) this.pembayaranConfirmed = d.pembayaranConfirmed;
+                            if (d.metodePembayaran !== undefined) this.metodePembayaran = d.metodePembayaran;
+                            if (d.pengawasPembayaran !== undefined) this.pengawasPembayaran = d.pengawasPembayaran;
+                            if (d.pengawasMode !== undefined) this.pengawasMode = d.pengawasMode;
+                            if (Array.isArray(d.selectedPetugasIds)) this.selectedPetugasIds = d.selectedPetugasIds;
+                            if (d.selectedPetugasMap && typeof d.selectedPetugasMap === 'object') this.selectedPetugasMap = d.selectedPetugasMap;
+                            if (Array.isArray(d.assignments)) this.assignments = d.assignments;
+                            if (Array.isArray(d.pengawasAssignments)) this.pengawasAssignments = d.pengawasAssignments;
+                            if (this.assignments.length > 0 && (this.step === 'copas' || this.step === 1)) {
+                                const isPmlErr = this.serverErrorMessages.some(m => String(m).toLowerCase().includes('pengawas'));
+                                this.step = (isPmlErr && this.pengawasAssignments.length > 0) ? 5 : 3;
+                            }
+                        }
+                    }
+                } catch (e) {
+                    console.error('Gagal memulihkan draft wizard:', e);
+                }
+            } else {
+                try { localStorage.removeItem(this.draftStorageKey); } catch (e) {}
+            }
+            this.$nextTick(() => lucide.createIcons());
+        },
+
+        saveWizardDraft() {
+            try {
+                const compactCopasRows = (this.copasRows || []).map(r => ({
+                    nama_pendata: r.nama_pendata || '',
+                    nama_pengawas: r.nama_pengawas || '',
+                    id_wilayah: r.id_wilayah || '',
+                    pendata_locked: !!r.pendata_locked,
+                    pengawas_locked: !!r.pengawas_locked,
+                    pendata_check: r.pendata_check ? {
+                        status: r.pendata_check.status,
+                        selected: r.pendata_check.selected || null,
+                        candidates: r.pendata_check.selected ? [r.pendata_check.selected] : [],
+                        message: r.pendata_check.message || '',
+                    } : null,
+                    pengawas_check: r.pengawas_check ? {
+                        status: r.pengawas_check.status,
+                        selected: r.pengawas_check.selected || null,
+                        candidates: r.pengawas_check.selected ? [r.pengawas_check.selected] : [],
+                        message: r.pengawas_check.message || '',
+                    } : null,
+                    wilayah_check: r.wilayah_check || null,
+                }));
+
+                const payload = {
+                    step: this.step,
+                    metode: this.metode,
+                    copasPasteText: this.copasPasteText,
+                    copasRows: compactCopasRows,
+                    copasChecked: this.copasChecked,
+                    levelWilayah: this.levelWilayah,
+                    adaPengawas: this.adaPengawas,
+                    alokasiMode: this.alokasiMode,
+                    wilayahConfirmed: this.wilayahConfirmed,
+                    metodeConfirmed: this.metodeConfirmed,
+                    pembayaranConfirmed: this.pembayaranConfirmed,
+                    metodePembayaran: this.metodePembayaran,
+                    pengawasPembayaran: this.pengawasPembayaran,
+                    pengawasMode: this.pengawasMode,
+                    selectedPetugasIds: this.selectedPetugasIds,
+                    selectedPetugasMap: this.selectedPetugasMap,
+                    assignments: this.assignments,
+                    pengawasAssignments: this.pengawasAssignments,
+                };
+                localStorage.setItem(this.draftStorageKey, JSON.stringify(payload));
+            } catch (e) {
+                console.error('Gagal menyimpan draft wizard:', e);
+            }
+        },
+
+        prepareJsonPayload() {
+            if (this.$refs.assignmentsJsonInput) {
+                const cleanAssignments = (this.assignments || []).map(a => ({
+                    user_id: a.user_id,
+                    pengawas_id: a.pengawas_id || null,
+                    kecamatan_id: a.kecamatan_id || null,
+                    jenis_perjalanan: a.jenis_perjalanan || 'dalam_kab',
+                    asal_perjalanan: a.asal_perjalanan || 'Kecamatan Wonosobo',
+                    tujuan_luar_kab: a.tujuan_luar_kab || null,
+                    rute_transport: Array.isArray(a.rute_tujuan_ids) ? a.rute_tujuan_ids.filter(Boolean) : [],
+                    wilayah_tugas: Array.isArray(a.wilayah_tugas) ? a.wilayah_tugas.filter(w => String(w || '').trim() !== '') : [],
+                    target_volume: Math.max(1, Number(a.target_volume) || 1),
+                    satuan_volume: a.satuan_volume || 'Dokumen',
+                    estimasi_jam_per_satuan: Number(a.estimasi_jam_per_satuan) || 1,
+                    honor_per_satuan: Number(a.honor_per_satuan) || 0,
+                    deadline_tugas: a.deadline_tugas || null,
+                    dapat_transport: a.dapat_transport ? 1 : 0,
+                    jumlah_hari_transport: Math.max(1, Number(a.jumlah_hari_transport) || 1),
+                    tgl_tugas_transport: a.tgl_tugas_transport || '',
+                    nominal_transport: Number(a.nominal_transport) || 0,
+                }));
+                this.$refs.assignmentsJsonInput.value = JSON.stringify(cleanAssignments);
+            }
+            if (this.$refs.pengawasAssignmentsJsonInput) {
+                const cleanPengawas = (this.pengawasAssignments || []).map(p => ({
+                    user_id: p.user_id,
+                    kecamatan_id: p.kecamatan_id || null,
+                    target_volume: Math.max(1, Number(p.target_volume) || 1),
+                    satuan_volume: p.satuan_volume || 'Dokumen',
+                    estimasi_jam_per_satuan: Number(p.estimasi_jam_per_satuan) || 1,
+                    honor_per_satuan: Number(p.honor_per_satuan) || 0,
+                    deadline_tugas: p.deadline_tugas || null,
+                    wilayah_tugas: Array.isArray(p.selected_wilayahs) ? p.selected_wilayahs.join(', ') : (p.wilayah_tugas || ''),
+                    dapat_transport: p.dapat_transport ? 1 : 0,
+                    jumlah_hari_transport: Math.max(1, Number(p.jumlah_hari_transport) || 1),
+                    jenis_perjalanan: p.jenis_perjalanan || 'dalam_kab',
+                    asal_perjalanan: p.asal_perjalanan || 'Kecamatan Wonosobo',
+                    tujuan_luar_kab: p.tujuan_luar_kab || null,
+                    rute_transport: Array.isArray(p.rute_tujuan_ids) ? p.rute_tujuan_ids.filter(Boolean) : [],
+                    tgl_tugas_transport: p.tgl_tugas_transport || '',
+                    nominal_transport: Number(p.nominal_transport) || 0,
+                }));
+                this.$refs.pengawasAssignmentsJsonInput.value = JSON.stringify(cleanPengawas);
+            }
+        },
+
+        getCardErrors(name, index, isPengawas = false) {
+            if (!this.serverErrorMessages || this.serverErrorMessages.length === 0) return [];
+            const needleName = (name || '').trim().toLowerCase();
+            const prefix = isPengawas ? `pengawas_assignments.${index}.` : `assignments.${index}.`;
+            return this.serverErrorMessages.filter(msg => {
+                const lm = String(msg || '').toLowerCase();
+                if (needleName !== '' && lm.includes(needleName)) return true;
+                if (lm.includes(prefix)) return true;
+                return false;
+            });
+        },
+
+        hasCardError(name, index, isPengawas = false) {
+            return this.getCardErrors(name, index, isPengawas).length > 0;
+        },
+
+        getCardErrorText(name, index, isPengawas = false) {
+            return this.getCardErrors(name, index, isPengawas).join(' • ');
+        },
+
+        selectCopasCandidate(cand) {
+            const { rowIdx, field } = this.copasCandidateModal;
+            const row = this.copasRows[rowIdx];
+            if (!row) return;
+            if (field === 'pendata') {
+                row.nama_pendata = cand.name;
+                row.pendata_locked = true;
+                row.pendata_check = {
+                    status: 'matched',
+                    selected: cand,
+                    candidates: [cand],
+                    message: cand.similarity !== undefined ? ('Dipilih manual (' + cand.similarity + '%)') : 'Dipilih manual',
+                };
+            } else {
+                row.nama_pengawas = cand.name;
+                row.pengawas_locked = true;
+                row.pengawas_check = {
+                    status: 'matched',
+                    selected: cand,
+                    candidates: [cand],
+                    message: cand.similarity !== undefined ? ('Dipilih manual (' + cand.similarity + '%)') : 'Dipilih manual',
+                };
+            }
+            this.copasCandidateModal.open = false;
+        },
+
+        canApplyCopas() {
+            if (!this.copasChecked || this.copasRows.length === 0) return false;
+            return this.copasRows.every(r => {
+                const pOk = r.pendata_check && r.pendata_check.status === 'matched' && r.pendata_check.selected;
+                const wOk = r.wilayah_check && r.wilayah_check.valid;
+                const gOk = !r.pengawas_check || r.pengawas_check.status === 'empty' || (r.pengawas_check.status === 'matched' && r.pengawas_check.selected);
+                return pOk && wOk && gOk;
+            });
+        },
+
+        applyCopasToAssignments() {
+            if (!this.canApplyCopas()) return;
+
+            // Deteksi level wilayah dari baris pertama yang valid
+            const detectedLevel = this.copasRows[0]?.wilayah_check?.level || this.levelWilayah || 'kecamatan';
+            this.levelWilayah = detectedLevel;
+
+            const grouped = new Map();
+            let hasAnyPengawas = false;
+
+            this.copasRows.forEach(r => {
+                const p = r.pendata_check.selected;
+                const g = r.pengawas_check?.selected || null;
+                const w = r.wilayah_check;
+                if (g) hasAnyPengawas = true;
+
+                const uid = Number(p.id);
+                if (!grouped.has(uid)) {
+                    grouped.set(uid, {
+                        petugas: p,
+                        pengawas_id: g ? String(g.id) : '',
+                        kecamatan_id: w.kecamatan_id || p.kecamatan_id || '',
+                        wilayahs: [],
+                    });
+                }
+                const entry = grouped.get(uid);
+                if (w.label && !entry.wilayahs.includes(w.label)) {
+                    entry.wilayahs.push(w.label);
+                }
+                if (!entry.pengawas_id && g) {
+                    entry.pengawas_id = String(g.id);
+                }
+            });
+
+            this.adaPengawas = hasAnyPengawas;
+            this.wilayahConfirmed = true;
+            this.metodeConfirmed = true;
+            this.pembayaranConfirmed = true;
+            this.alokasiMode = 'manual';
+            this.pengawasMode = 'manual';
+
+            const nextAssignments = [];
+            const nextSelectedIds = [];
+            const nextSelectedMap = {};
+
+            grouped.forEach((entry, uid) => {
+                nextSelectedIds.push(uid);
+                nextSelectedMap[uid] = entry.petugas;
+                nextAssignments.push({
+                    user_id: uid,
+                    petugas: {
+                        ...entry.petugas,
+                        workload: { total_jam: 0, total_honor: 0 },
+                    },
+                    pengawas_id: entry.pengawas_id,
+                    kecamatan_id: entry.kecamatan_id,
+                    wilayah_tugas: entry.wilayahs.length > 0 ? entry.wilayahs : [''],
+                    target_volume: Math.max(1, entry.wilayahs.length),
+                    satuan_volume: 'Dokumen',
+                    estimasi_jam_per_satuan: this.defaultEstimasiJam,
+                    honor_per_satuan: this.defaultHonorSatuan,
+                    deadline_tugas: this.defaultDeadline,
+                    dapat_transport: false,
+                    jumlah_hari_transport: 1,
+                    jenis_perjalanan: 'dalam_kab',
+                    asal_kec_id: this.defaultWonosoboId,
+                    asal_perjalanan: 'Kecamatan Wonosobo',
+                    tujuan_luar_kab: '',
+                    rute_tujuan_ids: [entry.kecamatan_id ? String(entry.kecamatan_id) : ''],
+                    rute_summary: '',
+                    rute_raw_total: 0,
+                    tgl_tugas_transport: '',
+                    nominal_transport: 150000,
+                });
+            });
+
+            this.selectedPetugasIds = nextSelectedIds;
+            this.selectedPetugasMap = nextSelectedMap;
+            this.assignments = nextAssignments;
+            this.step = 3;
+            this.saveWizardDraft();
+            this.$nextTick(() => lucide.createIcons());
         }
     }
 }

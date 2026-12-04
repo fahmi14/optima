@@ -6,18 +6,22 @@ use App\Http\Controllers\Auth\ResetPasswordController;
 use App\Http\Controllers\ChatController;
 use App\Http\Controllers\DaftarPekerjaanController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\HariLiburController;
 use App\Http\Controllers\KalenderController;
 use App\Http\Controllers\KecamatanController;
+use App\Http\Controllers\LandasanController;
 use App\Http\Controllers\MasterWilayahController;
 use App\Http\Controllers\KegiatanController;
 use App\Http\Controllers\MasterTransportController;
 use App\Http\Controllers\MatriksAlokasiController;
 use App\Http\Controllers\MitraController;
+use App\Http\Controllers\NoSuratController;
 use App\Http\Controllers\PegawaiController;
 use App\Http\Controllers\PengaturanController;
 use App\Http\Controllers\PenugasanController;
 use App\Http\Controllers\PenugasanWizardController;
 use App\Http\Controllers\RencanaKegiatanController;
+use App\Http\Controllers\SuratController;
 use App\Http\Controllers\TimKerjaController;
 use App\Http\Controllers\TransportController;
 use App\Http\Controllers\TugasSayaController;
@@ -165,6 +169,8 @@ Route::middleware('auth')->group(function () {
         Route::post('/sub/{sub}/wizard/alokasi-import', [PenugasanWizardController::class, 'importAlokasi'])->name('penugasan.wizard.alokasi_import');
         Route::get('/sub/{sub}/wizard/pengawas-template', [PenugasanWizardController::class, 'downloadPengawasTemplate'])->name('penugasan.wizard.pengawas_template');
         Route::post('/sub/{sub}/wizard/pengawas-import', [PenugasanWizardController::class, 'importPengawas'])->name('penugasan.wizard.pengawas_import');
+        Route::post('/sub/{sub}/wizard/copas-check', [PenugasanWizardController::class, 'checkCopas'])->name('penugasan.wizard.copas_check');
+        Route::get('/sub/{sub}/wizard/copas-search', [PenugasanWizardController::class, 'searchCopasUsers'])->name('penugasan.wizard.copas_search');
         Route::post('/sub/{sub}/penugasan', [PenugasanController::class, 'store'])->name('penugasan.store');
         Route::put('/penugasan/{penugasan}', [PenugasanController::class, 'update'])->name('penugasan.update');
         Route::post('/penugasan/{penugasan}/verify', [PenugasanController::class, 'verify'])->name('penugasan.verify');
@@ -186,5 +192,44 @@ Route::middleware('auth')->group(function () {
 
     Route::middleware('role:admin,katim,keuangan')->group(function () {
         Route::post('/transport/{alokasi}/status', [TransportController::class, 'updateStatus'])->name('transport.status');
+    });
+
+    // Administrasi -> No Surat (Internal Pegawai / Tim / Admin / Keuangan / Pimpinan)
+    Route::middleware('role:admin,katim,keuangan,organik,pimpinan')->prefix('administrasi')->name('administrasi.')->group(function () {
+        Route::get('/no-surat', [NoSuratController::class, 'index'])->name('no-surat.index');
+        Route::get('/no-surat/quota-check', [NoSuratController::class, 'quotaCheck'])->name('no-surat.quota-check');
+        Route::get('/no-surat/kode-arsip', [NoSuratController::class, 'searchKodeArsip'])->name('no-surat.kode-arsip');
+        Route::post('/no-surat', [NoSuratController::class, 'store'])->name('no-surat.store');
+        Route::post('/no-surat/quick-generate', [NoSuratController::class, 'quickGenerate'])->name('no-surat.quick-generate');
+        Route::put('/no-surat/{noSurat}', [NoSuratController::class, 'update'])->name('no-surat.update');
+        Route::delete('/no-surat/{noSurat}', [NoSuratController::class, 'destroy'])->name('no-surat.destroy');
+        Route::post('/no-surat/quota', [NoSuratController::class, 'updateQuota'])->middleware('role:admin')->name('no-surat.quota');
+
+        // Landasan Hukum per Tahun
+        Route::get('/landasan', [LandasanController::class, 'index'])->name('landasan.index');
+        Route::post('/landasan', [LandasanController::class, 'store'])->name('landasan.store');
+        Route::post('/landasan/copy-prev', [LandasanController::class, 'copyFromPrev'])->name('landasan.copy-prev');
+
+        // Surat (Yajra DataTables & Generator SK Word/PDF)
+        Route::get('/surat', [SuratController::class, 'index'])->name('surat.index');
+        Route::get('/surat/data', [SuratController::class, 'data'])->name('surat.data');
+        Route::post('/surat/sk/generate-no', [SuratController::class, 'generateNoSk'])->name('surat.sk.generate-no');
+        Route::post('/surat/sk', [SuratController::class, 'saveSk'])->name('surat.sk.save');
+        Route::post('/surat/sk/{dokumenSk}/sync', [SuratController::class, 'syncSk'])->name('surat.sk.sync');
+        Route::get('/surat/sk/{dokumenSk}/word', [SuratController::class, 'exportSkWord'])->name('surat.sk.word');
+        Route::get('/surat/sk/{dokumenSk}/pdf', [SuratController::class, 'exportSkPdf'])->name('surat.sk.pdf');
+
+        // Dokumen Pendukung (KAK, Template Fasih, Nota Dinas, Daftar Hadir)
+        Route::get('/pendukung', [SuratController::class, 'pendukung'])->name('pendukung.index');
+        Route::get('/pendukung/data', [SuratController::class, 'pendukungData'])->name('pendukung.data');
+        Route::get('/pendukung/{sub}/fasih', [SuratController::class, 'exportTemplateFasih'])->name('pendukung.fasih.export');
+    });
+
+    // Master Hari Libur & Tanggal Merah (Admin)
+    Route::middleware('role:admin')->group(function () {
+        Route::get('/master/hari-libur', [HariLiburController::class, 'index'])->name('hari-libur.index');
+        Route::post('/master/hari-libur', [HariLiburController::class, 'store'])->name('hari-libur.store');
+        Route::put('/master/hari-libur/{hariLibur}', [HariLiburController::class, 'update'])->name('hari-libur.update');
+        Route::delete('/master/hari-libur/{hariLibur}', [HariLiburController::class, 'destroy'])->name('hari-libur.destroy');
     });
 });

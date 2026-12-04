@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class SubKegiatan extends Model
 {
@@ -52,5 +53,10 @@ class SubKegiatan extends Model
     public function penugasans(): HasMany
     {
         return $this->hasMany(Penugasan::class, 'sub_kegiatan_id');
+    }
+
+    public function dokumenSk(): HasOne
+    {
+        return $this->hasOne(DokumenSk::class, 'sub_kegiatan_id');
     }
 }

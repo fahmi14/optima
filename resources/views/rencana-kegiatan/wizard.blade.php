@@ -318,7 +318,7 @@
             <div class="grid grid-cols-1 md:grid-cols-12 gap-5">
                 <div class="md:col-span-6">
                     <label for="nama_kegiatan" class="block text-xs font-semibold text-slate-700 mb-2">
-                        Nama Kegiatan <span class="text-rose-500">*</span>
+                        Nama Alias Kegiatan (Singkatan) <span class="text-rose-500">*</span>
                     </label>
                     <input id="nama_kegiatan" type="text" name="nama_kegiatan" x-model="namaKegiatan" required
                         placeholder="Contoh: Pendataan Sakernas Agustus"
