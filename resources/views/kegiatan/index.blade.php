@@ -72,6 +72,7 @@
                     'id' => $master->id,
                     'tim_kerja_id' => $master->tim_kerja_id,
                     'nama' => $master->nama,
+                    'nama_lengkap' => $master->nama_lengkap,
                     'tahun' => $master->tahun,
                     'deskripsi' => $master->deskripsi,
                 ];
@@ -139,6 +140,9 @@
                                     <span class="px-2.5 py-0.5 text-[11px] font-semibold rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/80">{{ $master->timKerja?->nama }}</span>
                                     <span class="px-2.5 py-0.5 text-[11px] font-medium rounded-full bg-sky-50 text-sky-700 border border-sky-200/70">{{ $master->periodes->count() }} periode</span>
                                 </div>
+                                @if($master->nama_lengkap)
+                                    <p class="text-xs font-medium text-slate-600 leading-relaxed">{{ $master->nama_lengkap }}</p>
+                                @endif
                                 @if($master->deskripsi)
                                     <p class="text-xs text-slate-500 leading-relaxed">{{ $master->deskripsi }}</p>
                                 @endif
@@ -412,8 +416,12 @@
                     </div>
                 </div>
                 <div>
-                    <label class="block font-semibold text-slate-700 mb-1.5">Nama Lengkap Kegiatan</label>
-                    <textarea name="deskripsi" rows="2" placeholder="Contoh: Survei Sosial Ekonomi Nasional Tahun 2026" class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5"></textarea>
+                    <label class="block font-semibold text-slate-700 mb-1.5">Nama Lengkap Kegiatan <span class="text-[10px] font-normal text-slate-400">(Opsional)</span></label>
+                    <input type="text" name="nama_lengkap" placeholder="Contoh: Survei Sosial Ekonomi Nasional Tahun 2026" class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5">
+                </div>
+                <div>
+                    <label class="block font-semibold text-slate-700 mb-1.5">Deskripsi / Catatan <span class="text-[10px] font-normal text-slate-400">(Opsional)</span></label>
+                    <textarea name="deskripsi" rows="2" placeholder="Catatan tambahan kegiatan..." class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5"></textarea>
                 </div>
                 <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
                     <button type="button" @click="openMaster = false" class="px-4 py-2.5 rounded-xl border border-slate-200 font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer">Batal</button>
@@ -455,8 +463,12 @@
                     </div>
                 </div>
                 <div>
-                    <label class="block font-semibold text-slate-700 mb-1.5">Nama Lengkap Kegiatan</label>
-                    <textarea name="deskripsi" x-model="editMaster.deskripsi" rows="2" placeholder="Contoh: Survei Sosial Ekonomi Nasional Tahun 2026" class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5"></textarea>
+                    <label class="block font-semibold text-slate-700 mb-1.5">Nama Lengkap Kegiatan <span class="text-[10px] font-normal text-slate-400">(Opsional)</span></label>
+                    <input type="text" name="nama_lengkap" x-model="editMaster.nama_lengkap" placeholder="Contoh: Survei Sosial Ekonomi Nasional Tahun 2026" class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5">
+                </div>
+                <div>
+                    <label class="block font-semibold text-slate-700 mb-1.5">Deskripsi / Catatan <span class="text-[10px] font-normal text-slate-400">(Opsional)</span></label>
+                    <textarea name="deskripsi" x-model="editMaster.deskripsi" rows="2" placeholder="Catatan tambahan kegiatan..." class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5"></textarea>
                 </div>
                 <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
                     <button type="button" @click="editMaster = null" class="px-4 py-2.5 rounded-xl border border-slate-200 font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer">Batal</button>
@@ -513,7 +525,7 @@
                     <div class="flex items-center justify-between gap-2">
                         <span class="font-bold text-emerald-900">Link Pagu Honor ke POK? <span class="text-[10px] font-normal text-emerald-700">(Selain O-K)</span></span>
                         <div class="flex items-center gap-1.5">
-                            <button type="button" @click="addPeriodePok.linkHonor = false; addPeriodePok.pok_item_id = null; addPeriodePok.selectedHonor = null;"
+                            <button type="button" @click="addPeriodePok.linkHonor = false; addPeriodePok.pok_item_id = null; addPeriodePok.selectedHonors = []; addPeriodePok.pagu_honor = 0;"
                                 :class="!addPeriodePok.linkHonor ? 'bg-slate-800 text-white' : 'bg-white text-slate-600 border border-slate-200'"
                                 class="px-2.5 py-1 rounded-lg text-[10px] font-bold cursor-pointer">Tidak</button>
                             <button type="button" @click="addPeriodePok.linkHonor = true; searchPokByCategory('honor');"
@@ -522,26 +534,33 @@
                         </div>
                     </div>
                     <div x-show="addPeriodePok.linkHonor" x-cloak class="space-y-2">
-                        <div x-show="addPeriodePok.selectedHonor" class="p-3 rounded-xl bg-white border border-emerald-300 text-xs space-y-1">
-                            <div class="flex items-center justify-between gap-2">
-                                <span class="font-bold text-emerald-900" x-text="addPeriodePok.selectedHonor?.uraian"></span>
-                                <button type="button" @click="addPeriodePok.selectedHonor = null; addPeriodePok.pok_item_id = null; searchPokByCategory('honor');" class="text-[11px] text-rose-500 font-bold cursor-pointer">Ganti</button>
+                        <template x-if="addPeriodePok.selectedHonors.length > 0">
+                            <div class="space-y-1.5">
+                                <template x-for="(sel, sIdx) in addPeriodePok.selectedHonors" :key="'add-sel-h-' + sel.id">
+                                    <div class="p-2.5 rounded-xl bg-white border border-emerald-300 text-xs flex items-start justify-between gap-2">
+                                        <div class="min-w-0 space-y-0.5">
+                                            <span class="font-bold text-emerald-900 block truncate" x-text="sel.uraian"></span>
+                                            <p class="text-[10px] text-slate-500" x-text="(sel.output || '-') + ' • Rp ' + new Intl.NumberFormat('id-ID').format(sel.jumlah || 0)"></p>
+                                        </div>
+                                        <button type="button" @click="removePokItem('add', 'honor', sIdx)" class="text-[11px] text-rose-500 font-bold cursor-pointer shrink-0">&times; Hapus</button>
+                                    </div>
+                                </template>
                             </div>
-                            <p class="text-[11px] text-slate-600">Output (RO): <strong x-text="addPeriodePok.selectedHonor?.output || '-'"></strong></p>
-                            <p class="text-[10px] text-slate-500" x-text="(addPeriodePok.selectedHonor?.akun || '') + ' • Satuan: ' + (addPeriodePok.selectedHonor?.satuan || '-') + ' • Harga: Rp ' + new Intl.NumberFormat('id-ID').format(addPeriodePok.selectedHonor?.harga_satuan || 0)"></p>
-                        </div>
-                        <div x-show="!addPeriodePok.selectedHonor" class="space-y-2">
+                        </template>
+                        <div class="space-y-2">
                             <input type="text" x-model="pokHonorQuery" @input.debounce.250ms="searchPokByCategory('honor')"
-                                placeholder="Cari rincian honor, Output (RO), akun, atau komponen..."
+                                placeholder="Cari rincian honor, Output (RO), akun, atau komponen (klik untuk menambah &amp; menjumlahkan)..."
                                 class="w-full border border-emerald-200 rounded-xl px-3.5 py-2.5 bg-white text-xs focus:outline-none focus:ring-1 focus:ring-emerald-400">
                             <p x-show="pokHonorLoading" class="text-[11px] text-emerald-700 font-semibold">Mencari rincian honor POK...</p>
-                            <div class="max-h-60 overflow-y-auto space-y-2 pr-1">
+                            <div class="max-h-56 overflow-y-auto space-y-2 pr-1">
                                 <template x-for="item in pokHonorResults" :key="'add-h-' + item.id">
-                                    <button type="button" @click="addPeriodePok.pok_item_id = item.id; addPeriodePok.selectedHonor = item; addPeriodePok.pagu_honor = Math.round(item.jumlah);"
-                                        class="w-full text-left p-3.5 rounded-2xl bg-white hover:bg-emerald-50 border border-slate-200 hover:border-emerald-300 transition cursor-pointer space-y-1 shadow-2xs">
+                                    <button type="button" @click="addPokItem('add', 'honor', item)"
+                                        :disabled="isPokSelected('add', 'honor', item.id)"
+                                        :class="isPokSelected('add', 'honor', item.id) ? 'bg-emerald-50/70 border-emerald-300 opacity-75 cursor-default' : 'bg-white hover:bg-emerald-50 border-slate-200 hover:border-emerald-300 cursor-pointer'"
+                                        class="w-full text-left p-3 rounded-2xl border transition space-y-1 shadow-2xs">
                                         <div class="flex items-start justify-between gap-3">
                                             <span class="text-xs font-bold text-slate-900 leading-snug" x-text="item.uraian"></span>
-                                            <span class="text-xs font-extrabold text-emerald-700 shrink-0" x-text="'Rp ' + new Intl.NumberFormat('id-ID').format(item.jumlah)"></span>
+                                            <span class="text-xs font-extrabold text-emerald-700 shrink-0" x-text="isPokSelected('add', 'honor', item.id) ? '✓ Dipilih' : '+ Rp ' + new Intl.NumberFormat('id-ID').format(item.jumlah)"></span>
                                         </div>
                                         <p class="text-[11px] text-slate-700">Output (RO): <span class="font-semibold" x-text="item.output"></span></p>
                                         <p class="text-[10px] text-slate-500" x-text="item.komponen + ' • ' + item.akun + ' • Satuan: ' + (item.satuan || '-') + ' (@ Rp ' + new Intl.NumberFormat('id-ID').format(item.harga_satuan) + ')'"></p>
@@ -558,7 +577,7 @@
                     <div class="flex items-center justify-between gap-2">
                         <span class="font-bold text-sky-900">Link Pagu Translok ke POK? <span class="text-[10px] font-normal text-sky-700">(Satuan O-K)</span></span>
                         <div class="flex items-center gap-1.5">
-                            <button type="button" @click="addPeriodePok.linkTranslok = false; addPeriodePok.pok_transport_item_id = null; addPeriodePok.selectedTranslok = null;"
+                            <button type="button" @click="addPeriodePok.linkTranslok = false; addPeriodePok.pok_transport_item_id = null; addPeriodePok.selectedTransloks = []; addPeriodePok.pagu_transport = 0;"
                                 :class="!addPeriodePok.linkTranslok ? 'bg-slate-800 text-white' : 'bg-white text-slate-600 border border-slate-200'"
                                 class="px-2.5 py-1 rounded-lg text-[10px] font-bold cursor-pointer">Tidak</button>
                             <button type="button" @click="addPeriodePok.linkTranslok = true; searchPokByCategory('translok');"
@@ -567,25 +586,33 @@
                         </div>
                     </div>
                     <div x-show="addPeriodePok.linkTranslok" x-cloak class="space-y-2">
-                        <div x-show="addPeriodePok.selectedTranslok" class="p-3 rounded-xl bg-white border border-sky-300 text-xs space-y-1">
-                            <div class="flex items-center justify-between gap-2">
-                                <span class="font-bold text-sky-900" x-text="addPeriodePok.selectedTranslok?.uraian"></span>
-                                <button type="button" @click="addPeriodePok.selectedTranslok = null; addPeriodePok.pok_transport_item_id = null; searchPokByCategory('translok');" class="text-[11px] text-rose-500 font-bold cursor-pointer">Ganti</button>
+                        <template x-if="addPeriodePok.selectedTransloks.length > 0">
+                            <div class="space-y-1.5">
+                                <template x-for="(sel, sIdx) in addPeriodePok.selectedTransloks" :key="'add-sel-t-' + sel.id">
+                                    <div class="p-2.5 rounded-xl bg-white border border-sky-300 text-xs flex items-start justify-between gap-2">
+                                        <div class="min-w-0 space-y-0.5">
+                                            <span class="font-bold text-sky-900 block truncate" x-text="sel.uraian"></span>
+                                            <p class="text-[10px] text-slate-500" x-text="(sel.output || '-') + ' • Rp ' + new Intl.NumberFormat('id-ID').format(sel.jumlah || 0)"></p>
+                                        </div>
+                                        <button type="button" @click="removePokItem('add', 'translok', sIdx)" class="text-[11px] text-rose-500 font-bold cursor-pointer shrink-0">&times; Hapus</button>
+                                    </div>
+                                </template>
                             </div>
-                            <p class="text-[11px] text-slate-600">Output (RO): <strong x-text="addPeriodePok.selectedTranslok?.output || '-'"></strong></p>
-                        </div>
-                        <div x-show="!addPeriodePok.selectedTranslok" class="space-y-2">
+                        </template>
+                        <div class="space-y-2">
                             <input type="text" x-model="pokTranslokQuery" @input.debounce.250ms="searchPokByCategory('translok')"
-                                placeholder="Cari rincian translok (O-K), Output (RO), akun..."
+                                placeholder="Cari rincian translok (O-K), Output (RO), akun (klik untuk menambah &amp; menjumlahkan)..."
                                 class="w-full border border-sky-200 rounded-xl px-3.5 py-2.5 bg-white text-xs focus:outline-none focus:ring-1 focus:ring-sky-400">
                             <p x-show="pokTranslokLoading" class="text-[11px] text-sky-700 font-semibold">Mencari rincian translok POK...</p>
-                            <div class="max-h-60 overflow-y-auto space-y-2 pr-1">
+                            <div class="max-h-56 overflow-y-auto space-y-2 pr-1">
                                 <template x-for="item in pokTranslokResults" :key="'add-t-' + item.id">
-                                    <button type="button" @click="addPeriodePok.pok_transport_item_id = item.id; addPeriodePok.selectedTranslok = item; addPeriodePok.pagu_transport = Math.round(item.jumlah);"
-                                        class="w-full text-left p-3.5 rounded-2xl bg-white hover:bg-sky-50 border border-slate-200 hover:border-sky-300 transition cursor-pointer space-y-1 shadow-2xs">
+                                    <button type="button" @click="addPokItem('add', 'translok', item)"
+                                        :disabled="isPokSelected('add', 'translok', item.id)"
+                                        :class="isPokSelected('add', 'translok', item.id) ? 'bg-sky-50/70 border-sky-300 opacity-75 cursor-default' : 'bg-white hover:bg-sky-50 border-slate-200 hover:border-sky-300 cursor-pointer'"
+                                        class="w-full text-left p-3 rounded-2xl border transition space-y-1 shadow-2xs">
                                         <div class="flex items-start justify-between gap-3">
                                             <span class="text-xs font-bold text-slate-900 leading-snug" x-text="item.uraian"></span>
-                                            <span class="text-xs font-extrabold text-sky-700 shrink-0" x-text="'Rp ' + new Intl.NumberFormat('id-ID').format(item.jumlah)"></span>
+                                            <span class="text-xs font-extrabold text-sky-700 shrink-0" x-text="isPokSelected('add', 'translok', item.id) ? '✓ Dipilih' : '+ Rp ' + new Intl.NumberFormat('id-ID').format(item.jumlah)"></span>
                                         </div>
                                         <p class="text-[11px] text-slate-700">Output (RO): <span class="font-semibold" x-text="item.output"></span></p>
                                         <p class="text-[10px] text-slate-500" x-text="item.komponen + ' • ' + item.akun + ' • Satuan: ' + (item.satuan || '-') + ' (@ Rp ' + new Intl.NumberFormat('id-ID').format(item.harga_satuan) + ')'"></p>
@@ -663,7 +690,7 @@
                     <div class="flex items-center justify-between gap-2">
                         <span class="font-bold text-emerald-900">Link Pagu Honor ke POK? <span class="text-[10px] font-normal text-emerald-700">(Selain O-K)</span></span>
                         <div class="flex items-center gap-1.5">
-                            <button type="button" @click="editPeriode.link_pok = false; editPeriode.pok_item_id = null; editPeriode.pok_item = null;"
+                            <button type="button" @click="editPeriode.link_pok = false; editPeriode.pok_item_id = null; editPeriode.selected_honors = []; editPeriode.pagu_honor = 0;"
                                 :class="!editPeriode.link_pok ? 'bg-slate-800 text-white' : 'bg-white text-slate-600 border border-slate-200'"
                                 class="px-2.5 py-1 rounded-lg text-[10px] font-bold cursor-pointer">Tidak</button>
                             <button type="button" @click="editPeriode.link_pok = true; searchPokByCategory('honor');"
@@ -672,25 +699,33 @@
                         </div>
                     </div>
                     <div x-show="editPeriode.link_pok" x-cloak class="space-y-2">
-                        <div x-show="editPeriode.pok_item" class="p-3 rounded-xl bg-white border border-emerald-300 text-xs space-y-1">
-                            <div class="flex items-center justify-between gap-2">
-                                <span class="font-bold text-emerald-900" x-text="editPeriode.pok_item?.uraian"></span>
-                                <button type="button" @click="editPeriode.pok_item = null; editPeriode.pok_item_id = null; searchPokByCategory('honor');" class="text-[11px] text-rose-500 font-bold cursor-pointer">Ganti</button>
+                        <template x-if="editPeriode.selected_honors && editPeriode.selected_honors.length > 0">
+                            <div class="space-y-1.5">
+                                <template x-for="(sel, sIdx) in editPeriode.selected_honors" :key="'edit-sel-h-' + sel.id">
+                                    <div class="p-2.5 rounded-xl bg-white border border-emerald-300 text-xs flex items-start justify-between gap-2">
+                                        <div class="min-w-0 space-y-0.5">
+                                            <span class="font-bold text-emerald-900 block truncate" x-text="sel.uraian"></span>
+                                            <p class="text-[10px] text-slate-500" x-text="(sel.output || sel.ro_kode || '-') + ' • Rp ' + new Intl.NumberFormat('id-ID').format(sel.jumlah || 0)"></p>
+                                        </div>
+                                        <button type="button" @click="removePokItem('edit', 'honor', sIdx)" class="text-[11px] text-rose-500 font-bold cursor-pointer shrink-0">&times; Hapus</button>
+                                    </div>
+                                </template>
                             </div>
-                            <p class="text-[11px] text-slate-600">Output (RO): <strong x-text="editPeriode.pok_item?.output || editPeriode.pok_item?.ro_nama || '-'"></strong></p>
-                        </div>
-                        <div x-show="!editPeriode.pok_item" class="space-y-2">
+                        </template>
+                        <div class="space-y-2">
                             <input type="text" x-model="pokHonorQuery" @input.debounce.250ms="searchPokByCategory('honor')"
-                                placeholder="Cari rincian honor, Output (RO), akun, atau komponen..."
+                                placeholder="Cari rincian honor, Output (RO), akun, atau komponen (klik untuk menambah &amp; menjumlahkan)..."
                                 class="w-full border border-emerald-200 rounded-xl px-3.5 py-2.5 bg-white text-xs focus:outline-none focus:ring-1 focus:ring-emerald-400">
                             <p x-show="pokHonorLoading" class="text-[11px] text-emerald-700 font-semibold">Mencari rincian honor POK...</p>
-                            <div class="max-h-60 overflow-y-auto space-y-2 pr-1">
+                            <div class="max-h-56 overflow-y-auto space-y-2 pr-1">
                                 <template x-for="item in pokHonorResults" :key="'edit-h-' + item.id">
-                                    <button type="button" @click="editPeriode.pok_item_id = item.id; editPeriode.pok_item = item; editPeriode.pagu_honor = Math.round(item.jumlah);"
-                                        class="w-full text-left p-3.5 rounded-2xl bg-white hover:bg-emerald-50 border border-slate-200 hover:border-emerald-300 transition cursor-pointer space-y-1 shadow-2xs">
+                                    <button type="button" @click="addPokItem('edit', 'honor', item)"
+                                        :disabled="isPokSelected('edit', 'honor', item.id)"
+                                        :class="isPokSelected('edit', 'honor', item.id) ? 'bg-emerald-50/70 border-emerald-300 opacity-75 cursor-default' : 'bg-white hover:bg-emerald-50 border-slate-200 hover:border-emerald-300 cursor-pointer'"
+                                        class="w-full text-left p-3 rounded-2xl border transition space-y-1 shadow-2xs">
                                         <div class="flex items-start justify-between gap-3">
                                             <span class="text-xs font-bold text-slate-900 leading-snug" x-text="item.uraian"></span>
-                                            <span class="text-xs font-extrabold text-emerald-700 shrink-0" x-text="'Rp ' + new Intl.NumberFormat('id-ID').format(item.jumlah)"></span>
+                                            <span class="text-xs font-extrabold text-emerald-700 shrink-0" x-text="isPokSelected('edit', 'honor', item.id) ? '✓ Dipilih' : '+ Rp ' + new Intl.NumberFormat('id-ID').format(item.jumlah)"></span>
                                         </div>
                                         <p class="text-[11px] text-slate-700">Output (RO): <span class="font-semibold" x-text="item.output"></span></p>
                                         <p class="text-[10px] text-slate-500" x-text="item.komponen + ' • ' + item.akun + ' • Satuan: ' + (item.satuan || '-') + ' (@ Rp ' + new Intl.NumberFormat('id-ID').format(item.harga_satuan) + ')'"></p>
@@ -707,7 +742,7 @@
                     <div class="flex items-center justify-between gap-2">
                         <span class="font-bold text-sky-900">Link Pagu Translok ke POK? <span class="text-[10px] font-normal text-sky-700">(Satuan O-K)</span></span>
                         <div class="flex items-center gap-1.5">
-                            <button type="button" @click="editPeriode.link_translok = false; editPeriode.pok_transport_item_id = null; editPeriode.pok_transport_item = null;"
+                            <button type="button" @click="editPeriode.link_translok = false; editPeriode.pok_transport_item_id = null; editPeriode.selected_transloks = []; editPeriode.pagu_transport = 0;"
                                 :class="!editPeriode.link_translok ? 'bg-slate-800 text-white' : 'bg-white text-slate-600 border border-slate-200'"
                                 class="px-2.5 py-1 rounded-lg text-[10px] font-bold cursor-pointer">Tidak</button>
                             <button type="button" @click="editPeriode.link_translok = true; searchPokByCategory('translok');"
@@ -716,25 +751,33 @@
                         </div>
                     </div>
                     <div x-show="editPeriode.link_translok" x-cloak class="space-y-2">
-                        <div x-show="editPeriode.pok_transport_item" class="p-3 rounded-xl bg-white border border-sky-300 text-xs space-y-1">
-                            <div class="flex items-center justify-between gap-2">
-                                <span class="font-bold text-sky-900" x-text="editPeriode.pok_transport_item?.uraian"></span>
-                                <button type="button" @click="editPeriode.pok_transport_item = null; editPeriode.pok_transport_item_id = null; searchPokByCategory('translok');" class="text-[11px] text-rose-500 font-bold cursor-pointer">Ganti</button>
+                        <template x-if="editPeriode.selected_transloks && editPeriode.selected_transloks.length > 0">
+                            <div class="space-y-1.5">
+                                <template x-for="(sel, sIdx) in editPeriode.selected_transloks" :key="'edit-sel-t-' + sel.id">
+                                    <div class="p-2.5 rounded-xl bg-white border border-sky-300 text-xs flex items-start justify-between gap-2">
+                                        <div class="min-w-0 space-y-0.5">
+                                            <span class="font-bold text-sky-900 block truncate" x-text="sel.uraian"></span>
+                                            <p class="text-[10px] text-slate-500" x-text="(sel.output || sel.ro_kode || '-') + ' • Rp ' + new Intl.NumberFormat('id-ID').format(sel.jumlah || 0)"></p>
+                                        </div>
+                                        <button type="button" @click="removePokItem('edit', 'translok', sIdx)" class="text-[11px] text-rose-500 font-bold cursor-pointer shrink-0">&times; Hapus</button>
+                                    </div>
+                                </template>
                             </div>
-                            <p class="text-[11px] text-slate-600">Output (RO): <strong x-text="editPeriode.pok_transport_item?.output || editPeriode.pok_transport_item?.ro_nama || '-'"></strong></p>
-                        </div>
-                        <div x-show="!editPeriode.pok_transport_item" class="space-y-2">
+                        </template>
+                        <div class="space-y-2">
                             <input type="text" x-model="pokTranslokQuery" @input.debounce.250ms="searchPokByCategory('translok')"
-                                placeholder="Cari rincian translok (O-K), Output (RO), akun..."
+                                placeholder="Cari rincian translok (O-K), Output (RO), akun (klik untuk menambah &amp; menjumlahkan)..."
                                 class="w-full border border-sky-200 rounded-xl px-3.5 py-2.5 bg-white text-xs focus:outline-none focus:ring-1 focus:ring-sky-400">
                             <p x-show="pokTranslokLoading" class="text-[11px] text-sky-700 font-semibold">Mencari rincian translok POK...</p>
-                            <div class="max-h-60 overflow-y-auto space-y-2 pr-1">
+                            <div class="max-h-56 overflow-y-auto space-y-2 pr-1">
                                 <template x-for="item in pokTranslokResults" :key="'edit-t-' + item.id">
-                                    <button type="button" @click="editPeriode.pok_transport_item_id = item.id; editPeriode.pok_transport_item = item; editPeriode.pagu_transport = Math.round(item.jumlah);"
-                                        class="w-full text-left p-3.5 rounded-2xl bg-white hover:bg-sky-50 border border-slate-200 hover:border-sky-300 transition cursor-pointer space-y-1 shadow-2xs">
+                                    <button type="button" @click="addPokItem('edit', 'translok', item)"
+                                        :disabled="isPokSelected('edit', 'translok', item.id)"
+                                        :class="isPokSelected('edit', 'translok', item.id) ? 'bg-sky-50/70 border-sky-300 opacity-75 cursor-default' : 'bg-white hover:bg-sky-50 border-slate-200 hover:border-sky-300 cursor-pointer'"
+                                        class="w-full text-left p-3 rounded-2xl border transition space-y-1 shadow-2xs">
                                         <div class="flex items-start justify-between gap-3">
                                             <span class="text-xs font-bold text-slate-900 leading-snug" x-text="item.uraian"></span>
-                                            <span class="text-xs font-extrabold text-sky-700 shrink-0" x-text="'Rp ' + new Intl.NumberFormat('id-ID').format(item.jumlah)"></span>
+                                            <span class="text-xs font-extrabold text-sky-700 shrink-0" x-text="isPokSelected('edit', 'translok', item.id) ? '✓ Dipilih' : '+ Rp ' + new Intl.NumberFormat('id-ID').format(item.jumlah)"></span>
                                         </div>
                                         <p class="text-[11px] text-slate-700">Output (RO): <span class="font-semibold" x-text="item.output"></span></p>
                                         <p class="text-[10px] text-slate-500" x-text="item.komponen + ' • ' + item.akun + ' • Satuan: ' + (item.satuan || '-') + ' (@ Rp ' + new Intl.NumberFormat('id-ID').format(item.harga_satuan) + ')'"></p>
@@ -1027,7 +1070,7 @@ window.kegiatanPage = function () {
         editPeriode: null,
         copyPeriodeModal: null,
         incompleteWarning: null,
-        addPeriodePok: { linkHonor: false, linkTranslok: false, pok_item_id: null, pok_transport_item_id: null, selectedHonor: null, selectedTranslok: null, pagu_honor: 0, pagu_transport: 0 },
+        addPeriodePok: { linkHonor: false, linkTranslok: false, pok_item_id: null, pok_transport_item_id: null, selectedHonors: [], selectedTransloks: [], pagu_honor: 0, pagu_transport: 0 },
         pokTahun: new Date().getFullYear(),
         pokVersionId: 0,
         pokAvailableYears: [2027, new Date().getFullYear(), new Date().getFullYear() + 1],
@@ -1088,9 +1131,50 @@ window.kegiatanPage = function () {
             }
         },
 
+        isPokSelected(mode, kind, itemId) {
+            const target = mode === 'add' ? this.addPeriodePok : this.editPeriode;
+            if (!target) return false;
+            const list = mode === 'add'
+                ? (kind === 'honor' ? target.selectedHonors : target.selectedTransloks)
+                : (kind === 'honor' ? target.selected_honors : target.selected_transloks);
+            return Array.isArray(list) && list.some(x => Number(x.id) === Number(itemId));
+        },
+
+        addPokItem(mode, kind, item) {
+            const target = mode === 'add' ? this.addPeriodePok : this.editPeriode;
+            if (!target || !item) return;
+            const list = mode === 'add'
+                ? (kind === 'honor' ? target.selectedHonors : target.selectedTransloks)
+                : (kind === 'honor' ? target.selected_honors : target.selected_transloks);
+            if (list.some(x => Number(x.id) === Number(item.id))) return;
+
+            list.push(item);
+            const idKey = kind === 'honor' ? 'pok_item_id' : 'pok_transport_item_id';
+            const paguKey = kind === 'honor' ? 'pagu_honor' : 'pagu_transport';
+            target[idKey] = list[0]?.id || null;
+            target[paguKey] = Math.round(Number(target[paguKey] || 0)) + Math.round(Number(item.jumlah || 0));
+        },
+
+        removePokItem(mode, kind, idx) {
+            const target = mode === 'add' ? this.addPeriodePok : this.editPeriode;
+            if (!target) return;
+            const list = mode === 'add'
+                ? (kind === 'honor' ? target.selectedHonors : target.selectedTransloks)
+                : (kind === 'honor' ? target.selected_honors : target.selected_transloks);
+            const removed = list.splice(idx, 1)[0];
+            const idKey = kind === 'honor' ? 'pok_item_id' : 'pok_transport_item_id';
+            const paguKey = kind === 'honor' ? 'pagu_honor' : 'pagu_transport';
+            target[idKey] = list[0]?.id || null;
+            if (list.length === 0) {
+                target[paguKey] = 0;
+            } else if (removed) {
+                target[paguKey] = Math.max(0, Math.round(Number(target[paguKey] || 0)) - Math.round(Number(removed.jumlah || 0)));
+            }
+        },
+
         openAddPeriode(master) {
             this.addPeriodeMaster = master;
-            this.addPeriodePok = { linkHonor: false, linkTranslok: false, pok_item_id: null, pok_transport_item_id: null, selectedHonor: null, selectedTranslok: null, pagu_honor: 0, pagu_transport: 0 };
+            this.addPeriodePok = { linkHonor: false, linkTranslok: false, pok_item_id: null, pok_transport_item_id: null, selectedHonors: [], selectedTransloks: [], pagu_honor: 0, pagu_transport: 0 };
             this.pokTahun = Number(master.tahun || new Date().getFullYear());
             this.pokVersionId = 0;
             this.pokHonorQuery = '';
@@ -1105,6 +1189,7 @@ window.kegiatanPage = function () {
                 id: master.id,
                 tim_kerja_id: master.tim_kerja_id,
                 nama: master.nama,
+                nama_lengkap: master.nama_lengkap || '',
                 tahun: master.tahun,
                 deskripsi: master.deskripsi || ''
             };
@@ -1120,10 +1205,10 @@ window.kegiatanPage = function () {
                 pagu_honor: Number(per.pagu_honor || 0),
                 link_pok: !!per.pok_item_id,
                 pok_item_id: per.pok_item_id || null,
-                pok_item: per.pok_item || null,
+                selected_honors: per.pok_item ? [per.pok_item] : [],
                 link_translok: !!per.pok_transport_item_id,
                 pok_transport_item_id: per.pok_transport_item_id || null,
-                pok_transport_item: per.pok_transport_item || null
+                selected_transloks: per.pok_transport_item ? [per.pok_transport_item] : []
             };
             this.pokTahun = Number(this.editPeriode.master_tahun);
             this.pokVersionId = 0;

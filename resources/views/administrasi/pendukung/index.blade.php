@@ -412,7 +412,25 @@ document.addEventListener('DOMContentLoaded', function () {
             url: @json(route('administrasi.pendukung.data')),
             data: (d) => Object.assign(d, { tahun: @json($tahun) }),
         },
-        pageLength: 15,
+        pageLength: 25,
+        order: [[0, 'asc']],
+        columnDefs: [
+            { targets: 0, visible: false },
+        ],
+        drawCallback: function () {
+            const api = this.api();
+            const rows = api.rows({ page: 'current' }).nodes();
+            let lastGroup = null;
+            api.column(0, { page: 'current' }).data().each(function (group, i) {
+                if (lastGroup !== group) {
+                    const esc = $('<div>').text(group || '-').html();
+                    $(rows).eq(i).before(
+                        `<tr class="bg-slate-100/90 border-y border-slate-200/80"><td colspan="6" class="py-2.5 px-4 font-bold text-slate-800 text-xs tracking-tight"><span class="inline-flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-sky-500"></span><span>${esc}</span></span></td></tr>`
+                    );
+                    lastGroup = group;
+                }
+            });
+        },
         columns: [
             { data: 'nama_kegiatan', name: 'nama_kegiatan', className: 'py-3.5 px-4', render: (d) => `<span class="font-bold text-slate-800">${$('<div>').text(d).html()}</span>` },
             { data: 'nama_tahapan', name: 'sub_kegiatans.nama', className: 'py-3.5 px-4', render: (d) => `<span class="font-semibold text-slate-700">${$('<div>').text(d).html()}</span>` },

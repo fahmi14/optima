@@ -159,6 +159,7 @@ class KegiatanController extends Controller
         $data = $request->validate([
             'tim_kerja_id' => ['required', 'exists:tim_kerjas,id'],
             'nama' => ['required', 'string', 'max:255'],
+            'nama_lengkap' => ['nullable', 'string', 'max:255'],
             'tahun' => ['required', 'integer', 'min:2020', 'max:2099'],
             'deskripsi' => ['nullable', 'string'],
         ]);
@@ -173,6 +174,7 @@ class KegiatanController extends Controller
         $data = $request->validate([
             'tim_kerja_id' => ['required', 'exists:tim_kerjas,id'],
             'nama' => ['required', 'string', 'max:255'],
+            'nama_lengkap' => ['nullable', 'string', 'max:255'],
             'tahun' => ['required', 'integer', 'min:2020', 'max:2099'],
             'deskripsi' => ['nullable', 'string'],
         ]);

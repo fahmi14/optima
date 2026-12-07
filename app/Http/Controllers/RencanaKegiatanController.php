@@ -379,6 +379,7 @@ class RencanaKegiatanController extends Controller
 
         $rencana = RencanaKegiatan::create([
             'nama_kegiatan' => $validated['nama_kegiatan'],
+            'nama_lengkap' => $validated['nama_lengkap'] ?? null,
             'tahun' => $validated['tahun'],
             'bulan_mulai' => $validated['bulan_mulai'],
             'bulan_selesai' => $validated['bulan_selesai'],
@@ -408,6 +409,7 @@ class RencanaKegiatanController extends Controller
 
         $rencana->update([
             'nama_kegiatan' => $validated['nama_kegiatan'],
+            'nama_lengkap' => $validated['nama_lengkap'] ?? null,
             'tahun' => $validated['tahun'],
             'bulan_mulai' => $validated['bulan_mulai'],
             'bulan_selesai' => $validated['bulan_selesai'],
@@ -902,6 +904,7 @@ class RencanaKegiatanController extends Controller
     {
         return $request->validate([
             'nama_kegiatan' => ['required', 'string', 'max:255'],
+            'nama_lengkap' => ['nullable', 'string', 'max:255'],
             'tahun' => ['required', 'integer', 'min:2020', 'max:2100'],
             'bulan_mulai' => ['required', 'integer', 'min:1', 'max:12'],
             'bulan_selesai' => ['required', 'integer', 'min:1', 'max:12', 'gte:bulan_mulai'],

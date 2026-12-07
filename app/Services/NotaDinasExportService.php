@@ -62,7 +62,7 @@ class NotaDinasExportService
         $periode = $nd->subKegiatan?->periodeKegiatan;
         $master = $periode?->masterKegiatan;
         $defaultKegiatan = trim(implode(' ', array_filter([
-            trim((string) ($master?->nama ?? '')),
+            trim((string) ($master?->nama_lengkap ?: $master?->nama ?: '')),
             trim((string) ($periode?->nama_periode ?? '')),
         ])));
 

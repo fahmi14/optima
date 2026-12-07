@@ -10,6 +10,7 @@ class RencanaKegiatan extends Model
 {
     protected $fillable = [
         'nama_kegiatan',
+        'nama_lengkap',
         'tahun',
         'bulan_mulai',
         'bulan_selesai',

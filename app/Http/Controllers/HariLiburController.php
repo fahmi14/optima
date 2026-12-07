@@ -13,8 +13,13 @@ class HariLiburController extends Controller
     {
         $tahun = (int) $request->input('tahun', now()->year);
 
+        $holidayYears = HariLibur::query()
+            ->pluck('tanggal')
+            ->map(fn ($d) => $d?->year)
+            ->filter();
+
         $availableYears = collect([now()->year - 1, now()->year, now()->year + 1])
-            ->merge(HariLibur::query()->selectRaw('DISTINCT YEAR(tanggal) as th')->pluck('th'))
+            ->merge($holidayYears)
             ->filter()
             ->map(fn ($y) => (int) $y)
             ->unique()

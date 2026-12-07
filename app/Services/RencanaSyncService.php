@@ -45,6 +45,7 @@ class RencanaSyncService
                 $master = MasterKegiatan::create([
                     'tim_kerja_id' => $fallbackTimId,
                     'nama' => $rencana->nama_kegiatan,
+                    'nama_lengkap' => $rencana->nama_lengkap,
                     'tahun' => $rencana->tahun,
                     'deskripsi' => null,
                 ]);
@@ -53,6 +54,9 @@ class RencanaSyncService
                 $updates = [];
                 if ($master->nama !== $rencana->nama_kegiatan) {
                     $updates['nama'] = $rencana->nama_kegiatan;
+                }
+                if ($rencana->nama_lengkap !== null && $master->nama_lengkap !== $rencana->nama_lengkap) {
+                    $updates['nama_lengkap'] = $rencana->nama_lengkap;
                 }
                 if ($rencana->tim_kerja_id && (int) $master->tim_kerja_id !== (int) $rencana->tim_kerja_id) {
                     $updates['tim_kerja_id'] = $rencana->tim_kerja_id;
@@ -127,6 +131,7 @@ class RencanaSyncService
             if (! $rencana) {
                 $rencana = RencanaKegiatan::create([
                     'nama_kegiatan' => $master->nama,
+                    'nama_lengkap' => $master->nama_lengkap,
                     'tahun' => (int) $master->tahun,
                     'bulan_mulai' => $bulanMulai,
                     'bulan_selesai' => $bulanSelesai,
@@ -137,6 +142,7 @@ class RencanaSyncService
             } else {
                 $rencana->update([
                     'nama_kegiatan' => $master->nama,
+                    'nama_lengkap' => $master->nama_lengkap ?? $rencana->nama_lengkap,
                     'tahun' => (int) $master->tahun,
                     'bulan_mulai' => $bulanMulai,
                     'bulan_selesai' => $bulanSelesai,

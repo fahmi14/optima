@@ -68,14 +68,17 @@ class SuratController extends Controller
 
         $query = SubKegiatan::query()
             ->select('sub_kegiatans.*')
+            ->join('periode_kegiatans', 'sub_kegiatans.periode_kegiatan_id', '=', 'periode_kegiatans.id')
+            ->join('master_kegiatans', 'periode_kegiatans.master_kegiatan_id', '=', 'master_kegiatans.id')
             ->with([
                 'periodeKegiatan.masterKegiatan.timKerja',
                 'dokumenSk',
                 'penugasans.user',
             ])
-            ->whereHas('periodeKegiatan.masterKegiatan', fn ($q) => $q->where('tahun', $tahun));
+            ->where('master_kegiatans.tahun', $tahun);
 
         return DataTables::eloquent($query)
+            ->orderColumn('nama_kegiatan', 'master_kegiatans.nama $1, periode_kegiatans.nama_periode $1, sub_kegiatans.id asc')
             ->filter(function ($q) use ($request) {
                 $search = trim((string) $request->input('search.value', ''));
                 if ($search !== '') {
@@ -98,7 +101,8 @@ class SuratController extends Controller
             })
             ->addColumn('sk_info', function (SubKegiatan $s) {
                 $sk = $s->dokumenSk;
-                $masterNama = trim((string) ($s->periodeKegiatan?->masterKegiatan?->nama ?? ''));
+                $masterObj = $s->periodeKegiatan?->masterKegiatan;
+        $masterNama = trim((string) ($masterObj?->nama_lengkap ?: $masterObj?->nama ?: ''));
                 $periodeNama = trim((string) ($s->periodeKegiatan?->nama_periode ?? ''));
                 $tahunKeg = $s->periodeKegiatan?->masterKegiatan?->tahun ?? now()->year;
                 $defaultRole = $s->kategori_sbml === 'pengawasan' ? 'Pengawas' : 'Petugas';
@@ -230,7 +234,8 @@ class SuratController extends Controller
             ->with(['periodeKegiatan.masterKegiatan', 'penugasans.user'])
             ->firstOrFail();
 
-        $masterNama = trim((string) ($s->periodeKegiatan?->masterKegiatan?->nama ?? ''));
+        $masterObj = $s->periodeKegiatan?->masterKegiatan;
+        $masterNama = trim((string) ($masterObj?->nama_lengkap ?: $masterObj?->nama ?: ''));
         $periodeNama = trim((string) ($s->periodeKegiatan?->nama_periode ?? ''));
         $tahunKeg = (int) ($s->periodeKegiatan?->masterKegiatan?->tahun ?? $dokumenSk->tahun ?? now()->year);
         $defaultRole = $s->kategori_sbml === 'pengawasan' ? 'Pengawas' : 'Petugas';
@@ -332,6 +337,8 @@ class SuratController extends Controller
 
         $query = SubKegiatan::query()
             ->select('sub_kegiatans.*')
+            ->join('periode_kegiatans', 'sub_kegiatans.periode_kegiatan_id', '=', 'periode_kegiatans.id')
+            ->join('master_kegiatans', 'periode_kegiatans.master_kegiatan_id', '=', 'master_kegiatans.id')
             ->with([
                 'timKerja:id,nama,ketua_tim',
                 'periodeKegiatan.masterKegiatan.timKerja:id,nama,ketua_tim',
@@ -341,7 +348,7 @@ class SuratController extends Controller
                 'penugasans:id,sub_kegiatan_id,wilayah_tugas',
                 'dokumenNotaDinas',
             ])
-            ->whereHas('periodeKegiatan.masterKegiatan', fn ($q) => $q->where('tahun', $tahun));
+            ->where('master_kegiatans.tahun', $tahun);
 
         $ketuaNipMap = [];
         foreach (User::where(fn ($q) => $q->where('tipe', 'organik')->orWhere('role', 'pegawai'))->get(['name', 'nip']) as $orgUser) {
@@ -356,6 +363,7 @@ class SuratController extends Controller
             ->first(['id', 'name', 'kecamatan_id']);
 
         return DataTables::eloquent($query)
+            ->orderColumn('nama_kegiatan', 'master_kegiatans.nama $1, periode_kegiatans.nama_periode $1, sub_kegiatans.id asc')
             ->filter(function ($q) use ($request) {
                 $search = trim((string) $request->input('search.value', ''));
                 if ($search !== '') {
@@ -386,7 +394,7 @@ class SuratController extends Controller
                 $periode = $s->periodeKegiatan;
                 $master = $periode?->masterKegiatan;
                 $defaultKegiatan = trim(implode(' ', array_filter([
-                    trim((string) ($master?->nama ?? '')),
+                    trim((string) ($master?->nama_lengkap ?: $master?->nama ?: '')),
                     trim((string) ($periode?->nama_periode ?? '')),
                 ])));
                 $defaultTahun = (int) ($master?->tahun ?? now()->year);

@@ -38,7 +38,7 @@ class SkWordExportService
         $periode = $sk->subKegiatan?->periodeKegiatan;
         $master = $periode?->masterKegiatan;
         $defaultKegiatan = trim(implode(' ', array_filter([
-            trim((string) ($master?->nama ?? '')),
+            trim((string) ($master?->nama_lengkap ?: $master?->nama ?: '')),
             trim((string) ($periode?->nama_periode ?? '')),
         ])));
         $kegiatanVal = trim((string) $sk->kegiatan);

@@ -14,6 +14,7 @@ class MasterKegiatan extends Model
     protected $fillable = [
         'tim_kerja_id',
         'nama',
+        'nama_lengkap',
         'tahun',
         'deskripsi',
     ];

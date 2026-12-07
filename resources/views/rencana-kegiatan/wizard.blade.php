@@ -113,6 +113,7 @@
         copySources: @js($copySources),
         initialStep: @js($isEdit || $errors->any() ? 2 : 1),
         initialNama: @js(old('nama_kegiatan', $editRencana?->nama_kegiatan ?? '')),
+        initialNamaLengkap: @js(old('nama_lengkap', $editRencana?->nama_lengkap ?? '')),
         initialTahun: @js((int) old('tahun', $editRencana?->tahun ?? $tahun)),
         initialBulanMulai: @js((int) old('bulan_mulai', $editRencana?->bulan_mulai ?? 1)),
         initialBulanSelesai: @js((int) old('bulan_selesai', $editRencana?->bulan_selesai ?? 1)),
@@ -322,6 +323,15 @@
                     </label>
                     <input id="nama_kegiatan" type="text" name="nama_kegiatan" x-model="namaKegiatan" required
                         placeholder="Contoh: Pendataan Sakernas Agustus"
+                        class="w-full px-4 py-3 text-xs text-slate-800 bg-slate-50/80 border border-slate-200 rounded-2xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-200 focus:border-sky-300 transition">
+                </div>
+
+                <div class="md:col-span-6">
+                    <label for="nama_lengkap" class="block text-xs font-semibold text-slate-700 mb-2">
+                        Nama Lengkap Kegiatan <span class="text-[11px] font-normal text-slate-400">(Opsional)</span>
+                    </label>
+                    <input id="nama_lengkap" type="text" name="nama_lengkap" x-model="namaLengkap"
+                        placeholder="Contoh: Survei Angkatan Kerja Nasional Tahun 2027"
                         class="w-full px-4 py-3 text-xs text-slate-800 bg-slate-50/80 border border-slate-200 rounded-2xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-200 focus:border-sky-300 transition">
                 </div>
 
@@ -565,6 +575,7 @@
             searchCopy: '',
 
             namaKegiatan: config.initialNama || '',
+            namaLengkap: config.initialNamaLengkap || '',
             tahun: config.initialTahun || new Date().getFullYear(),
             bulanMulai: config.initialBulanMulai || 1,
             bulanSelesai: config.initialBulanSelesai || 1,
@@ -595,6 +606,7 @@
                 this.mode = 'baru';
                 this.selectedCopyKey = null;
                 this.namaKegiatan = '';
+                this.namaLengkap = '';
                 this.bulanMulai = 1;
                 this.bulanSelesai = 1;
                 this.timKerjaId = this.defaultTimKerjaId || '';
