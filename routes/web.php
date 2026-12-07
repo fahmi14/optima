@@ -20,6 +20,7 @@ use App\Http\Controllers\PegawaiController;
 use App\Http\Controllers\PengaturanController;
 use App\Http\Controllers\PenugasanController;
 use App\Http\Controllers\PenugasanWizardController;
+use App\Http\Controllers\PokController;
 use App\Http\Controllers\RekapKegiatanController;
 use App\Http\Controllers\RencanaKegiatanController;
 use App\Http\Controllers\SuratController;
@@ -225,6 +226,15 @@ Route::middleware('auth')->group(function () {
         Route::get('/pendukung', [SuratController::class, 'pendukung'])->name('pendukung.index');
         Route::get('/pendukung/data', [SuratController::class, 'pendukungData'])->name('pendukung.data');
         Route::get('/pendukung/{sub}/fasih', [SuratController::class, 'exportTemplateFasih'])->name('pendukung.fasih.export');
+        Route::post('/pendukung/nota-dinas', [SuratController::class, 'saveNotaDinas'])->name('pendukung.nota-dinas.save');
+        Route::get('/pendukung/nota-dinas/{dokumenNotaDinas}/word', [SuratController::class, 'exportNotaDinasWord'])->name('pendukung.nota-dinas.word');
+        Route::get('/pendukung/nota-dinas/{dokumenNotaDinas}/pdf', [SuratController::class, 'exportNotaDinasPdf'])->name('pendukung.nota-dinas.pdf');
+
+        // POK (Petunjuk Operasional Kegiatan)
+        Route::get('/pok', [PokController::class, 'index'])->name('pok.index');
+        Route::get('/pok/data', [PokController::class, 'data'])->name('pok.data');
+        Route::post('/pok/import', [PokController::class, 'import'])->name('pok.import');
+        Route::get('/pok/search-items', [PokController::class, 'searchItems'])->name('pok.search-items');
     });
 
     // Master Hari Libur & Tanggal Merah (Admin)

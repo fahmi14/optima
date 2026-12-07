@@ -47,6 +47,8 @@ class KegiatanController extends Controller
             'periodes.subKegiatans.penugasans',
             'periodes.subKegiatans.timKerja',
             'periodes.alokasiTransports',
+            'periodes.pokItem',
+            'periodes.pokTransportItem',
         ]);
 
         $auth = auth()->user();
@@ -200,9 +202,13 @@ class KegiatanController extends Controller
             'tgl_selesai' => ['nullable', 'date', 'after_or_equal:tgl_mulai'],
             'pagu_transport' => ['required', 'numeric', 'min:0'],
             'pagu_honor' => ['nullable', 'numeric', 'min:0'],
+            'pok_item_id' => ['nullable', 'exists:pok_items,id'],
+            'pok_transport_item_id' => ['nullable', 'exists:pok_items,id'],
         ]);
 
         $data['pagu_honor'] = $data['pagu_honor'] ?? 0;
+        $data['pok_item_id'] = $data['pok_item_id'] ?: null;
+        $data['pok_transport_item_id'] = $data['pok_transport_item_id'] ?: null;
 
         $master->periodes()->create($data);
 
@@ -217,9 +223,13 @@ class KegiatanController extends Controller
             'tgl_selesai' => ['nullable', 'date', 'after_or_equal:tgl_mulai'],
             'pagu_transport' => ['required', 'numeric', 'min:0'],
             'pagu_honor' => ['nullable', 'numeric', 'min:0'],
+            'pok_item_id' => ['nullable', 'exists:pok_items,id'],
+            'pok_transport_item_id' => ['nullable', 'exists:pok_items,id'],
         ]);
 
         $data['pagu_honor'] = $data['pagu_honor'] ?? 0;
+        $data['pok_item_id'] = $data['pok_item_id'] ?: null;
+        $data['pok_transport_item_id'] = $data['pok_transport_item_id'] ?: null;
         $periode->update($data);
 
         return back()->with('success', 'Periode Kegiatan berhasil diperbarui.');
@@ -292,6 +302,8 @@ class KegiatanController extends Controller
         $periode->load([
             'masterKegiatan.timKerja',
             'masterKegiatan.periodes',
+            'pokItem',
+            'pokTransportItem',
             'subKegiatans.timKerja',
             'subKegiatans.penugasans.user',
             'subKegiatans.penugasans.pengawas',

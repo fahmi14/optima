@@ -18,6 +18,8 @@ class PeriodeKegiatan extends Model
         'tgl_selesai',
         'pagu_transport',
         'pagu_honor',
+        'pok_item_id',
+        'pok_transport_item_id',
     ];
 
     protected function casts(): array
@@ -33,6 +35,16 @@ class PeriodeKegiatan extends Model
     public function masterKegiatan(): BelongsTo
     {
         return $this->belongsTo(MasterKegiatan::class, 'master_kegiatan_id');
+    }
+
+    public function pokItem(): BelongsTo
+    {
+        return $this->belongsTo(PokItem::class, 'pok_item_id');
+    }
+
+    public function pokTransportItem(): BelongsTo
+    {
+        return $this->belongsTo(PokItem::class, 'pok_transport_item_id');
     }
 
     public function subKegiatans(): HasMany

@@ -26,6 +26,7 @@
     }
     table.dataTable.no-footer { border-bottom: 1px solid #f1f5f9; }
     table.dataTable thead th { border-bottom: 1px solid #e2e8f0 !important; }
+    table.dataTable thead th.text-center { text-align: center !important; }
     @keyframes suratRowFade {
         from { opacity: 0; transform: translateY(6px); }
         to { opacity: 1; transform: translateY(0); }
@@ -81,7 +82,7 @@
                         <th class="py-3.5 px-4">Nama Kegiatan</th>
                         <th class="py-3.5 px-4">Tahapan</th>
                         <th class="py-3.5 px-4">Periode</th>
-                        <th class="py-3.5 px-4">SK</th>
+                        <th class="py-3.5 px-4 text-center">SK</th>
                         <th class="py-3.5 px-3 text-center">SP3</th>
                         <th class="py-3.5 px-3 text-center">SPK</th>
                         <th class="py-3.5 px-3 text-center">Dispensasi</th>
@@ -116,7 +117,7 @@
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                         <div class="flex items-center justify-between mb-1">
-                            <label class="font-semibold text-slate-700">Nomor SK (<code>$no_sk</code>)</label>
+                            <label class="font-semibold text-slate-700">Nomor SK</label>
                             <button type="button" @click="generateNoSk()" :disabled="generating"
                                     class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-[10px] font-bold cursor-pointer">
                                 <i data-lucide="sparkles" class="w-3 h-3"></i>
@@ -131,7 +132,7 @@
                     </div>
                     <div>
                         <div class="flex items-center justify-between mb-1">
-                            <label class="font-semibold text-slate-700">Tanggal SK (<code>$tgl_sk</code>)</label>
+                            <label class="font-semibold text-slate-700">Tanggal SK</label>
                             <button type="button" x-show="skModal.linked_st_tgl" @click="skModal.tgl_sk = skModal.linked_st_tgl"
                                     class="text-[10px] font-bold text-sky-700 hover:underline cursor-pointer">
                                 Ikuti Tanggal ST
@@ -145,7 +146,7 @@
                 {{-- Role, Tahun, KPA --}}
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
-                        <label class="block font-semibold text-slate-700 mb-1">Peran / Role (<code>$role</code>)</label>
+                        <label class="block font-semibold text-slate-700 mb-1">Peran / Role</label>
                         <div class="flex gap-1.5 mb-1.5">
                             <button type="button" @click="applyRolePreset('Petugas')" :class="skModal.role === 'Petugas' ? 'bg-slate-800 text-white' : 'bg-slate-100 text-slate-600'" class="px-2.5 py-1 rounded-lg text-[10px] font-bold cursor-pointer">Petugas</button>
                             <button type="button" @click="applyRolePreset('Pengajar')" :class="skModal.role === 'Pengajar' ? 'bg-slate-800 text-white' : 'bg-slate-100 text-slate-600'" class="px-2.5 py-1 rounded-lg text-[10px] font-bold cursor-pointer">Pengajar</button>
@@ -153,12 +154,12 @@
                         <input type="text" name="role" x-model="skModal.role" @input="syncRoleInRows()" required class="w-full border border-slate-200 rounded-xl px-3 py-2 bg-white font-semibold">
                     </div>
                     <div>
-                        <label class="block font-semibold text-slate-700 mb-1">Tahun Anggaran (<code>$tahun</code>)</label>
+                        <label class="block font-semibold text-slate-700 mb-1">Tahun Anggaran</label>
                         <input type="number" name="tahun" x-model.number="skModal.tahun" min="2020" max="2100" required class="w-full border border-slate-200 rounded-xl px-3 py-2 bg-white font-bold mt-6">
                     </div>
                     <div>
                         <div class="flex items-center justify-between mb-1">
-                            <label class="font-semibold text-slate-700">Nama KPA (<code>$kpa</code>)</label>
+                            <label class="font-semibold text-slate-700">Nama KPA</label>
                             @if($prevLandasan?->kpa)
                                 <button type="button" @click="skModal.kpa = @js($prevLandasan->kpa)" class="text-[10px] font-bold text-violet-700 hover:underline cursor-pointer">
                                     Salin {{ $tahun - 1 }}
@@ -170,7 +171,7 @@
                 </div>
 
                 <div>
-                    <label class="block font-semibold text-slate-700 mb-1">Nama Detail Kegiatan (<code>$kegiatan</code>)</label>
+                    <label class="block font-semibold text-slate-700 mb-1">Nama Kegiatan</label>
                     <input type="text" name="kegiatan" x-model="skModal.kegiatan" required placeholder="Contoh: Survei Sosial Ekonomi Nasional Tahun 2026" class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 bg-white font-semibold">
                     <p class="text-[10px] text-slate-400 mt-1">Mengubah nama ini otomatis memperbarui Nama Lengkap / Detail Kegiatan pada Master Kegiatan.</p>
                 </div>
@@ -185,7 +186,7 @@
                 {{-- Tabel Lampiran ($table_role & $table_honor) --}}
                 <div class="space-y-2">
                     <div class="flex items-center justify-between">
-                        <label class="font-bold text-slate-700">Daftar Petugas &amp; Honor Lampiran SK (<code>$table_role</code> &amp; <code>$table_honor</code>)</label>
+                        <label class="font-bold text-slate-700">Daftar Petugas &amp; Honor Lampiran SK</label>
                         <button type="button" @click="addSkRow()" class="px-2.5 py-1 rounded-lg bg-sky-50 text-sky-700 border border-sky-200 text-[11px] font-bold cursor-pointer">+ Tambah Baris</button>
                     </div>
                     <div class="border border-slate-200 rounded-2xl overflow-hidden">
@@ -330,7 +331,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 data: 'sk_info',
                 orderable: false,
                 searchable: false,
-                className: 'py-3.5 px-4',
+                className: 'py-3.5 px-4 text-center',
                 render: (sk) => {
                     rowMap.set(Number(sk.sub_kegiatan_id), sk);
                     if (sk.exists) {

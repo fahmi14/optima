@@ -64,6 +64,16 @@ class User extends Authenticatable
         return $this->belongsTo(Kecamatan::class, 'kecamatan_id');
     }
 
+    public function kecamatanAsalNama(string $fallback = '-'): string
+    {
+        if ($this->tipe === 'organik') {
+            return 'Wonosobo';
+        }
+
+        return $this->kecamatan?->nama
+            ?: ($this->masterMitra?->alamat_kecamatan ?: $fallback);
+    }
+
     public function penugasans(): HasMany
     {
         return $this->hasMany(Penugasan::class, 'user_id');

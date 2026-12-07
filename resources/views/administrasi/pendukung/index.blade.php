@@ -26,6 +26,7 @@
     }
     table.dataTable.no-footer { border-bottom: 1px solid #f1f5f9; }
     table.dataTable thead th { border-bottom: 1px solid #e2e8f0 !important; }
+    table.dataTable thead th.text-center { text-align: center !important; }
     @keyframes pendukungRowFade {
         from { opacity: 0; transform: translateY(6px); }
         to { opacity: 1; transform: translateY(0); }
@@ -41,7 +42,7 @@
 @endpush
 
 @section('content')
-<div class="max-w-full mx-auto space-y-5">
+<div x-data="pendukungPage()" @open-nd-modal.window="openNdModal($event.detail)" class="max-w-full mx-auto space-y-5">
     {{-- Header --}}
     <div class="reveal-on-scroll bg-white rounded-3xl border border-slate-200/80 shadow-2xs p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div class="flex items-start sm:items-center gap-3.5">
@@ -84,6 +85,220 @@
             </table>
         </div>
     </div>
+
+    {{-- Modal Buat / Edit Nota Dinas --}}
+    <div x-show="ndModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 backdrop-blur-xs p-4 sm:p-6">
+        <template x-if="ndModal">
+        <div class="bg-white rounded-3xl max-w-4xl w-full shadow-2xl border border-slate-100 overflow-hidden max-h-[92vh] flex flex-col">
+            <div class="px-6 py-4 bg-gradient-to-r from-violet-50/90 via-sky-50/60 to-white border-b border-slate-100 flex items-center justify-between gap-3 shrink-0">
+                <div>
+                    <span class="inline-block px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded-md bg-violet-100 text-violet-800">Nota Dinas</span>
+                    <h3 class="text-sm font-bold text-slate-800 mt-0.5" x-text="ndModal.kegiatan"></h3>
+                </div>
+                <button type="button" @click="ndModal = null" class="p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <form method="POST" action="{{ route('administrasi.pendukung.nota-dinas.save') }}" class="p-6 space-y-5 text-xs overflow-y-auto flex-1">
+                @csrf
+                <input type="hidden" name="sub_kegiatan_id" :value="ndModal.sub_kegiatan_id">
+                <input type="hidden" name="pok_item_id" :value="ndModal.pok_item_id || ''">
+                <input type="hidden" name="rekap_peserta_json" :value="JSON.stringify(ndModal.rekap_peserta || [])">
+                <input type="hidden" name="peserta_json" :value="JSON.stringify(ndModal.peserta || [])">
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Tanggal Surat</label>
+                        <input type="date" name="tgl_surat" x-model="ndModal.tgl_surat" required class="w-full border border-slate-200 rounded-xl px-3 py-2 bg-white font-semibold">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Kegiatan</label>
+                        <input type="text" name="kegiatan" x-model="ndModal.kegiatan" required class="w-full border border-slate-200 rounded-xl px-3 py-2 bg-white font-semibold">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Tahun</label>
+                        <input type="number" name="tahun" x-model.number="ndModal.tahun" min="2020" max="2100" required class="w-full border border-slate-200 rounded-xl px-3 py-2 bg-white font-bold">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Tanggal Acara</label>
+                        <input type="date" name="tgl" x-model="ndModal.tgl" @change="updateHariFromTgl()" required class="w-full border border-slate-200 rounded-xl px-3 py-2 bg-white font-semibold">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Hari</label>
+                        <input type="text" name="hari" x-model="ndModal.hari" required class="w-full border border-slate-200 rounded-xl px-3 py-2 bg-slate-50 font-semibold">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Jam Mulai</label>
+                        <input type="text" name="jam_mulai" x-model="ndModal.jam_mulai" required placeholder="08.30" class="w-full border border-slate-200 rounded-xl px-3 py-2 bg-white font-semibold">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Jam Selesai</label>
+                        <input type="text" name="jam_selesai" x-model="ndModal.jam_selesai" required placeholder="16.00" class="w-full border border-slate-200 rounded-xl px-3 py-2 bg-white font-semibold">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Tujuan</label>
+                        <input type="text" name="tujuan" x-model="ndModal.tujuan" required placeholder="Contoh: peminjaman ruangan untuk briefing petugas"
+                            class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 bg-white font-medium">
+                    </div>
+                    <div>
+                        <div class="flex items-center justify-between mb-1">
+                            <label class="font-semibold text-slate-700">Tempat</label>
+                            <div class="flex items-center gap-1">
+                                <button type="button" @click="ndModal.tempat = 'Aula'" class="px-2 py-0.5 rounded-md bg-sky-50 text-sky-700 border border-sky-200 text-[10px] font-bold cursor-pointer hover:bg-sky-100">Aula</button>
+                                <button type="button" @click="ndModal.tempat = 'Ruang Kepala'" class="px-2 py-0.5 rounded-md bg-sky-50 text-sky-700 border border-sky-200 text-[10px] font-bold cursor-pointer hover:bg-sky-100">Ruang Kepala</button>
+                                <button type="button" @click="ndModal.tempat = 'Ruang PST'" class="px-2 py-0.5 rounded-md bg-sky-50 text-sky-700 border border-sky-200 text-[10px] font-bold cursor-pointer hover:bg-sky-100">Ruang PST</button>
+                            </div>
+                        </div>
+                        <input type="text" name="tempat" x-model="ndModal.tempat" required placeholder="Aula / Ruang Kepala / Ruang PST"
+                            class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 bg-white font-semibold">
+                    </div>
+                </div>
+
+                {{-- Mata Anggaran dari POK --}}
+                <div class="p-4 rounded-2xl bg-emerald-50/40 border border-emerald-200/70 space-y-2.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <label class="font-bold text-emerald-900">Mata Anggaran POK</label>
+                        <button type="button" @click="showPokPicker = !showPokPicker; if (showPokPicker) searchPokForNd()"
+                            class="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold cursor-pointer">
+                            <i data-lucide="search" class="w-3 h-3"></i>
+                            <span x-text="showPokPicker ? 'Tutup Pencarian POK' : 'Pilih dari POK'"></span>
+                        </button>
+                    </div>
+                    <div x-show="showPokPicker" x-cloak class="space-y-2 p-3 rounded-xl bg-white border border-emerald-200">
+                        <input type="text" x-model="pokQuery" @input.debounce.250ms="searchPokForNd()"
+                            placeholder="Cari akun (misal 521211 Belanja Bahan), RO, atau uraian POK..."
+                            class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs">
+                        <p x-show="pokLoading" class="text-[11px] text-emerald-700 font-semibold">Mencari POK...</p>
+                        <div class="max-h-44 overflow-y-auto space-y-1.5">
+                            <template x-for="item in pokResults" :key="'nd-pok-' + item.id">
+                                <button type="button" @click="selectPokForNd(item)"
+                                    class="w-full text-left p-2.5 rounded-xl border border-slate-200 hover:border-emerald-300 hover:bg-emerald-50/50 transition cursor-pointer">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <span class="font-bold text-slate-900" x-text="item.uraian"></span>
+                                        <span class="font-bold text-emerald-700 shrink-0" x-text="item.akun"></span>
+                                    </div>
+                                    <p class="text-[10px] text-slate-500" x-text="item.kegiatan + ' • ' + item.output"></p>
+                                </button>
+                            </template>
+                        </div>
+                    </div>
+                    <textarea name="mata_anggaran" x-model="ndModal.mata_anggaran" rows="4" required
+                        placeholder="2905 : Penyediaan dan Pengembangan Statistik Kependudukan dan Ketenagakerjaan&#10;BMA. : Data dan Informasi Publik[Base Line]&#10;004 : PUBLIKASI/LAPORAN SAKERNAS&#10;521211 : Belanja Bahan"
+                        class="w-full border border-emerald-200 rounded-xl px-3.5 py-2.5 bg-white font-mono text-[11px]"></textarea>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Ketua Tim</label>
+                        <input type="text" name="ketuatim" x-model="ndModal.ketuatim" readonly required class="w-full border border-slate-200 rounded-xl px-3 py-2 bg-slate-100 text-slate-600 font-semibold cursor-not-allowed">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">NIP Ketua Tim</label>
+                        <input type="text" name="nip" x-model="ndModal.nip" readonly class="w-full border border-slate-200 rounded-xl px-3 py-2 bg-slate-100 text-slate-600 font-mono cursor-not-allowed">
+                    </div>
+                </div>
+
+                {{-- Rekap Peserta ($table_rekap_peserta) --}}
+                <div class="space-y-2">
+                    <div class="flex items-center justify-between">
+                        <label class="font-bold text-slate-700">Rekap Jumlah Peserta</label>
+                        <button type="button" @click="ndModal.rekap_peserta.push({ role: '', jumlah: 1 })"
+                            class="px-2.5 py-1 rounded-lg bg-violet-50 text-violet-700 border border-violet-200 text-[11px] font-bold cursor-pointer">+ Tambah Role</button>
+                    </div>
+                    <div class="border border-slate-200 rounded-2xl overflow-hidden">
+                        <table class="w-full text-left text-[11px]">
+                            <thead class="bg-slate-50 border-b border-slate-200 text-slate-500">
+                                <tr>
+                                    <th class="p-2 w-10 text-center">No</th>
+                                    <th class="p-2">Role (Kepala / Inda / Supervisor / PML / PPL / Custom)</th>
+                                    <th class="p-2 w-32 text-center">Jumlah (Orang)</th>
+                                    <th class="p-2 w-10"></th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                <template x-for="(rk, rkIdx) in ndModal.rekap_peserta" :key="'rk-' + rkIdx">
+                                    <tr>
+                                        <td class="p-2 text-center font-bold text-slate-400" x-text="(rkIdx + 1) + '.'"></td>
+                                        <td class="p-1.5"><input type="text" x-model="rk.role" placeholder="Misal: Kepala / PML / PPL / Panitya" class="w-full border border-slate-200 rounded-lg px-2.5 py-1"></td>
+                                        <td class="p-1.5"><input type="number" min="0" x-model.number="rk.jumlah" class="w-full border border-slate-200 rounded-lg px-2.5 py-1 text-center font-bold"></td>
+                                        <td class="p-1.5 text-center"><button type="button" @click="ndModal.rekap_peserta.splice(rkIdx, 1)" class="text-rose-500 font-bold cursor-pointer">&times;</button></td>
+                                    </tr>
+                                </template>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                {{-- Daftar Nama Peserta ($table_peserta) --}}
+                <div class="space-y-2">
+                    <div class="flex items-center justify-between">
+                        <label class="font-bold text-slate-700">Daftar Nama Peserta Lampiran</label>
+                        <button type="button" @click="ndModal.peserta.push({ nama: '', kecamatan: '', keterangan: '' })"
+                            class="px-2.5 py-1 rounded-lg bg-sky-50 text-sky-700 border border-sky-200 text-[11px] font-bold cursor-pointer">+ Tambah Peserta</button>
+                    </div>
+                    <div class="border border-slate-200 rounded-2xl overflow-visible">
+                        <table class="w-full text-left text-[11px]">
+                            <thead class="bg-slate-50 border-b border-slate-200 text-slate-500">
+                                <tr>
+                                    <th class="p-2 w-10 text-center rounded-tl-2xl">No</th>
+                                    <th class="p-2">Nama</th>
+                                    <th class="p-2 w-36">Kecamatan</th>
+                                    <th class="p-2">Keterangan</th>
+                                    <th class="p-2 w-10 rounded-tr-2xl"></th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                <template x-for="(ps, psIdx) in ndModal.peserta" :key="'ps-' + psIdx">
+                                    <tr>
+                                        <td class="p-2 text-center font-bold text-slate-400" x-text="psIdx + 1"></td>
+                                        <td class="p-1.5 relative">
+                                            <input type="text"
+                                                x-model="ps.nama"
+                                                @focus="activePesertaIdx = psIdx"
+                                                @input="activePesertaIdx = psIdx"
+                                                @keydown.escape="activePesertaIdx = null"
+                                                @click.away="if (activePesertaIdx === psIdx) activePesertaIdx = null"
+                                                placeholder="Ketik nama petugas..."
+                                                autocomplete="off"
+                                                class="w-full border border-slate-200 rounded-lg px-2 py-1 bg-white">
+                                            <div x-show="activePesertaIdx === psIdx && filterPesertaCandidates(ps.nama).length > 0"
+                                                x-cloak
+                                                class="absolute left-1.5 right-1.5 top-full mt-0.5 z-50 bg-white border border-slate-200 rounded-xl shadow-lg max-h-44 overflow-y-auto divide-y divide-slate-100">
+                                                <template x-for="(cand, cIdx) in filterPesertaCandidates(ps.nama)" :key="'cand-' + psIdx + '-' + cIdx">
+                                                    <button type="button"
+                                                        @mousedown.prevent="selectPesertaCandidate(psIdx, cand)"
+                                                        class="w-full text-left px-2.5 py-1.5 hover:bg-sky-50 flex items-center justify-between gap-2 cursor-pointer">
+                                                        <span class="font-semibold text-slate-800 truncate" x-text="cand.nama"></span>
+                                                        <span class="text-[10px] text-slate-500 shrink-0" x-text="'Kec. ' + cand.kecamatan"></span>
+                                                    </button>
+                                                </template>
+                                            </div>
+                                        </td>
+                                        <td class="p-1.5"><input type="text" x-model="ps.kecamatan" readonly class="w-full border border-slate-200 rounded-lg px-2 py-1 bg-slate-100 text-slate-600 cursor-not-allowed"></td>
+                                        <td class="p-1.5"><input type="text" x-model="ps.keterangan" class="w-full border border-slate-200 rounded-lg px-2 py-1 bg-white"></td>
+                                        <td class="p-1.5 text-center"><button type="button" @click="ndModal.peserta.splice(psIdx, 1)" class="text-rose-500 font-bold cursor-pointer">&times;</button></td>
+                                    </tr>
+                                </template>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="pt-3 flex items-center justify-end gap-2.5 border-t border-slate-100">
+                    <button type="button" @click="ndModal = null" class="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-600 font-semibold cursor-pointer">Batal</button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-semibold cursor-pointer">Simpan Nota Dinas</button>
+                </div>
+            </form>
+        </div>
+        </template>
+    </div>
 </div>
 @endsection
 
@@ -91,8 +306,103 @@
 <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
 <script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
 <script>
+window.pendukungPage = function () {
+    return {
+        ndModal: null,
+        showPokPicker: false,
+        pokQuery: '',
+        pokResults: [],
+        pokLoading: false,
+        pesertaCandidates: @json($pesertaCandidates ?? []),
+        activePesertaIdx: null,
+
+        openNdModal(info) {
+            this.ndModal = JSON.parse(JSON.stringify(info));
+            this.showPokPicker = false;
+            this.pokQuery = '';
+            this.pokResults = [];
+            this.activePesertaIdx = null;
+            if (!this.ndModal.hari && this.ndModal.tgl) {
+                this.updateHariFromTgl();
+            }
+            this.$nextTick(() => { lucide.createIcons(); });
+        },
+
+        filterPesertaCandidates(query) {
+            const q = String(query || '').trim().toLowerCase();
+            if (!q) {
+                return this.pesertaCandidates.slice(0, 10);
+            }
+            return this.pesertaCandidates
+                .filter(c => String(c.nama || '').toLowerCase().includes(q))
+                .slice(0, 10);
+        },
+
+        selectPesertaCandidate(idx, cand) {
+            if (!this.ndModal || !this.ndModal.peserta || !this.ndModal.peserta[idx]) return;
+            this.ndModal.peserta[idx].nama = cand.nama;
+            this.ndModal.peserta[idx].kecamatan = cand.kecamatan || 'Wonosobo';
+            this.activePesertaIdx = null;
+        },
+
+        updateHariFromTgl() {
+            if (!this.ndModal || !this.ndModal.tgl) return;
+            const d = new Date(this.ndModal.tgl + 'T00:00:00');
+            if (isNaN(d)) return;
+            const hariNames = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+            this.ndModal.hari = hariNames[d.getDay()] || 'Senin';
+        },
+
+        async searchPokForNd() {
+            if (!this.ndModal) return;
+            this.pokLoading = true;
+            try {
+                const url = @json(route('administrasi.pok.search-items'))
+                    + '?tahun=' + encodeURIComponent(this.ndModal.tahun || new Date().getFullYear())
+                    + '&q=' + encodeURIComponent(this.pokQuery || '');
+                const res = await fetch(url, { headers: { 'Accept': 'application/json' } });
+                const data = await res.json();
+                if (res.ok && data.ok) {
+                    this.pokResults = data.items || [];
+                }
+            } catch (e) {
+                console.error('Gagal mencari POK:', e);
+            } finally {
+                this.pokLoading = false;
+            }
+        },
+
+        selectPokForNd(item) {
+            if (!this.ndModal) return;
+            this.ndModal.pok_item_id = item.id;
+            const kroKode = String(item.kro_kode || '-');
+            const kroSuffix = kroKode.includes('.') ? kroKode.substring(kroKode.indexOf('.') + 1) : kroKode;
+            const roKode = String(item.ro_kode || '-');
+            const roSuffix = roKode.includes('.') ? roKode.substring(roKode.lastIndexOf('.') + 1) : roKode;
+            const roRaw = String(item.ro_nama || '');
+            let bmaPart = String(item.kro_nama || '-');
+            let roTitle = roRaw || '-';
+            if (roRaw.includes(':')) {
+                const idx = roRaw.indexOf(':');
+                bmaPart = roRaw.substring(0, idx).trim();
+                roTitle = roRaw.substring(idx + 1).trim();
+            }
+            roTitle = roTitle.toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
+            this.ndModal.mata_anggaran = [
+                (item.kegiatan_kode || '-') + ' : ' + (item.kegiatan_nama || '-'),
+                kroSuffix + ' : ' + bmaPart,
+                roSuffix + ' : ' + roTitle,
+                (item.akun_kode || '-') + ' : ' + (item.akun_nama || '-')
+            ].join('\n');
+            this.showPokPicker = false;
+        }
+    };
+};
+
 document.addEventListener('DOMContentLoaded', function () {
     const loadingBadge = `<span class="inline-flex items-center justify-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-semibold bg-slate-100/90 text-slate-500 border border-slate-200/70 whitespace-nowrap" title="Fitur sedang disiapkan"><svg class="w-3 h-3 animate-spin text-slate-400" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path></svg><span>Segera</span></span>`;
+
+    const ndMap = new Map();
 
     $('#tbl-administrasi-pendukung').DataTable({
         processing: true,
@@ -123,7 +433,23 @@ document.addEventListener('DOMContentLoaded', function () {
                     return `<span class="inline-flex items-center justify-center px-2.5 py-1 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200/70 whitespace-nowrap" title="Lengkapi alokasi wilayah penugasan terlebih dahulu">Belum Lengkap</span>`;
                 }
             },
-            { data: null, orderable: false, searchable: false, className: 'py-3.5 px-3 text-center', render: () => loadingBadge },
+            {
+                data: 'nota_dinas_info',
+                orderable: false,
+                searchable: false,
+                className: 'py-3.5 px-3 text-center',
+                render: (nd) => {
+                    ndMap.set(Number(nd.sub_kegiatan_id), nd);
+                    if (nd.exists) {
+                        return `<div class="inline-flex items-center gap-1.5 whitespace-nowrap">
+                            <button type="button" data-nd-sub="${nd.sub_kegiatan_id}" class="btn-open-nd inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-violet-50 text-violet-700 border border-violet-200/80 hover:bg-violet-100 text-[11px] font-bold transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xs cursor-pointer">Edit</button>
+                            <a href="${nd.word_url}" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-sky-50 text-sky-700 border border-sky-200/80 hover:bg-sky-100 text-[11px] font-bold transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xs">Word</a>
+                            <a href="${nd.pdf_url}" target="_blank" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-rose-50 text-rose-700 border border-rose-200/80 hover:bg-rose-100 text-[11px] font-bold transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xs">PDF</a>
+                        </div>`;
+                    }
+                    return `<button type="button" data-nd-sub="${nd.sub_kegiatan_id}" class="btn-open-nd inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-[11px] font-semibold shadow-2xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-sm whitespace-nowrap cursor-pointer">+ Buat Nota Dinas</button>`;
+                }
+            },
             { data: null, orderable: false, searchable: false, className: 'py-3.5 px-3 text-center', render: () => loadingBadge },
         ],
         language: {
@@ -133,6 +459,14 @@ document.addEventListener('DOMContentLoaded', function () {
             info: 'Menampilkan _START_ - _END_ dari _TOTAL_ tahapan',
             zeroRecords: 'Belum ada tahapan kegiatan pada tahun ini',
         },
+    });
+
+    $('#tbl-administrasi-pendukung').on('click', '.btn-open-nd', function () {
+        const id = Number($(this).data('nd-sub'));
+        const info = ndMap.get(id);
+        if (info) {
+            window.dispatchEvent(new CustomEvent('open-nd-modal', { detail: info }));
+        }
     });
 });
 </script>

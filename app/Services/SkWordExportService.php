@@ -35,12 +35,23 @@ class SkWordExportService
         $tglDipa = $this->formatTanggalIndo($landasan?->tgl_dipa);
         $tglSk = $this->formatTanggalIndo($sk->tgl_sk);
 
+        $periode = $sk->subKegiatan?->periodeKegiatan;
+        $master = $periode?->masterKegiatan;
+        $defaultKegiatan = trim(implode(' ', array_filter([
+            trim((string) ($master?->nama ?? '')),
+            trim((string) ($periode?->nama_periode ?? '')),
+        ])));
+        $kegiatanVal = trim((string) $sk->kegiatan);
+        if ($defaultKegiatan !== '' && ($kegiatanVal === '' || str_contains($kegiatanVal, 'Disinkronkan dari Rencana Kegiatan'))) {
+            $kegiatanVal = $defaultKegiatan;
+        }
+
         $vars = [
             '$no_sk' => (string) $sk->no_sk,
             '$ROLE' => mb_strtoupper(trim($sk->role), 'UTF-8'),
             '$role' => mb_convert_case(trim($sk->role), MB_CASE_TITLE, 'UTF-8'),
-            '$KEGIATAN' => mb_strtoupper(trim($sk->kegiatan), 'UTF-8'),
-            '$kegiatan' => trim($sk->kegiatan),
+            '$KEGIATAN' => mb_strtoupper($kegiatanVal, 'UTF-8'),
+            '$kegiatan' => $kegiatanVal,
             '$tahun' => (string) $sk->tahun,
             '$no_kepka_kpa' => (string) ($landasan?->no_kepka_kpa ?: '-'),
             '$tgl_kepka_kpa' => $tglKepkaKpa,

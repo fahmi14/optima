@@ -59,4 +59,9 @@ class SubKegiatan extends Model
     {
         return $this->hasOne(DokumenSk::class, 'sub_kegiatan_id');
     }
+
+    public function dokumenNotaDinas(): HasOne
+    {
+        return $this->hasOne(DokumenNotaDinas::class, 'sub_kegiatan_id');
+    }
 }

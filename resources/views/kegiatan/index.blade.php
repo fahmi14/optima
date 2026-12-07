@@ -3,46 +3,7 @@
 @section('title', 'Kegiatan & Periode')
 
 @section('content')
-<div x-data="{
-    openMaster: false,
-    openImport: false,
-    addPeriodeMaster: null,
-    editMaster: null,
-    editPeriode: null,
-    copyPeriodeModal: null,
-    incompleteWarning: null,
-
-    openEditMaster(master) {
-        this.editMaster = {
-            id: master.id,
-            tim_kerja_id: master.tim_kerja_id,
-            nama: master.nama,
-            tahun: master.tahun,
-            deskripsi: master.deskripsi || ''
-        };
-    },
-
-    openEditPeriode(per, masterNama) {
-        this.editPeriode = {
-            id: per.id,
-            master_nama: masterNama,
-            nama_periode: per.nama_periode,
-            pagu_transport: Number(per.pagu_transport || 0),
-            pagu_honor: Number(per.pagu_honor || 0)
-        };
-    },
-
-    openCopyPeriode(per, masterNama) {
-        this.copyPeriodeModal = {
-            id: per.id,
-            master_nama: masterNama,
-            source_nama: per.nama_periode,
-            nama_periode: per.nama_periode + ' (Salinan)',
-            copy_tahapan: true,
-            copy_petugas: true
-        };
-    }
-}">
+<div x-data="kegiatanPage()">
     <div class="reveal-on-scroll flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
         <div>
             <h1 class="text-lg font-bold text-slate-800">Daftar Kegiatan &amp; Periode</h1>
@@ -103,202 +64,298 @@
         <a href="{{ route('kegiatan.index') }}" class="px-3 py-2 text-xs font-semibold text-slate-500 hover:text-slate-800">Reset</a>
     </form>
 
-    <!-- Tabel Daftar Kegiatan & Periode -->
-    <div data-reveal-delay="100" class="reveal-on-scroll bg-white border border-slate-200/80 rounded-3xl shadow-2xs overflow-hidden">
-        <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse text-xs">
-                <thead>
-                    <tr class="bg-slate-100/70 border-b border-slate-200 text-[11px] font-semibold text-slate-500 uppercase">
-                        <th class="py-3.5 px-4">Periode &amp; Jadwal</th>
-                        <th class="py-3.5 px-4">Tahapan &amp; Tugas</th>
-                        <th class="py-3.5 px-4">Pagu Transport</th>
-                        <th class="py-3.5 px-4">Pagu Honor</th>
-                        <th class="py-3.5 px-4 min-w-[230px]">Serapan Transport &amp; Honor</th>
-                        <th class="py-3.5 px-4 text-right">Aksi</th>
-                    </tr>
-                </thead>
-                @forelse($kegiatans as $master)
-                    <tbody x-data="{ open: true }" data-reveal-delay="{{ ($loop->index % 6) * 45 }}" class="reveal-fade-only divide-y divide-slate-100 border-t border-slate-200/80">
-                        <!-- Group Header Row per Master Kegiatan (Clickable Expand/Collapse) -->
-                        <tr @click="open = !open" class="bg-slate-50/90 hover:bg-slate-100/70 cursor-pointer select-none transition-colors">
-                            <td colspan="5" class="py-3 px-4">
+    <!-- Daftar Kegiatan & Periode (Desain Kartu Lega & Fresh) -->
+    <div class="space-y-5">
+        @forelse($kegiatans as $master)
+            @php
+                // Kelompokkan Serapan Honor berdasarkan sumber POK (pok_item_id), bisa > 1 jika beda sumber POK
+                $honorGroups = $master->periodes
+                    ->groupBy(fn ($p) => $p->pok_item_id ? 'pok_' . $p->pok_item_id : 'manual')
+                    ->map(function ($group, $key) {
+                        $first = $group->first();
+                        $pok = $first?->pokItem;
+                        $terpakai = (float) $group->sum(function ($p) {
+                            return $p->subKegiatans->sum(function ($sub) {
+                                return $sub->penugasans->sum(function ($t) use ($sub) {
+                                    $satuan = (float) ($t->honor_satuan ?: ($sub->honor_per_satuan ?? 0));
+                                    return (float) ($t->honor_total ?: ($satuan * (int) $t->target_volume));
+                                });
+                            });
+                        });
+                        $pagu = $pok ? (float) ($pok->jumlah ?: $group->max('pagu_honor')) : (float) $group->sum('pagu_honor');
+                        $persen = $pagu > 0 ? round(($terpakai / $pagu) * 100, 1) : ($terpakai > 0 ? 100 : 0);
+                        return [
+                            'label' => $pok ? $pok->uraian : 'Honor (Manual / Non-POK)',
+                            'sublabel' => $pok ? trim(($pok->akun_kode ?: '') . ($pok->ro_kode ? ' • ' . $pok->ro_kode : '')) : ($group->count() . ' periode'),
+                            'is_pok' => (bool) $pok,
+                            'pagu' => $pagu,
+                            'terpakai' => $terpakai,
+                            'sisa' => max(0, $pagu - $terpakai),
+                            'persen' => $persen,
+                        ];
+                    })
+                    ->filter(fn ($g) => $g['pagu'] > 0 || $g['terpakai'] > 0 || $g['is_pok'])
+                    ->values();
+
+                // Kelompokkan Serapan Translok berdasarkan sumber POK (pok_transport_item_id), bisa > 1 jika beda sumber POK
+                $translokGroups = $master->periodes
+                    ->groupBy(fn ($p) => $p->pok_transport_item_id ? 'pok_' . $p->pok_transport_item_id : 'manual')
+                    ->map(function ($group, $key) {
+                        $first = $group->first();
+                        $pok = $first?->pokTransportItem;
+                        $terpakai = (float) $group->sum(fn ($p) => $p->alokasiTransports->where('status_spj', '!=', 'Ditolak')->sum('nominal'));
+                        $pagu = $pok ? (float) ($pok->jumlah ?: $group->max('pagu_transport')) : (float) $group->sum('pagu_transport');
+                        $persen = $pagu > 0 ? round(($terpakai / $pagu) * 100, 1) : ($terpakai > 0 ? 100 : 0);
+                        return [
+                            'label' => $pok ? $pok->uraian : 'Translok (Manual / Non-POK)',
+                            'sublabel' => $pok ? trim(($pok->akun_kode ?: '') . ($pok->ro_kode ? ' • ' . $pok->ro_kode : '')) : ($group->count() . ' periode'),
+                            'is_pok' => (bool) $pok,
+                            'pagu' => $pagu,
+                            'terpakai' => $terpakai,
+                            'sisa' => max(0, $pagu - $terpakai),
+                            'persen' => $persen,
+                        ];
+                    })
+                    ->filter(fn ($g) => $g['pagu'] > 0 || $g['terpakai'] > 0 || $g['is_pok'])
+                    ->values();
+            @endphp
+
+            <div x-data="{ open: true }" data-reveal-delay="{{ ($loop->index % 6) * 45 }}"
+                 class="reveal-on-scroll bg-white border border-slate-200/80 rounded-3xl shadow-2xs overflow-hidden transition hover:border-slate-300/90">
+                <!-- Header Master Kegiatan -->
+                <div @click="open = !open"
+                     class="p-5 sm:p-6 bg-gradient-to-r from-slate-50/80 via-white to-sky-50/40 cursor-pointer select-none transition-colors hover:bg-slate-50/90">
+                    <div class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
+                        <div class="flex items-start gap-3.5 min-w-0">
+                            <span class="mt-0.5 inline-flex items-center justify-center w-7 h-7 rounded-xl bg-white border border-slate-200/90 text-slate-500 shadow-2xs shrink-0 transition-transform duration-200"
+                                  :class="open ? 'rotate-90 text-indigo-600 border-indigo-200' : ''">
+                                <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                            </span>
+                            <div class="space-y-1.5 min-w-0">
                                 <div class="flex flex-wrap items-center gap-2">
-                                    <span class="inline-flex items-center justify-center w-5 h-5 rounded-md bg-white border border-slate-200 text-slate-500 transition-transform duration-150" :class="open ? 'rotate-90' : ''">
-                                        <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
-                                    </span>
-                                    <span class="font-bold text-slate-800 text-xs">{{ $master->nama }}</span>
-                                    @if($master->deskripsi)
-                                        <span class="text-[11px] text-slate-500 font-medium truncate max-w-md" title="{{ $master->deskripsi }}">&mdash; {{ $master->deskripsi }}</span>
-                                    @endif
-                                    <span class="px-2 py-0.5 text-[10px] font-semibold rounded-md bg-slate-200/80 text-slate-700">{{ $master->tahun }}</span>
-                                    <span class="px-2 py-0.5 text-[10px] font-semibold rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200/70">{{ $master->timKerja?->nama }}</span>
-                                    <span class="text-[11px] text-slate-400">&middot; {{ $master->periodes->count() }} periode</span>
+                                    <h2 class="text-sm sm:text-base font-bold text-slate-800 tracking-tight">{{ $master->nama }}</h2>
+                                    <span class="px-2.5 py-0.5 text-[11px] font-bold rounded-full bg-slate-100 text-slate-700 border border-slate-200/80">{{ $master->tahun }}</span>
+                                    <span class="px-2.5 py-0.5 text-[11px] font-semibold rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/80">{{ $master->timKerja?->nama }}</span>
+                                    <span class="px-2.5 py-0.5 text-[11px] font-medium rounded-full bg-sky-50 text-sky-700 border border-sky-200/70">{{ $master->periodes->count() }} periode</span>
                                 </div>
-                            </td>
-                            <td @click.stop class="py-3 px-4 text-right whitespace-nowrap space-x-1">
-                                <form method="POST" action="{{ route('kegiatan.master.sync-rencana', $master) }}" class="inline">
-                                    @csrf
-                                    <button type="submit" title="Sync kegiatan & petugas ini ke Rencana Kegiatan" class="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold bg-sky-50 text-sky-700 border border-sky-100 hover:bg-sky-100 rounded-lg cursor-pointer transition">
-                                        <i data-lucide="refresh-cw" class="w-3 h-3"></i>
-                                        <span>Sync</span>
+                                @if($master->deskripsi)
+                                    <p class="text-xs text-slate-500 leading-relaxed">{{ $master->deskripsi }}</p>
+                                @endif
+                            </div>
+                        </div>
+
+                        <div @click.stop class="flex flex-wrap items-center gap-2 shrink-0 pl-10 lg:pl-0">
+                            <form method="POST" action="{{ route('kegiatan.master.sync-rencana', $master) }}" class="inline">
+                                @csrf
+                                <button type="submit" title="Sync kegiatan & petugas ini ke Rencana Kegiatan"
+                                        class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-sky-50 text-sky-700 border border-sky-200/80 hover:bg-sky-100 rounded-xl cursor-pointer transition">
+                                    <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                                    <span>Sync</span>
+                                </button>
+                            </form>
+                            <button type="button" @click="openAddPeriode({{ $master->toJson() }})"
+                                    class="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl cursor-pointer transition shadow-2xs">
+                                <i data-lucide="plus" class="w-3.5 h-3.5 text-emerald-600"></i>
+                                <span>Tambah Periode</span>
+                            </button>
+                            <button type="button" @click="openEditMaster({{ $master->toJson() }})" title="Edit Master Kegiatan"
+                                    class="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200/70 hover:bg-indigo-100 rounded-xl cursor-pointer transition">
+                                <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
+                                <span>Edit</span>
+                            </button>
+                            <form method="POST" action="{{ route('kegiatan.master.destroy', $master) }}" class="inline"
+                                  onsubmit="return optimaConfirm(event, 'Hapus Master Kegiatan {{ $master->nama }} beserta seluruh periode dan penugasannya?', 'Hapus Master Kegiatan')">
+                                @csrf @method('DELETE')
+                                <button type="submit" title="Hapus Master Kegiatan"
+                                        class="inline-flex items-center p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl cursor-pointer transition">
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+
+                    @if($honorGroups->isNotEmpty() || $translokGroups->isNotEmpty())
+                        <div class="mt-4 pl-0 sm:pl-10 grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                            @foreach($honorGroups as $hg)
+                                <div class="p-3.5 rounded-2xl bg-white/90 border border-emerald-200/70 space-y-2 shadow-2xs">
+                                    <div class="flex items-start justify-between gap-2 text-xs">
+                                        <div class="min-w-0">
+                                            <span class="font-bold text-emerald-800 block truncate" title="{{ $hg['label'] }}">
+                                                Serapan Honor ({{ $hg['persen'] }}%) &bull; {{ \Illuminate\Support\Str::limit($hg['label'], 42) }}
+                                            </span>
+                                            @if($hg['sublabel'])
+                                                <span class="text-[10px] text-slate-400 font-medium">{{ $hg['sublabel'] }}</span>
+                                            @endif
+                                        </div>
+                                        <span class="font-bold text-emerald-700 shrink-0">Sisa: Rp {{ number_format($hg['sisa'], 0, ',', '.') }}</span>
+                                    </div>
+                                    <div class="w-full h-2 bg-emerald-100/70 rounded-full overflow-hidden">
+                                        <div class="h-full rounded-full transition-all duration-300 {{ $hg['pagu'] > 0 && $hg['terpakai'] > $hg['pagu'] ? 'bg-rose-500' : 'bg-emerald-500' }}"
+                                             style="width: {{ min(100, $hg['persen']) }}%"></div>
+                                    </div>
+                                    <p class="text-[11px] text-slate-500">
+                                        Terpakai <strong class="text-slate-700">Rp {{ number_format($hg['terpakai'], 0, ',', '.') }}</strong> dari pagu <strong class="text-slate-700">Rp {{ number_format($hg['pagu'], 0, ',', '.') }}</strong>
+                                    </p>
+                                </div>
+                            @endforeach
+
+                            @foreach($translokGroups as $tg)
+                                <div class="p-3.5 rounded-2xl bg-white/90 border border-sky-200/70 space-y-2 shadow-2xs">
+                                    <div class="flex items-start justify-between gap-2 text-xs">
+                                        <div class="min-w-0">
+                                            <span class="font-bold text-sky-800 block truncate" title="{{ $tg['label'] }}">
+                                                Serapan Translok ({{ $tg['persen'] }}%) &bull; {{ \Illuminate\Support\Str::limit($tg['label'], 42) }}
+                                            </span>
+                                            @if($tg['sublabel'])
+                                                <span class="text-[10px] text-slate-400 font-medium">{{ $tg['sublabel'] }}</span>
+                                            @endif
+                                        </div>
+                                        <span class="font-bold text-sky-700 shrink-0">Sisa: Rp {{ number_format($tg['sisa'], 0, ',', '.') }}</span>
+                                    </div>
+                                    <div class="w-full h-2 bg-sky-100/70 rounded-full overflow-hidden">
+                                        <div class="h-full rounded-full transition-all duration-300 {{ $tg['pagu'] > 0 && $tg['terpakai'] > $tg['pagu'] ? 'bg-rose-500' : 'bg-sky-500' }}"
+                                             style="width: {{ min(100, $tg['persen']) }}%"></div>
+                                    </div>
+                                    <p class="text-[11px] text-slate-500">
+                                        Terpakai <strong class="text-slate-700">Rp {{ number_format($tg['terpakai'], 0, ',', '.') }}</strong> dari pagu <strong class="text-slate-700">Rp {{ number_format($tg['pagu'], 0, ',', '.') }}</strong>
+                                    </p>
+                                </div>
+                            @endforeach
+                        </div>
+                    @endif
+                </div>
+
+                <!-- Daftar Periode di dalam Master Kegiatan -->
+                <div x-show="open" x-transition.opacity.duration.150ms class="border-t border-slate-100 divide-y divide-slate-100">
+                    @forelse($master->periodes as $per)
+                        @php
+                            $terpakaiTransport = (float) $per->alokasiTransports->where('status_spj', '!=', 'Ditolak')->sum('nominal');
+                            $allTasks = $per->subKegiatans->flatMap->penugasans;
+                            $doneTasks = $allTasks->where('status', 'Selesai')->count();
+                            $totalTasks = $allTasks->count();
+
+                            $terpakaiHonor = (float) $per->subKegiatans->sum(function ($sub) {
+                                return $sub->penugasans->sum(function ($t) use ($sub) {
+                                    $satuan = (float) ($t->honor_satuan ?: ($sub->honor_per_satuan ?? 0));
+                                    return (float) ($t->honor_total ?: ($satuan * (int) $t->target_volume));
+                                });
+                            });
+
+                            $paguTrans = (float) $per->pagu_transport;
+                            $paguHonor = (float) ($per->pagu_honor ?? 0);
+
+                            $missingFields = [];
+                            if ($paguTrans <= 0) {
+                                $missingFields[] = 'Pagu Transport Lokal masih Rp 0';
+                            }
+                            if ($paguHonor <= 0) {
+                                $missingFields[] = 'Pagu Honor masih Rp 0';
+                            }
+                        @endphp
+
+                        <div class="px-5 sm:px-6 py-4 hover:bg-slate-50/70 transition-colors flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
+                            <!-- Info Periode & Sumber POK -->
+                            <div class="space-y-1.5 min-w-0 flex-1">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="w-2 h-2 rounded-full bg-indigo-400 shrink-0"></span>
+                                    <h3 class="text-sm font-bold text-slate-800">{{ $per->nama_periode }}</h3>
+                                    @if(!empty($missingFields))
+                                        <button type="button"
+                                            @click="openEditPeriode({{ $per->toJson() }}, @js($master->nama), {{ (int) $master->tahun }})"
+                                            title="Klik untuk melengkapi pagu periode"
+                                            class="inline-flex items-center gap-1 px-2.5 py-0.5 text-[11px] font-bold rounded-full bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition cursor-pointer">
+                                            <i data-lucide="alert-triangle" class="w-3 h-3 text-amber-600"></i>
+                                            <span>Isian Belum Lengkap</span>
+                                        </button>
+                                    @endif
+                                </div>
+                                <div class="flex flex-wrap items-center gap-2 pl-4 text-[11px]">
+                                    <span class="font-semibold text-slate-600">{{ $per->subKegiatans->count() }} tahapan</span>
+                                    <span class="text-slate-300">&bull;</span>
+                                    <span class="text-slate-500">{{ $doneTasks }} / {{ $totalTasks }} tugas selesai</span>
+                                    @if($per->pokItem)
+                                        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 text-[10px] font-bold rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/80" title="{{ $per->pokItem->uraian }}">
+                                            POK Honor: {{ \Illuminate\Support\Str::limit($per->pokItem->uraian, 38) }}
+                                        </span>
+                                    @endif
+                                    @if($per->pokTransportItem)
+                                        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 text-[10px] font-bold rounded-full bg-sky-50 text-sky-700 border border-sky-200/80" title="{{ $per->pokTransportItem->uraian }}">
+                                            POK Translok: {{ \Illuminate\Support\Str::limit($per->pokTransportItem->uraian, 38) }}
+                                        </span>
+                                    @endif
+                                </div>
+                            </div>
+
+                            <!-- Ringkasan Pagu & Nominal Dialokasikan -->
+                            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs shrink-0">
+                                <div class="px-3 py-2 rounded-xl bg-slate-50/90 border border-slate-200/70">
+                                    <span class="text-[10px] text-slate-400 font-semibold block">Pagu Translok</span>
+                                    <span class="font-bold text-slate-700">Rp {{ number_format($paguTrans, 0, ',', '.') }}</span>
+                                </div>
+                                <div class="px-3 py-2 rounded-xl bg-slate-50/90 border border-slate-200/70">
+                                    <span class="text-[10px] text-slate-400 font-semibold block">Pagu Honor</span>
+                                    <span class="font-bold text-indigo-700">Rp {{ number_format($paguHonor, 0, ',', '.') }}</span>
+                                </div>
+                                <div class="px-3 py-2 rounded-xl bg-sky-50/60 border border-sky-200/60">
+                                    <span class="text-[10px] text-sky-700 font-semibold block">Alokasi Translok</span>
+                                    <span class="font-bold text-sky-900">Rp {{ number_format($terpakaiTransport, 0, ',', '.') }}</span>
+                                </div>
+                                <div class="px-3 py-2 rounded-xl bg-emerald-50/60 border border-emerald-200/60">
+                                    <span class="text-[10px] text-emerald-700 font-semibold block">Alokasi Honor</span>
+                                    <span class="font-bold text-emerald-900">Rp {{ number_format($terpakaiHonor, 0, ',', '.') }}</span>
+                                </div>
+                            </div>
+
+                            <!-- Tombol Aksi Periode -->
+                            <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                                @if(!empty($missingFields))
+                                    <button type="button"
+                                        @click="incompleteWarning = {
+                                            per: {{ $per->toJson() }},
+                                            masterNama: @js($master->nama),
+                                            kelolaUrl: @js(route('kegiatan.periode.show', $per)),
+                                            missing: @js($missingFields)
+                                        }"
+                                        class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-amber-500 text-white hover:bg-amber-600 rounded-xl transition cursor-pointer shadow-2xs">
+                                        <span>Kelola Tahapan &amp; Tugas</span>
+                                        <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
                                     </button>
-                                </form>
-                                <button @click="addPeriodeMaster = {{ $master->toJson() }}" class="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 rounded-lg cursor-pointer transition">
-                                    + Tambah Periode
+                                @else
+                                    <a href="{{ route('kegiatan.periode.show', $per) }}"
+                                       class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-slate-800 text-white hover:bg-slate-900 rounded-xl transition shadow-2xs">
+                                        <span>Kelola Tahapan &amp; Tugas</span>
+                                        <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                                    </a>
+                                @endif
+                                <button type="button" @click="openCopyPeriode({{ $per->toJson() }}, @js($master->nama))" title="Copy Periode"
+                                        class="inline-flex items-center gap-1 px-3 py-2 text-xs font-semibold text-sky-700 bg-sky-50 hover:bg-sky-100 border border-sky-200/80 rounded-xl cursor-pointer transition">
+                                    <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                                    <span>Copy</span>
                                 </button>
-                                <button @click="openEditMaster({{ $master->toJson() }})" title="Edit Master Kegiatan" class="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-100 hover:bg-indigo-100 rounded-lg cursor-pointer transition">
-                                    <i data-lucide="edit-3" class="w-3 h-3"></i>
-                                    <span>Edit</span>
+                                <button type="button" @click="openEditPeriode({{ $per->toJson() }}, @js($master->nama), {{ (int) $master->tahun }})" title="Edit Periode"
+                                        class="inline-flex items-center p-2 text-indigo-600 bg-indigo-50/70 hover:bg-indigo-100 border border-indigo-200/60 rounded-xl cursor-pointer transition">
+                                    <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
                                 </button>
-                                <form method="POST" action="{{ route('kegiatan.master.destroy', $master) }}" class="inline" onsubmit="return optimaConfirm(event, 'Hapus Master Kegiatan {{ $master->nama }} beserta seluruh periode dan penugasannya?', 'Hapus Master Kegiatan')">
+                                <form method="POST" action="{{ route('kegiatan.periode.destroy', $per) }}" class="inline"
+                                      onsubmit="return optimaConfirm(event, 'Hapus periode {{ $per->nama_periode }} beserta seluruh tahapan di dalamnya?', 'Hapus Periode')">
                                     @csrf @method('DELETE')
-                                    <button type="submit" title="Hapus Master Kegiatan" class="inline-flex items-center p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer transition">
+                                    <button type="submit" title="Hapus Periode"
+                                            class="inline-flex items-center p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl cursor-pointer transition">
                                         <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
                                     </button>
                                 </form>
-                            </td>
-                        </tr>
-
-                        @forelse($master->periodes as $per)
-                            @php
-                                $terpakaiTransport = (float) $per->alokasiTransports->where('status_spj', '!=', 'Ditolak')->sum('nominal');
-                                $allTasks = $per->subKegiatans->flatMap->penugasans;
-                                $doneTasks = $allTasks->where('status', 'Selesai')->count();
-                                $totalTasks = $allTasks->count();
-
-                                $terpakaiHonor = (float) $per->subKegiatans->sum(function ($sub) {
-                                    return $sub->penugasans->sum(function ($t) use ($sub) {
-                                        $satuan = (float) ($t->honor_satuan ?: ($sub->honor_per_satuan ?? 0));
-                                        return (float) ($t->honor_total ?: ($satuan * (int) $t->target_volume));
-                                    });
-                                });
-
-                                $paguTrans = (float) $per->pagu_transport;
-                                $paguHonor = (float) ($per->pagu_honor ?? 0);
-
-                                $persenTrans = $paguTrans > 0 ? round(($terpakaiTransport / $paguTrans) * 100, 1) : ($terpakaiTransport > 0 ? 100 : 0);
-                                $persenHonor = $paguHonor > 0 ? round(($terpakaiHonor / $paguHonor) * 100, 1) : ($terpakaiHonor > 0 ? 100 : 0);
-
-                                $missingFields = [];
-                                if ($paguTrans <= 0) {
-                                    $missingFields[] = 'Pagu Transport Lokal masih Rp 0';
-                                }
-                                if ($paguHonor <= 0) {
-                                    $missingFields[] = 'Pagu Honor masih Rp 0';
-                                }
-                            @endphp
-                            <tr x-show="open" x-transition.opacity.duration.150ms class="hover:bg-slate-50/50 transition-colors">
-                                <td class="py-3.5 pl-10 pr-4">
-                                    <div class="flex flex-wrap items-center gap-2">
-                                        <p class="font-semibold text-slate-800">{{ $per->nama_periode }}</p>
-                                        @if(!empty($missingFields))
-                                            <button type="button"
-                                                @click="openEditPeriode({{ $per->toJson() }}, @js($master->nama))"
-                                                title="Klik untuk melengkapi pagu periode"
-                                                class="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded-full bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition cursor-pointer">
-                                                <i data-lucide="alert-triangle" class="w-3 h-3 text-amber-600"></i>
-                                                <span>Isian Belum Lengkap</span>
-                                            </button>
-                                        @endif
-                                    </div>
-                                </td>
-                                <td class="py-3.5 px-4 text-slate-600">
-                                    <span class="font-medium text-slate-800">{{ $per->subKegiatans->count() }} tahapan</span>
-                                    <span class="text-[11px] text-slate-400 block">{{ $doneTasks }} / {{ $totalTasks }} tugas selesai</span>
-                                </td>
-                                <td class="py-3.5 px-4 font-semibold text-slate-700 whitespace-nowrap">
-                                    Rp {{ number_format($paguTrans, 0, ',', '.') }}
-                                </td>
-                                <td class="py-3.5 px-4 font-semibold text-indigo-700 whitespace-nowrap">
-                                    Rp {{ number_format($paguHonor, 0, ',', '.') }}
-                                </td>
-                                <!-- 1 Kolom Serapan Transport & Honor dengan Progress Bar Atas Bawah -->
-                                <td class="py-3.5 px-4">
-                                    <div class="space-y-2">
-                                        <!-- Atas: Progress Bar Transport -->
-                                        <div class="space-y-1">
-                                            <div class="flex items-center justify-between text-[10px]">
-                                                <span class="font-bold text-sky-700">Transport</span>
-                                                <span class="font-semibold text-slate-700">
-                                                    Rp {{ number_format($terpakaiTransport, 0, ',', '.') }}
-                                                    <span class="text-slate-400">({{ $persenTrans }}%)</span>
-                                                </span>
-                                            </div>
-                                            <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                                                <div
-                                                    class="h-full rounded-full transition-all duration-300 {{ $paguTrans > 0 && $terpakaiTransport > $paguTrans ? 'bg-rose-500' : 'bg-sky-500' }}"
-                                                    style="width: {{ min(100, $persenTrans) }}%"
-                                                ></div>
-                                            </div>
-                                        </div>
-
-                                        <!-- Bawah: Progress Bar Honor -->
-                                        <div class="space-y-1">
-                                            <div class="flex items-center justify-between text-[10px]">
-                                                <span class="font-bold text-emerald-700">Honor</span>
-                                                <span class="font-semibold text-slate-700">
-                                                    Rp {{ number_format($terpakaiHonor, 0, ',', '.') }}
-                                                    <span class="text-slate-400">({{ $persenHonor }}%)</span>
-                                                </span>
-                                            </div>
-                                            <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                                                <div
-                                                    class="h-full rounded-full transition-all duration-300 {{ $paguHonor > 0 && $terpakaiHonor > $paguHonor ? 'bg-rose-500' : 'bg-emerald-500' }}"
-                                                    style="width: {{ min(100, $persenHonor) }}%"
-                                                ></div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </td>
-                                <td class="py-3.5 px-4 text-right whitespace-nowrap space-x-1">
-                                    @if(!empty($missingFields))
-                                        <button type="button"
-                                            @click="incompleteWarning = {
-                                                per: {{ $per->toJson() }},
-                                                masterNama: @js($master->nama),
-                                                kelolaUrl: @js(route('kegiatan.periode.show', $per)),
-                                                missing: @js($missingFields)
-                                            }"
-                                            class="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold bg-amber-500 text-white hover:bg-amber-600 rounded-lg transition cursor-pointer">
-                                            <span>Kelola Tahapan &amp; Tugas</span>
-                                            <i data-lucide="arrow-right" class="w-3 h-3"></i>
-                                        </button>
-                                    @else
-                                        <a href="{{ route('kegiatan.periode.show', $per) }}" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold bg-slate-800 text-white hover:bg-slate-900 rounded-lg transition">
-                                            <span>Kelola Tahapan &amp; Tugas</span>
-                                            <i data-lucide="arrow-right" class="w-3 h-3"></i>
-                                        </a>
-                                    @endif
-                                    <button type="button" @click="openCopyPeriode({{ $per->toJson() }}, @js($master->nama))" title="Copy Periode" class="inline-flex items-center gap-1 px-2 py-1.5 text-[11px] font-semibold text-sky-700 bg-sky-50 hover:bg-sky-100 border border-sky-100 rounded-lg cursor-pointer transition">
-                                        <i data-lucide="copy" class="w-3 h-3"></i>
-                                        <span>Copy</span>
-                                    </button>
-                                    <button type="button" @click="openEditPeriode({{ $per->toJson() }}, @js($master->nama))" title="Edit Periode" class="inline-flex items-center p-1.5 text-indigo-600 hover:bg-indigo-50 rounded-lg cursor-pointer transition">
-                                        <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
-                                    </button>
-                                    <form method="POST" action="{{ route('kegiatan.periode.destroy', $per) }}" class="inline" onsubmit="return optimaConfirm(event, 'Hapus periode {{ $per->nama_periode }} beserta seluruh tahapan di dalamnya?', 'Hapus Periode')">
-                                        @csrf @method('DELETE')
-                                        <button type="submit" title="Hapus Periode" class="inline-flex items-center p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer transition">
-                                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-                                        </button>
-                                    </form>
-                                </td>
-                            </tr>
-                        @empty
-                            <tr x-show="open">
-                                <td colspan="6" class="py-3.5 pl-10 pr-4 text-slate-400 italic">Belum ada periode pada kegiatan ini.</td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                @empty
-                    <tbody>
-                        <tr>
-                            <td colspan="6" class="py-10 text-center text-slate-400">Tidak ada data kegiatan yang sesuai filter.</td>
-                        </tr>
-                    </tbody>
-                @endforelse
-            </table>
-        </div>
+                            </div>
+                        </div>
+                    @empty
+                        <div class="px-6 py-5 text-xs text-slate-400 italic">Belum ada periode pada kegiatan ini.</div>
+                    @endforelse
+                </div>
+            </div>
+        @empty
+            <div class="bg-white border border-slate-200/80 rounded-3xl p-10 text-center text-xs text-slate-400 shadow-2xs">
+                Tidak ada data kegiatan yang sesuai filter.
+            </div>
+        @endforelse
     </div>
 
     <!-- Modal Master Kegiatan Baru -->
@@ -385,7 +442,7 @@
 
     <!-- Modal Tambah Periode -->
     <div x-show="addPeriodeMaster" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4">
-        <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 space-y-5 shadow-2xl border border-slate-100" x-if="addPeriodeMaster">
+        <div class="bg-white rounded-3xl max-w-2xl w-full p-6 sm:p-7 space-y-5 shadow-2xl border border-slate-100 max-h-[92vh] overflow-y-auto" x-if="addPeriodeMaster">
             <div class="flex items-center justify-between pb-3 border-b border-slate-100">
                 <div>
                     <span class="inline-block px-2.5 py-0.5 text-[10px] font-bold rounded-md bg-emerald-50 text-emerald-700 border border-emerald-100">Periode Baru</span>
@@ -395,18 +452,133 @@
             </div>
             <form method="POST" :action="'{{ url('/kegiatan') }}/' + addPeriodeMaster.id + '/periode'" class="space-y-4 text-xs">
                 @csrf
+                <input type="hidden" name="pok_item_id" :value="addPeriodePok.linkHonor ? (addPeriodePok.pok_item_id || '') : ''">
+                <input type="hidden" name="pok_transport_item_id" :value="addPeriodePok.linkTranslok ? (addPeriodePok.pok_transport_item_id || '') : ''">
                 <div>
                     <label class="block font-semibold text-slate-700 mb-1.5">Nama Periode</label>
                     <input type="text" name="nama_periode" required placeholder="Contoh: Periode April" class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5">
                 </div>
+
+                {{-- Pilih Tahun & Versi POK --}}
+                <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-600 mb-1">Tahun POK</label>
+                        <select x-model.number="pokTahun" @change="pokVersionId = 0; loadPokMetaAndSearch()" data-native-select
+                            class="w-full border border-slate-200 rounded-xl px-3 py-2 bg-white font-semibold text-xs">
+                            <template x-for="y in pokAvailableYears" :key="'add-yr-' + y">
+                                <option :value="y" x-text="'Tahun ' + y"></option>
+                            </template>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-600 mb-1">Versi POK (Terbaru di Atas)</label>
+                        <select x-model.number="pokVersionId" @change="refreshActivePokSearches()" data-native-select
+                            class="w-full border border-slate-200 rounded-xl px-3 py-2 bg-white font-semibold text-xs">
+                            <template x-for="v in pokVersions" :key="'add-ver-' + v.id">
+                                <option :value="v.id" x-text="'Versi ' + v.tanggal_revisi + (v.keterangan ? ' (' + v.keterangan + ')' : '')"></option>
+                            </template>
+                            <option x-show="pokVersions.length === 0" value="0">Belum ada POK tahun ini</option>
+                        </select>
+                    </div>
+                </div>
+
+                {{-- Link Pagu Honor ke POK (Selain Satuan O-K) --}}
+                <div class="p-3.5 rounded-2xl bg-emerald-50/50 border border-emerald-200/70 space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="font-bold text-emerald-900">Link Pagu Honor ke POK? <span class="text-[10px] font-normal text-emerald-700">(Selain O-K)</span></span>
+                        <div class="flex items-center gap-1.5">
+                            <button type="button" @click="addPeriodePok.linkHonor = false; addPeriodePok.pok_item_id = null; addPeriodePok.selectedHonor = null;"
+                                :class="!addPeriodePok.linkHonor ? 'bg-slate-800 text-white' : 'bg-white text-slate-600 border border-slate-200'"
+                                class="px-2.5 py-1 rounded-lg text-[10px] font-bold cursor-pointer">Tidak</button>
+                            <button type="button" @click="addPeriodePok.linkHonor = true; searchPokByCategory('honor');"
+                                :class="addPeriodePok.linkHonor ? 'bg-emerald-600 text-white' : 'bg-white text-slate-600 border border-slate-200'"
+                                class="px-2.5 py-1 rounded-lg text-[10px] font-bold cursor-pointer">Ya, Cari Honor POK</button>
+                        </div>
+                    </div>
+                    <div x-show="addPeriodePok.linkHonor" x-cloak class="space-y-2">
+                        <div x-show="addPeriodePok.selectedHonor" class="p-3 rounded-xl bg-white border border-emerald-300 text-xs space-y-1">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="font-bold text-emerald-900" x-text="addPeriodePok.selectedHonor?.uraian"></span>
+                                <button type="button" @click="addPeriodePok.selectedHonor = null; addPeriodePok.pok_item_id = null; searchPokByCategory('honor');" class="text-[11px] text-rose-500 font-bold cursor-pointer">Ganti</button>
+                            </div>
+                            <p class="text-[11px] text-slate-600">Output (RO): <strong x-text="addPeriodePok.selectedHonor?.output || '-'"></strong></p>
+                            <p class="text-[10px] text-slate-500" x-text="(addPeriodePok.selectedHonor?.akun || '') + ' • Satuan: ' + (addPeriodePok.selectedHonor?.satuan || '-') + ' • Harga: Rp ' + new Intl.NumberFormat('id-ID').format(addPeriodePok.selectedHonor?.harga_satuan || 0)"></p>
+                        </div>
+                        <div x-show="!addPeriodePok.selectedHonor" class="space-y-2">
+                            <input type="text" x-model="pokHonorQuery" @input.debounce.250ms="searchPokByCategory('honor')"
+                                placeholder="Cari rincian honor, Output (RO), akun, atau komponen..."
+                                class="w-full border border-emerald-200 rounded-xl px-3.5 py-2.5 bg-white text-xs focus:outline-none focus:ring-1 focus:ring-emerald-400">
+                            <p x-show="pokHonorLoading" class="text-[11px] text-emerald-700 font-semibold">Mencari rincian honor POK...</p>
+                            <div class="max-h-60 overflow-y-auto space-y-2 pr-1">
+                                <template x-for="item in pokHonorResults" :key="'add-h-' + item.id">
+                                    <button type="button" @click="addPeriodePok.pok_item_id = item.id; addPeriodePok.selectedHonor = item; addPeriodePok.pagu_honor = Math.round(item.jumlah);"
+                                        class="w-full text-left p-3.5 rounded-2xl bg-white hover:bg-emerald-50 border border-slate-200 hover:border-emerald-300 transition cursor-pointer space-y-1 shadow-2xs">
+                                        <div class="flex items-start justify-between gap-3">
+                                            <span class="text-xs font-bold text-slate-900 leading-snug" x-text="item.uraian"></span>
+                                            <span class="text-xs font-extrabold text-emerald-700 shrink-0" x-text="'Rp ' + new Intl.NumberFormat('id-ID').format(item.jumlah)"></span>
+                                        </div>
+                                        <p class="text-[11px] text-slate-700">Output (RO): <span class="font-semibold" x-text="item.output"></span></p>
+                                        <p class="text-[10px] text-slate-500" x-text="item.komponen + ' • ' + item.akun + ' • Satuan: ' + (item.satuan || '-') + ' (@ Rp ' + new Intl.NumberFormat('id-ID').format(item.harga_satuan) + ')'"></p>
+                                    </button>
+                                </template>
+                                <p x-show="!pokHonorLoading && pokHonorResults.length === 0" class="text-[11px] text-slate-400 text-center py-3">Tidak ada rincian honor ditemukan.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                {{-- Link Pagu Translok ke POK (Khusus Satuan O-K) --}}
+                <div class="p-3.5 rounded-2xl bg-sky-50/50 border border-sky-200/70 space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="font-bold text-sky-900">Link Pagu Translok ke POK? <span class="text-[10px] font-normal text-sky-700">(Satuan O-K)</span></span>
+                        <div class="flex items-center gap-1.5">
+                            <button type="button" @click="addPeriodePok.linkTranslok = false; addPeriodePok.pok_transport_item_id = null; addPeriodePok.selectedTranslok = null;"
+                                :class="!addPeriodePok.linkTranslok ? 'bg-slate-800 text-white' : 'bg-white text-slate-600 border border-slate-200'"
+                                class="px-2.5 py-1 rounded-lg text-[10px] font-bold cursor-pointer">Tidak</button>
+                            <button type="button" @click="addPeriodePok.linkTranslok = true; searchPokByCategory('translok');"
+                                :class="addPeriodePok.linkTranslok ? 'bg-sky-600 text-white' : 'bg-white text-slate-600 border border-slate-200'"
+                                class="px-2.5 py-1 rounded-lg text-[10px] font-bold cursor-pointer">Ya, Cari Translok POK</button>
+                        </div>
+                    </div>
+                    <div x-show="addPeriodePok.linkTranslok" x-cloak class="space-y-2">
+                        <div x-show="addPeriodePok.selectedTranslok" class="p-3 rounded-xl bg-white border border-sky-300 text-xs space-y-1">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="font-bold text-sky-900" x-text="addPeriodePok.selectedTranslok?.uraian"></span>
+                                <button type="button" @click="addPeriodePok.selectedTranslok = null; addPeriodePok.pok_transport_item_id = null; searchPokByCategory('translok');" class="text-[11px] text-rose-500 font-bold cursor-pointer">Ganti</button>
+                            </div>
+                            <p class="text-[11px] text-slate-600">Output (RO): <strong x-text="addPeriodePok.selectedTranslok?.output || '-'"></strong></p>
+                        </div>
+                        <div x-show="!addPeriodePok.selectedTranslok" class="space-y-2">
+                            <input type="text" x-model="pokTranslokQuery" @input.debounce.250ms="searchPokByCategory('translok')"
+                                placeholder="Cari rincian translok (O-K), Output (RO), akun..."
+                                class="w-full border border-sky-200 rounded-xl px-3.5 py-2.5 bg-white text-xs focus:outline-none focus:ring-1 focus:ring-sky-400">
+                            <p x-show="pokTranslokLoading" class="text-[11px] text-sky-700 font-semibold">Mencari rincian translok POK...</p>
+                            <div class="max-h-60 overflow-y-auto space-y-2 pr-1">
+                                <template x-for="item in pokTranslokResults" :key="'add-t-' + item.id">
+                                    <button type="button" @click="addPeriodePok.pok_transport_item_id = item.id; addPeriodePok.selectedTranslok = item; addPeriodePok.pagu_transport = Math.round(item.jumlah);"
+                                        class="w-full text-left p-3.5 rounded-2xl bg-white hover:bg-sky-50 border border-slate-200 hover:border-sky-300 transition cursor-pointer space-y-1 shadow-2xs">
+                                        <div class="flex items-start justify-between gap-3">
+                                            <span class="text-xs font-bold text-slate-900 leading-snug" x-text="item.uraian"></span>
+                                            <span class="text-xs font-extrabold text-sky-700 shrink-0" x-text="'Rp ' + new Intl.NumberFormat('id-ID').format(item.jumlah)"></span>
+                                        </div>
+                                        <p class="text-[11px] text-slate-700">Output (RO): <span class="font-semibold" x-text="item.output"></span></p>
+                                        <p class="text-[10px] text-slate-500" x-text="item.komponen + ' • ' + item.akun + ' • Satuan: ' + (item.satuan || '-') + ' (@ Rp ' + new Intl.NumberFormat('id-ID').format(item.harga_satuan) + ')'"></p>
+                                    </button>
+                                </template>
+                                <p x-show="!pokTranslokLoading && pokTranslokResults.length === 0" class="text-[11px] text-slate-400 text-center py-3">Tidak ada rincian translok (O-K) ditemukan.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                         <label class="block font-semibold text-slate-700 mb-1.5">Pagu Transport Lokal (Rp)</label>
-                        <input type="number" name="pagu_transport" value="0" min="0" required class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5">
+                        <input type="number" name="pagu_transport" x-model.number="addPeriodePok.pagu_transport" min="0" required class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 font-bold">
                     </div>
                     <div>
                         <label class="block font-semibold text-slate-700 mb-1.5">Pagu Honor (Rp)</label>
-                        <input type="number" name="pagu_honor" value="0" min="0" required class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5">
+                        <input type="number" name="pagu_honor" x-model.number="addPeriodePok.pagu_honor" min="0" required class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 font-bold">
                     </div>
                 </div>
                 <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
@@ -419,7 +591,7 @@
 
     <!-- Modal Edit Periode -->
     <div x-show="editPeriode" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4">
-        <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 space-y-5 shadow-2xl border border-slate-100" x-if="editPeriode">
+        <div class="bg-white rounded-3xl max-w-2xl w-full p-6 sm:p-7 space-y-5 shadow-2xl border border-slate-100 max-h-[92vh] overflow-y-auto" x-if="editPeriode">
             <div class="flex items-center justify-between pb-3 border-b border-slate-100">
                 <div>
                     <span class="inline-block px-2.5 py-0.5 text-[10px] font-bold rounded-md bg-indigo-50 text-indigo-700 border border-indigo-100">Edit Periode</span>
@@ -430,18 +602,132 @@
             <form method="POST" :action="'{{ url('/periode') }}/' + editPeriode.id" class="space-y-4 text-xs">
                 @csrf
                 @method('PUT')
+                <input type="hidden" name="pok_item_id" :value="editPeriode.link_pok ? (editPeriode.pok_item_id || '') : ''">
+                <input type="hidden" name="pok_transport_item_id" :value="editPeriode.link_translok ? (editPeriode.pok_transport_item_id || '') : ''">
                 <div>
                     <label class="block font-semibold text-slate-700 mb-1.5">Nama Periode</label>
                     <input type="text" name="nama_periode" x-model="editPeriode.nama_periode" required class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 font-semibold">
                 </div>
+
+                {{-- Pilih Tahun & Versi POK --}}
+                <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-600 mb-1">Tahun POK</label>
+                        <select x-model.number="pokTahun" @change="pokVersionId = 0; loadPokMetaAndSearch()" data-native-select
+                            class="w-full border border-slate-200 rounded-xl px-3 py-2 bg-white font-semibold text-xs">
+                            <template x-for="y in pokAvailableYears" :key="'edit-yr-' + y">
+                                <option :value="y" x-text="'Tahun ' + y"></option>
+                            </template>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-600 mb-1">Versi POK (Terbaru di Atas)</label>
+                        <select x-model.number="pokVersionId" @change="refreshActivePokSearches()" data-native-select
+                            class="w-full border border-slate-200 rounded-xl px-3 py-2 bg-white font-semibold text-xs">
+                            <template x-for="v in pokVersions" :key="'edit-ver-' + v.id">
+                                <option :value="v.id" x-text="'Versi ' + v.tanggal_revisi + (v.keterangan ? ' (' + v.keterangan + ')' : '')"></option>
+                            </template>
+                            <option x-show="pokVersions.length === 0" value="0">Belum ada POK tahun ini</option>
+                        </select>
+                    </div>
+                </div>
+
+                {{-- Link Pagu Honor ke POK (Selain O-K) --}}
+                <div class="p-3.5 rounded-2xl bg-emerald-50/50 border border-emerald-200/70 space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="font-bold text-emerald-900">Link Pagu Honor ke POK? <span class="text-[10px] font-normal text-emerald-700">(Selain O-K)</span></span>
+                        <div class="flex items-center gap-1.5">
+                            <button type="button" @click="editPeriode.link_pok = false; editPeriode.pok_item_id = null; editPeriode.pok_item = null;"
+                                :class="!editPeriode.link_pok ? 'bg-slate-800 text-white' : 'bg-white text-slate-600 border border-slate-200'"
+                                class="px-2.5 py-1 rounded-lg text-[10px] font-bold cursor-pointer">Tidak</button>
+                            <button type="button" @click="editPeriode.link_pok = true; searchPokByCategory('honor');"
+                                :class="editPeriode.link_pok ? 'bg-emerald-600 text-white' : 'bg-white text-slate-600 border border-slate-200'"
+                                class="px-2.5 py-1 rounded-lg text-[10px] font-bold cursor-pointer">Ya, Cari Honor POK</button>
+                        </div>
+                    </div>
+                    <div x-show="editPeriode.link_pok" x-cloak class="space-y-2">
+                        <div x-show="editPeriode.pok_item" class="p-3 rounded-xl bg-white border border-emerald-300 text-xs space-y-1">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="font-bold text-emerald-900" x-text="editPeriode.pok_item?.uraian"></span>
+                                <button type="button" @click="editPeriode.pok_item = null; editPeriode.pok_item_id = null; searchPokByCategory('honor');" class="text-[11px] text-rose-500 font-bold cursor-pointer">Ganti</button>
+                            </div>
+                            <p class="text-[11px] text-slate-600">Output (RO): <strong x-text="editPeriode.pok_item?.output || editPeriode.pok_item?.ro_nama || '-'"></strong></p>
+                        </div>
+                        <div x-show="!editPeriode.pok_item" class="space-y-2">
+                            <input type="text" x-model="pokHonorQuery" @input.debounce.250ms="searchPokByCategory('honor')"
+                                placeholder="Cari rincian honor, Output (RO), akun, atau komponen..."
+                                class="w-full border border-emerald-200 rounded-xl px-3.5 py-2.5 bg-white text-xs focus:outline-none focus:ring-1 focus:ring-emerald-400">
+                            <p x-show="pokHonorLoading" class="text-[11px] text-emerald-700 font-semibold">Mencari rincian honor POK...</p>
+                            <div class="max-h-60 overflow-y-auto space-y-2 pr-1">
+                                <template x-for="item in pokHonorResults" :key="'edit-h-' + item.id">
+                                    <button type="button" @click="editPeriode.pok_item_id = item.id; editPeriode.pok_item = item; editPeriode.pagu_honor = Math.round(item.jumlah);"
+                                        class="w-full text-left p-3.5 rounded-2xl bg-white hover:bg-emerald-50 border border-slate-200 hover:border-emerald-300 transition cursor-pointer space-y-1 shadow-2xs">
+                                        <div class="flex items-start justify-between gap-3">
+                                            <span class="text-xs font-bold text-slate-900 leading-snug" x-text="item.uraian"></span>
+                                            <span class="text-xs font-extrabold text-emerald-700 shrink-0" x-text="'Rp ' + new Intl.NumberFormat('id-ID').format(item.jumlah)"></span>
+                                        </div>
+                                        <p class="text-[11px] text-slate-700">Output (RO): <span class="font-semibold" x-text="item.output"></span></p>
+                                        <p class="text-[10px] text-slate-500" x-text="item.komponen + ' • ' + item.akun + ' • Satuan: ' + (item.satuan || '-') + ' (@ Rp ' + new Intl.NumberFormat('id-ID').format(item.harga_satuan) + ')'"></p>
+                                    </button>
+                                </template>
+                                <p x-show="!pokHonorLoading && pokHonorResults.length === 0" class="text-[11px] text-slate-400 text-center py-3">Tidak ada rincian honor ditemukan.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                {{-- Link Pagu Translok ke POK (Khusus Satuan O-K) --}}
+                <div class="p-3.5 rounded-2xl bg-sky-50/50 border border-sky-200/70 space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="font-bold text-sky-900">Link Pagu Translok ke POK? <span class="text-[10px] font-normal text-sky-700">(Satuan O-K)</span></span>
+                        <div class="flex items-center gap-1.5">
+                            <button type="button" @click="editPeriode.link_translok = false; editPeriode.pok_transport_item_id = null; editPeriode.pok_transport_item = null;"
+                                :class="!editPeriode.link_translok ? 'bg-slate-800 text-white' : 'bg-white text-slate-600 border border-slate-200'"
+                                class="px-2.5 py-1 rounded-lg text-[10px] font-bold cursor-pointer">Tidak</button>
+                            <button type="button" @click="editPeriode.link_translok = true; searchPokByCategory('translok');"
+                                :class="editPeriode.link_translok ? 'bg-sky-600 text-white' : 'bg-white text-slate-600 border border-slate-200'"
+                                class="px-2.5 py-1 rounded-lg text-[10px] font-bold cursor-pointer">Ya, Cari Translok POK</button>
+                        </div>
+                    </div>
+                    <div x-show="editPeriode.link_translok" x-cloak class="space-y-2">
+                        <div x-show="editPeriode.pok_transport_item" class="p-3 rounded-xl bg-white border border-sky-300 text-xs space-y-1">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="font-bold text-sky-900" x-text="editPeriode.pok_transport_item?.uraian"></span>
+                                <button type="button" @click="editPeriode.pok_transport_item = null; editPeriode.pok_transport_item_id = null; searchPokByCategory('translok');" class="text-[11px] text-rose-500 font-bold cursor-pointer">Ganti</button>
+                            </div>
+                            <p class="text-[11px] text-slate-600">Output (RO): <strong x-text="editPeriode.pok_transport_item?.output || editPeriode.pok_transport_item?.ro_nama || '-'"></strong></p>
+                        </div>
+                        <div x-show="!editPeriode.pok_transport_item" class="space-y-2">
+                            <input type="text" x-model="pokTranslokQuery" @input.debounce.250ms="searchPokByCategory('translok')"
+                                placeholder="Cari rincian translok (O-K), Output (RO), akun..."
+                                class="w-full border border-sky-200 rounded-xl px-3.5 py-2.5 bg-white text-xs focus:outline-none focus:ring-1 focus:ring-sky-400">
+                            <p x-show="pokTranslokLoading" class="text-[11px] text-sky-700 font-semibold">Mencari rincian translok POK...</p>
+                            <div class="max-h-60 overflow-y-auto space-y-2 pr-1">
+                                <template x-for="item in pokTranslokResults" :key="'edit-t-' + item.id">
+                                    <button type="button" @click="editPeriode.pok_transport_item_id = item.id; editPeriode.pok_transport_item = item; editPeriode.pagu_transport = Math.round(item.jumlah);"
+                                        class="w-full text-left p-3.5 rounded-2xl bg-white hover:bg-sky-50 border border-slate-200 hover:border-sky-300 transition cursor-pointer space-y-1 shadow-2xs">
+                                        <div class="flex items-start justify-between gap-3">
+                                            <span class="text-xs font-bold text-slate-900 leading-snug" x-text="item.uraian"></span>
+                                            <span class="text-xs font-extrabold text-sky-700 shrink-0" x-text="'Rp ' + new Intl.NumberFormat('id-ID').format(item.jumlah)"></span>
+                                        </div>
+                                        <p class="text-[11px] text-slate-700">Output (RO): <span class="font-semibold" x-text="item.output"></span></p>
+                                        <p class="text-[10px] text-slate-500" x-text="item.komponen + ' • ' + item.akun + ' • Satuan: ' + (item.satuan || '-') + ' (@ Rp ' + new Intl.NumberFormat('id-ID').format(item.harga_satuan) + ')'"></p>
+                                    </button>
+                                </template>
+                                <p x-show="!pokTranslokLoading && pokTranslokResults.length === 0" class="text-[11px] text-slate-400 text-center py-3">Tidak ada rincian translok (O-K) ditemukan.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                         <label class="block font-semibold text-slate-700 mb-1.5">Pagu Transport Lokal (Rp)</label>
-                        <input type="number" name="pagu_transport" x-model.number="editPeriode.pagu_transport" min="0" required class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5">
+                        <input type="number" name="pagu_transport" x-model.number="editPeriode.pagu_transport" min="0" required class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 font-bold">
                     </div>
                     <div>
                         <label class="block font-semibold text-slate-700 mb-1.5">Pagu Honor (Rp)</label>
-                        <input type="number" name="pagu_honor" x-model.number="editPeriode.pagu_honor" min="0" required class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5">
+                        <input type="number" name="pagu_honor" x-model.number="editPeriode.pagu_honor" min="0" required class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 font-bold">
                     </div>
                 </div>
                 <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
@@ -704,4 +990,135 @@
         </div>
     </div>
 </div>
+
+<script>
+window.kegiatanPage = function () {
+    return {
+        openMaster: false,
+        openImport: false,
+        addPeriodeMaster: null,
+        editMaster: null,
+        editPeriode: null,
+        copyPeriodeModal: null,
+        incompleteWarning: null,
+        addPeriodePok: { linkHonor: false, linkTranslok: false, pok_item_id: null, pok_transport_item_id: null, selectedHonor: null, selectedTranslok: null, pagu_honor: 0, pagu_transport: 0 },
+        pokTahun: new Date().getFullYear(),
+        pokVersionId: 0,
+        pokAvailableYears: [2027, new Date().getFullYear(), new Date().getFullYear() + 1],
+        pokVersions: [],
+        pokHonorQuery: '',
+        pokHonorResults: [],
+        pokHonorLoading: false,
+        pokTranslokQuery: '',
+        pokTranslokResults: [],
+        pokTranslokLoading: false,
+
+        async loadPokMetaAndSearch() {
+            await this.searchPokByCategory('honor');
+        },
+
+        refreshActivePokSearches() {
+            if (this.addPeriodeMaster) {
+                if (this.addPeriodePok.linkHonor) this.searchPokByCategory('honor');
+                if (this.addPeriodePok.linkTranslok) this.searchPokByCategory('translok');
+            }
+            if (this.editPeriode) {
+                if (this.editPeriode.link_pok) this.searchPokByCategory('honor');
+                if (this.editPeriode.link_translok) this.searchPokByCategory('translok');
+            }
+        },
+
+        async searchPokByCategory(category = 'honor') {
+            const isTranslok = category === 'translok';
+            const q = isTranslok ? this.pokTranslokQuery : this.pokHonorQuery;
+            if (isTranslok) { this.pokTranslokLoading = true; } else { this.pokHonorLoading = true; }
+
+            try {
+                const url = @json(route('administrasi.pok.search-items'))
+                    + '?tahun=' + encodeURIComponent(this.pokTahun || new Date().getFullYear())
+                    + '&version_id=' + encodeURIComponent(this.pokVersionId || 0)
+                    + '&category=' + encodeURIComponent(category)
+                    + '&q=' + encodeURIComponent(q || '');
+                const res = await fetch(url, { headers: { 'Accept': 'application/json' } });
+                const data = await res.json();
+                if (res.ok && data.ok) {
+                    if (Array.isArray(data.available_years) && data.available_years.length > 0) {
+                        this.pokAvailableYears = data.available_years;
+                    }
+                    this.pokVersions = data.versions || [];
+                    if (data.selected_version_id) {
+                        this.pokVersionId = Number(data.selected_version_id);
+                    }
+                    if (isTranslok) {
+                        this.pokTranslokResults = data.items || [];
+                    } else {
+                        this.pokHonorResults = data.items || [];
+                    }
+                }
+            } catch (e) {
+                console.error('Gagal mencari POK:', e);
+            } finally {
+                if (isTranslok) { this.pokTranslokLoading = false; } else { this.pokHonorLoading = false; }
+            }
+        },
+
+        openAddPeriode(master) {
+            this.addPeriodeMaster = master;
+            this.addPeriodePok = { linkHonor: false, linkTranslok: false, pok_item_id: null, pok_transport_item_id: null, selectedHonor: null, selectedTranslok: null, pagu_honor: 0, pagu_transport: 0 };
+            this.pokTahun = Number(master.tahun || new Date().getFullYear());
+            this.pokVersionId = 0;
+            this.pokHonorQuery = '';
+            this.pokHonorResults = [];
+            this.pokTranslokQuery = '';
+            this.pokTranslokResults = [];
+            this.loadPokMetaAndSearch();
+        },
+
+        openEditMaster(master) {
+            this.editMaster = {
+                id: master.id,
+                tim_kerja_id: master.tim_kerja_id,
+                nama: master.nama,
+                tahun: master.tahun,
+                deskripsi: master.deskripsi || ''
+            };
+        },
+
+        openEditPeriode(per, masterNama, masterTahun = null) {
+            this.editPeriode = {
+                id: per.id,
+                master_nama: masterNama,
+                master_tahun: masterTahun || new Date().getFullYear(),
+                nama_periode: per.nama_periode,
+                pagu_transport: Number(per.pagu_transport || 0),
+                pagu_honor: Number(per.pagu_honor || 0),
+                link_pok: !!per.pok_item_id,
+                pok_item_id: per.pok_item_id || null,
+                pok_item: per.pok_item || null,
+                link_translok: !!per.pok_transport_item_id,
+                pok_transport_item_id: per.pok_transport_item_id || null,
+                pok_transport_item: per.pok_transport_item || null
+            };
+            this.pokTahun = Number(this.editPeriode.master_tahun);
+            this.pokVersionId = 0;
+            this.pokHonorQuery = '';
+            this.pokHonorResults = [];
+            this.pokTranslokQuery = '';
+            this.pokTranslokResults = [];
+            this.loadPokMetaAndSearch();
+        },
+
+        openCopyPeriode(per, masterNama) {
+            this.copyPeriodeModal = {
+                id: per.id,
+                master_nama: masterNama,
+                source_nama: per.nama_periode,
+                nama_periode: per.nama_periode + ' (Salinan)',
+                copy_tahapan: true,
+                copy_petugas: true
+            };
+        }
+    };
+};
+</script>
 @endsection

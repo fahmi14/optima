@@ -110,7 +110,7 @@ class PenugasanWizardController extends Controller
                 'nip_sobat' => $u->nip ?: ($u->id_sobat ?: '-'),
                 'tim' => $u->timKerja?->nama ?? '-',
                 'kecamatan_id' => $u->kecamatan_id,
-                'kecamatan_nama' => $u->kecamatan?->nama ?? '-',
+                'kecamatan_nama' => $u->kecamatanAsalNama(),
                 'in_rencana' => in_array((int) $u->id, $rencanaIds, true),
                 'workload' => $wl,
             ];
@@ -154,7 +154,7 @@ class PenugasanWizardController extends Controller
                 'nip_sobat' => $u->nip ?: ($u->id_sobat ?: '-'),
                 'tim' => $u->timKerja?->nama ?? '-',
                 'kecamatan_id' => $u->kecamatan_id,
-                'kecamatan_nama' => $u->kecamatan?->nama ?? '-',
+                'kecamatan_nama' => $u->kecamatanAsalNama(),
                 'workload' => $wl,
             ];
         });
@@ -167,7 +167,7 @@ class PenugasanWizardController extends Controller
      */
     public function create(SubKegiatan $sub): View
     {
-        $sub->load('periodeKegiatan.masterKegiatan');
+        $sub->load(['periodeKegiatan.masterKegiatan', 'periodeKegiatan.pokItem']);
         $periode = $sub->periodeKegiatan;
         $tahun = (int) ($periode->masterKegiatan?->tahun ?? date('Y'));
         $monthDate = $sub->deadline_tahapan ? Carbon::parse($sub->deadline_tahapan) : ($periode->tgl_mulai ? Carbon::parse($periode->tgl_mulai) : now());
@@ -224,7 +224,7 @@ class PenugasanWizardController extends Controller
                     'tipe' => $u->tipe,
                     'role_label' => $u->roleLabel(),
                     'kecamatan_id' => $u->kecamatan_id,
-                    'kecamatan_nama' => $u->kecamatan?->nama ?? '-',
+                    'kecamatan_nama' => $u->kecamatanAsalNama(),
                     'in_rencana' => in_array((int) $u->id, $rencanaPetugasIds, true),
                 ];
             })
@@ -245,7 +245,7 @@ class PenugasanWizardController extends Controller
                     'nip_sobat' => $u->nip ?: ($u->id_sobat ?: '-'),
                     'tim' => $u->timKerja?->nama ?? '-',
                     'kecamatan_id' => $u->kecamatan_id,
-                    'kecamatan_nama' => $u->kecamatan?->nama ?? '-',
+                    'kecamatan_nama' => $u->kecamatanAsalNama(),
                     'in_rencana' => true,
                     'workload' => $wl,
                 ];
@@ -1064,7 +1064,7 @@ class PenugasanWizardController extends Controller
         return $query->get()
             ->map(function (User $u) {
                 $norm = $this->normalizeNameForMatch($u->name);
-                $kecNama = $u->kecamatan?->nama ?: ($u->masterMitra?->alamat_kecamatan ?: '-');
+                $kecNama = $u->kecamatanAsalNama();
                 $desaNama = $u->masterMitra?->alamat_desa ?: '-';
                 $sobatId = $u->sobat_id ?: ($u->masterMitra?->sobat_id ?: '-');
                 return [

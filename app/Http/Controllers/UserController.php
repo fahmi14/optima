@@ -81,6 +81,9 @@ class UserController extends Controller
 
         $data['password'] = Hash::make($data['password']);
         $data['kapasitas_maks'] = $data['kapasitas_maks'] ?? 100;
+        if (($data['tipe'] ?? '') === 'organik' && empty($data['kecamatan_id'])) {
+            $data['kecamatan_id'] = Kecamatan::where('nama', 'Wonosobo')->value('id');
+        }
 
         User::create($data);
 
@@ -109,6 +112,9 @@ class UserController extends Controller
             $data['password'] = Hash::make($data['password']);
         } else {
             unset($data['password']);
+        }
+        if (($data['tipe'] ?? '') === 'organik' && empty($data['kecamatan_id'])) {
+            $data['kecamatan_id'] = Kecamatan::where('nama', 'Wonosobo')->value('id');
         }
 
         $user->update($data);

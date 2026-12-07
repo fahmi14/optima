@@ -349,7 +349,7 @@ class RencanaKegiatanController extends Controller
             ->addColumn('sobat_id', fn (User $u) => $u->masterMitra?->sobat_id ?? $u->id_sobat ?? '-')
             ->addColumn('kontak_email', fn (User $u) => $u->tipe === 'mitra' ? ($u->masterMitra?->email ?? $u->email ?? '-') : ($u->email ?? '-'))
             ->addColumn('kontak_hp', fn (User $u) => $u->tipe === 'mitra' ? ($u->masterMitra?->no_telp ?? $u->no_hp ?? '-') : ($u->no_hp ?? '-'))
-            ->addColumn('domisili_kecamatan', fn (User $u) => $u->masterMitra?->alamat_kecamatan ?? '-')
+            ->addColumn('domisili_kecamatan', fn (User $u) => $u->kecamatanAsalNama())
             ->addColumn('domisili_desa', fn (User $u) => $u->masterMitra?->alamat_desa ?? '-')
             ->addColumn('domisili_detail', fn (User $u) => $u->masterMitra?->alamat_detail ?? '')
             ->addColumn('tim_kerja', fn (User $u) => $u->timKerja?->nama ?? '-')

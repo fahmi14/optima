@@ -354,6 +354,10 @@
                         <i data-lucide="folder-plus" class="w-4 h-4 {{ request()->routeIs('administrasi.pendukung.*') ? 'text-white' : 'text-slate-400' }}"></i>
                         <span>Pendukung</span>
                     </a>
+                    <a href="{{ route('administrasi.pok.index') }}" class="flex items-center gap-3 px-3.5 py-2.5 text-xs font-semibold rounded-xl transition-all {{ request()->routeIs('administrasi.pok.*') ? 'bg-slate-800 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
+                        <i data-lucide="wallet-cards" class="w-4 h-4 {{ request()->routeIs('administrasi.pok.*') ? 'text-white' : 'text-slate-400' }}"></i>
+                        <span>POK</span>
+                    </a>
                 </div>
             </div>
             @endif

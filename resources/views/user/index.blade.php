@@ -80,7 +80,7 @@
                             </td>
                             <td class="py-3 px-4 text-slate-600">
                                 <p>{{ $u->timKerja?->nama ?? '-' }}</p>
-                                <p class="text-[11px] text-slate-400">Kec. {{ $u->kecamatan?->nama ?? '-' }}</p>
+                                <p class="text-[11px] text-slate-400">Kec. {{ $u->kecamatanAsalNama() }}</p>
                             </td>
                             <td class="py-3 px-4 min-w-[160px]">
                                 <div class="flex items-center justify-between text-[11px] mb-1">

@@ -317,7 +317,7 @@ class DashboardController extends Controller
                 'id' => $u->id,
                 'nama' => $u->name,
                 'id_sobat' => $u->id_sobat ?? '-',
-                'kecamatan_nama' => $u->kecamatan?->nama ?? '-',
+                'kecamatan_nama' => $u->kecamatanAsalNama(),
                 'jumlah_tahapan' => $tasks->count(),
                 'total_honor' => (float) $w['total_honor'],
                 'persentase_honor' => (float) $w['persentase_honor'],
@@ -329,7 +329,9 @@ class DashboardController extends Controller
                         'id' => $u->id,
                         'name' => $u->name,
                         'id_sobat' => $u->id_sobat,
-                        'kecamatan' => $u->kecamatan ? ['nama' => $u->kecamatan->nama] : null,
+                        'kecamatan' => $u->tipe === 'organik'
+                            ? ['nama' => 'Wonosobo']
+                            : ($u->kecamatan ? ['nama' => $u->kecamatan->nama] : null),
                     ],
                     'workload' => $w,
                     'tasks' => $tasks,

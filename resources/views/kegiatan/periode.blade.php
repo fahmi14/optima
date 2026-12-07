@@ -756,7 +756,7 @@
                     </div>
                     <div>
                         <label class="block font-semibold text-slate-700 mb-1.5">Honor / Satuan (Rp)</label>
-                        <input type="number" name="honor_per_satuan" value="0" min="0" class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 bg-slate-50/60 focus:bg-white focus:outline-none focus:ring-1 focus:ring-slate-400">
+                        <input type="number" name="honor_per_satuan" value="{{ (int) round((float) ($periode->pokItem?->harga_satuan ?? 0)) }}" min="0" class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 bg-slate-50/60 focus:bg-white focus:outline-none focus:ring-1 focus:ring-slate-400">
                     </div>
                 </div>
                 <div class="grid grid-cols-2 gap-4">

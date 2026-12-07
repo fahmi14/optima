@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Desa;
+use App\Models\DokumenNotaDinas;
 use App\Models\DokumenSk;
 use App\Models\Kecamatan;
 use App\Models\Landasan;
@@ -13,6 +14,8 @@ use App\Models\Penugasan;
 use App\Models\Sls;
 use App\Models\SubKegiatan;
 use App\Models\SubSls;
+use App\Models\User;
+use App\Services\NotaDinasExportService;
 use App\Services\SkWordExportService;
 use Carbon\Carbon;
 use Dompdf\Dompdf;
@@ -35,7 +38,8 @@ use Yajra\DataTables\Facades\DataTables;
 class SuratController extends Controller
 {
     public function __construct(
-        private readonly SkWordExportService $skExportService
+        private readonly SkWordExportService $skExportService,
+        private readonly NotaDinasExportService $notaDinasExportService
     ) {}
 
     public function index(Request $request): View
@@ -94,13 +98,15 @@ class SuratController extends Controller
             })
             ->addColumn('sk_info', function (SubKegiatan $s) {
                 $sk = $s->dokumenSk;
-                $masterNama = $s->periodeKegiatan?->masterKegiatan?->nama ?? '';
-                $masterDetail = trim((string) ($s->periodeKegiatan?->masterKegiatan?->deskripsi ?? ''));
+                $masterNama = trim((string) ($s->periodeKegiatan?->masterKegiatan?->nama ?? ''));
+                $periodeNama = trim((string) ($s->periodeKegiatan?->nama_periode ?? ''));
                 $tahunKeg = $s->periodeKegiatan?->masterKegiatan?->tahun ?? now()->year;
                 $defaultRole = $s->kategori_sbml === 'pengawasan' ? 'Pengawas' : 'Petugas';
-                $defaultDetailKegiatan = $masterDetail !== ''
-                    ? $masterDetail
-                    : trim($masterNama . ($s->nama ? " ({$s->nama})" : ''));
+                $defaultDetailKegiatan = trim(implode(' ', array_filter([$masterNama, $periodeNama])));
+                $savedKegiatan = trim((string) ($sk?->kegiatan ?? ''));
+                $kegiatanVal = ($savedKegiatan !== '' && !str_contains($savedKegiatan, 'Disinkronkan dari Rencana Kegiatan'))
+                    ? $savedKegiatan
+                    : $defaultDetailKegiatan;
 
                 $linkedSt = NoSurat::where('jenis', NoSurat::JENIS_SURAT_TUGAS)
                     ->where('sub_kegiatan_id', $s->id)
@@ -116,7 +122,7 @@ class SuratController extends Controller
                     'no_sk' => $sk?->no_sk ?? '',
                     'tgl_sk' => $sk?->tgl_sk ? $sk->tgl_sk->format('Y-m-d') : ($linkedSt?->tanggal_surat?->format('Y-m-d') ?? ($s->tgl_mulai_tahapan?->format('Y-m-d') ?? now()->format('Y-m-d'))),
                     'role' => $sk?->role ?? $defaultRole,
-                    'kegiatan' => $sk?->kegiatan ?? $defaultDetailKegiatan,
+                    'kegiatan' => $kegiatanVal,
                     'tahun' => $sk?->tahun ?? $tahunKeg,
                     'kpa' => $sk?->kpa ?? '',
                     'linked_st_nomor' => $s->no_surat_tugas ?: ($linkedSt?->nomor_lengkap ?? ''),
@@ -215,11 +221,6 @@ class SuratController extends Controller
             ]
         );
 
-        $sub = SubKegiatan::with('periodeKegiatan.masterKegiatan')->find((int) $data['sub_kegiatan_id']);
-        if ($master = $sub?->periodeKegiatan?->masterKegiatan) {
-            $master->update(['deskripsi' => $data['kegiatan']]);
-        }
-
         return back()->with('success', "Data SK ({$data['no_sk']}) berhasil disimpan dan siap diexport ke Word / PDF.");
     }
 
@@ -229,14 +230,12 @@ class SuratController extends Controller
             ->with(['periodeKegiatan.masterKegiatan', 'penugasans.user'])
             ->firstOrFail();
 
-        $masterNama = $s->periodeKegiatan?->masterKegiatan?->nama ?? '';
-        $masterDetail = trim((string) ($s->periodeKegiatan?->masterKegiatan?->deskripsi ?? ''));
+        $masterNama = trim((string) ($s->periodeKegiatan?->masterKegiatan?->nama ?? ''));
+        $periodeNama = trim((string) ($s->periodeKegiatan?->nama_periode ?? ''));
         $tahunKeg = (int) ($s->periodeKegiatan?->masterKegiatan?->tahun ?? $dokumenSk->tahun ?? now()->year);
         $defaultRole = $s->kategori_sbml === 'pengawasan' ? 'Pengawas' : 'Petugas';
         $role = $dokumenSk->role ?: $defaultRole;
-        $kegiatan = $masterDetail !== ''
-            ? $masterDetail
-            : trim($masterNama . ($s->nama ? " ({$s->nama})" : ''));
+        $kegiatan = trim(implode(' ', array_filter([$masterNama, $periodeNama])));
         $rows = $this->buildSkRows($s, $role);
 
         $dokumenSk->update([
@@ -309,9 +308,21 @@ class SuratController extends Controller
             ->sortDesc()
             ->values();
 
+        $pesertaCandidates = User::query()
+            ->with(['kecamatan:id,nama', 'masterMitra:id,user_id,alamat_kecamatan'])
+            ->orderBy('name')
+            ->get(['id', 'name', 'tipe', 'kecamatan_id'])
+            ->map(fn (User $u) => [
+                'nama' => $u->name,
+                'kecamatan' => $u->kecamatanAsalNama('Wonosobo'),
+                'tipe' => $u->tipe ?? ($u->role === 'mitra' ? 'mitra' : 'organik'),
+            ])
+            ->values();
+
         return view('administrasi.pendukung.index', [
             'tahun' => $tahun,
             'availableYears' => $availableYears,
+            'pesertaCandidates' => $pesertaCandidates,
         ]);
     }
 
@@ -321,8 +332,28 @@ class SuratController extends Controller
 
         $query = SubKegiatan::query()
             ->select('sub_kegiatans.*')
-            ->with(['periodeKegiatan.masterKegiatan', 'penugasans:id,sub_kegiatan_id,wilayah_tugas'])
+            ->with([
+                'timKerja:id,nama,ketua_tim',
+                'periodeKegiatan.masterKegiatan.timKerja:id,nama,ketua_tim',
+                'periodeKegiatan.pokItem',
+                'periodeKegiatan.subKegiatans.penugasans.user.kecamatan:id,nama',
+                'periodeKegiatan.subKegiatans.penugasans.user.masterMitra:id,user_id,alamat_kecamatan',
+                'penugasans:id,sub_kegiatan_id,wilayah_tugas',
+                'dokumenNotaDinas',
+            ])
             ->whereHas('periodeKegiatan.masterKegiatan', fn ($q) => $q->where('tahun', $tahun));
+
+        $ketuaNipMap = [];
+        foreach (User::where(fn ($q) => $q->where('tipe', 'organik')->orWhere('role', 'pegawai'))->get(['name', 'nip']) as $orgUser) {
+            $norm = preg_replace('/[^a-z0-9]/', '', mb_strtolower((string) $orgUser->name, 'UTF-8')) ?? '';
+            if ($norm !== '' && $orgUser->nip) {
+                $ketuaNipMap[$norm] = $orgUser->nip;
+            }
+        }
+
+        $kepalaUser = User::where('role', 'pimpinan')
+            ->orWhere('jabatan', 'like', '%Kepala BPS%')
+            ->first(['id', 'name', 'kecamatan_id']);
 
         return DataTables::eloquent($query)
             ->filter(function ($q) use ($request) {
@@ -350,8 +381,211 @@ class SuratController extends Controller
                     'export_url' => $ready ? route('administrasi.pendukung.fasih.export', $s) : null,
                 ];
             })
-            ->only(['id', 'nama_kegiatan', 'nama_tahapan', 'periode_label', 'fasih_info'])
+            ->addColumn('nota_dinas_info', function (SubKegiatan $s) use ($ketuaNipMap, $kepalaUser) {
+                $nd = $s->dokumenNotaDinas;
+                $periode = $s->periodeKegiatan;
+                $master = $periode?->masterKegiatan;
+                $defaultKegiatan = trim(implode(' ', array_filter([
+                    trim((string) ($master?->nama ?? '')),
+                    trim((string) ($periode?->nama_periode ?? '')),
+                ])));
+                $defaultTahun = (int) ($master?->tahun ?? now()->year);
+                $defaultKetua = $s->timKerja?->ketua_tim ?: ($master?->timKerja?->ketua_tim ?: '');
+                $normKetua = preg_replace('/[^a-z0-9]/', '', mb_strtolower((string) $defaultKetua, 'UTF-8')) ?? '';
+                $defaultNip = $normKetua !== '' ? ($ketuaNipMap[$normKetua] ?? '') : '';
+
+                // Kumpulkan peserta dari semua tahapan dalam periode ini
+                $pesertaMap = [];
+                if ($kepalaUser) {
+                    $pesertaMap['kepala_' . $kepalaUser->id] = [
+                        'nama' => $kepalaUser->name,
+                        'kecamatan' => 'Wonosobo',
+                        'keterangan' => 'Kepala BPS Kab. Wonosobo',
+                        'role_group' => 'Kepala',
+                    ];
+                }
+                foreach (($periode?->subKegiatans ?? collect()) as $subStage) {
+                    $roleLabel = $subStage->kategori_sbml === 'pengawasan' ? 'PML' : 'PPL';
+                    foreach ($subStage->penugasans as $t) {
+                        if (!$t->user) {
+                            continue;
+                        }
+                        $key = $t->user_id . '_' . $roleLabel;
+                        if (isset($pesertaMap[$key])) {
+                            continue;
+                        }
+                        $kec = $t->user->kecamatanAsalNama('Wonosobo');
+                        $pesertaMap[$key] = [
+                            'nama' => $t->user->name,
+                            'kecamatan' => $kec,
+                            'keterangan' => $roleLabel,
+                            'role_group' => $roleLabel,
+                        ];
+                    }
+                }
+                $defaultPeserta = array_values($pesertaMap);
+
+                $rekapCounts = [];
+                foreach ($defaultPeserta as $p) {
+                    $rg = $p['role_group'] ?? $p['keterangan'];
+                    $rekapCounts[$rg] = ($rekapCounts[$rg] ?? 0) + 1;
+                }
+                $defaultRekap = [];
+                foreach ($rekapCounts as $roleName => $cnt) {
+                    $defaultRekap[] = ['role' => $roleName, 'jumlah' => $cnt];
+                }
+
+                $defaultMataAnggaran = '';
+                if ($pok = $periode?->pokItem) {
+                    $kroSuffix = $pok->kro_kode && str_contains($pok->kro_kode, '.') ? substr($pok->kro_kode, strpos($pok->kro_kode, '.') + 1) : ($pok->kro_kode ?: '-');
+                    $roSuffix = $pok->ro_kode && str_contains($pok->ro_kode, '.') ? substr($pok->ro_kode, strrpos($pok->ro_kode, '.') + 1) : ($pok->ro_kode ?: '-');
+                    $roRaw = trim((string) ($pok->ro_nama ?: ''));
+                    if (str_contains($roRaw, ':')) {
+                        [$bmaPart, $roPart] = array_map('trim', explode(':', $roRaw, 2));
+                        $roTitle = mb_convert_case(mb_strtolower($roPart, 'UTF-8'), MB_CASE_TITLE, 'UTF-8');
+                    } else {
+                        $bmaPart = trim((string) ($pok->kro_nama ?: '-'));
+                        $roTitle = $roRaw !== '' ? mb_convert_case(mb_strtolower($roRaw, 'UTF-8'), MB_CASE_TITLE, 'UTF-8') : '-';
+                    }
+                    $defaultMataAnggaran = implode("\n", [
+                        ($pok->kegiatan_kode ?: '-') . ' : ' . ($pok->kegiatan_nama ?: '-'),
+                        $kroSuffix . ' : ' . $bmaPart,
+                        $roSuffix . ' : ' . $roTitle,
+                        ($pok->akun_kode ?: '-') . ' : ' . ($pok->akun_nama ?: '-'),
+                    ]);
+                }
+
+                $savedKegiatan = trim((string) ($nd?->kegiatan ?? ''));
+                $kegiatanVal = ($savedKegiatan !== '' && !str_contains($savedKegiatan, 'Disinkronkan dari Rencana Kegiatan'))
+                    ? $savedKegiatan
+                    : $defaultKegiatan;
+                $savedTujuan = trim((string) ($nd?->tujuan ?? ''));
+                $tujuanVal = $savedTujuan !== ''
+                    ? str_replace('Disinkronkan dari Rencana Kegiatan', $defaultKegiatan, $savedTujuan)
+                    : ('pelaksanaan pelatihan/briefing ' . $defaultKegiatan);
+
+                return [
+                    'exists' => (bool) $nd,
+                    'id' => $nd?->id,
+                    'sub_kegiatan_id' => $s->id,
+                    'tgl_surat' => $nd?->tgl_surat?->format('Y-m-d') ?? now()->format('Y-m-d'),
+                    'kegiatan' => $kegiatanVal,
+                    'tahun' => $nd?->tahun ?? $defaultTahun,
+                    'tgl' => $nd?->tgl?->format('Y-m-d') ?? ($s->tgl_mulai_tahapan?->format('Y-m-d') ?? now()->format('Y-m-d')),
+                    'hari' => $nd?->hari ?? '',
+                    'jam_mulai' => $nd?->jam_mulai ?? '08.30',
+                    'jam_selesai' => $nd?->jam_selesai ?? '16.00',
+                    'tujuan' => $tujuanVal,
+                    'tempat' => $nd?->tempat ?? 'Aula',
+                    'pok_item_id' => $nd?->pok_item_id ?? $periode?->pok_item_id,
+                    'mata_anggaran' => $nd?->mata_anggaran ?? $defaultMataAnggaran,
+                    'ketuatim' => $nd?->ketuatim ?? $defaultKetua,
+                    'nip' => $nd?->nip ?? $defaultNip,
+                    'rekap_peserta' => is_array($nd?->rekap_peserta_json) && !empty($nd->rekap_peserta_json) ? $nd->rekap_peserta_json : $defaultRekap,
+                    'peserta' => is_array($nd?->peserta_json) && !empty($nd->peserta_json) ? $nd->peserta_json : array_map(fn ($p) => [
+                        'nama' => $p['nama'],
+                        'kecamatan' => $p['kecamatan'],
+                        'keterangan' => $p['keterangan'],
+                    ], $defaultPeserta),
+                    'word_url' => $nd ? route('administrasi.pendukung.nota-dinas.word', $nd) : null,
+                    'pdf_url' => $nd ? route('administrasi.pendukung.nota-dinas.pdf', $nd) : null,
+                ];
+            })
+            ->only(['id', 'nama_kegiatan', 'nama_tahapan', 'periode_label', 'fasih_info', 'nota_dinas_info'])
             ->toJson();
+    }
+
+    public function saveNotaDinas(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'sub_kegiatan_id' => ['required', 'exists:sub_kegiatans,id'],
+            'tgl_surat' => ['required', 'date'],
+            'kegiatan' => ['required', 'string', 'max:500'],
+            'tahun' => ['required', 'integer', 'min:2020', 'max:2100'],
+            'tgl' => ['required', 'date'],
+            'hari' => ['nullable', 'string', 'max:30'],
+            'jam_mulai' => ['required', 'string', 'max:20'],
+            'jam_selesai' => ['required', 'string', 'max:20'],
+            'tujuan' => ['required', 'string', 'max:500'],
+            'tempat' => ['required', 'string', 'max:255'],
+            'pok_item_id' => ['nullable', 'exists:pok_items,id'],
+            'mata_anggaran' => ['required', 'string'],
+            'ketuatim' => ['required', 'string', 'max:255'],
+            'nip' => ['nullable', 'string', 'max:50'],
+            'rekap_peserta_json' => ['nullable', 'string'],
+            'peserta_json' => ['nullable', 'string'],
+        ]);
+
+        $hariMap = [
+            0 => 'Minggu', 1 => 'Senin', 2 => 'Selasa', 3 => 'Rabu',
+            4 => 'Kamis', 5 => 'Jumat', 6 => 'Sabtu',
+        ];
+        $hari = trim((string) ($data['hari'] ?? ''));
+        if ($hari === '') {
+            $hari = $hariMap[Carbon::parse($data['tgl'])->dayOfWeek] ?? 'Senin';
+        }
+
+        $rekap = json_decode((string) ($data['rekap_peserta_json'] ?? '[]'), true);
+        $peserta = json_decode((string) ($data['peserta_json'] ?? '[]'), true);
+
+        DokumenNotaDinas::updateOrCreate(
+            ['sub_kegiatan_id' => (int) $data['sub_kegiatan_id']],
+            [
+                'tgl_surat' => $data['tgl_surat'],
+                'kegiatan' => $data['kegiatan'],
+                'tahun' => (int) $data['tahun'],
+                'hari' => $hari,
+                'tgl' => $data['tgl'],
+                'jam_mulai' => $data['jam_mulai'],
+                'jam_selesai' => $data['jam_selesai'],
+                'tujuan' => $data['tujuan'],
+                'tempat' => $data['tempat'],
+                'pok_item_id' => $data['pok_item_id'] ?: null,
+                'mata_anggaran' => $data['mata_anggaran'],
+                'ketuatim' => $data['ketuatim'],
+                'nip' => $data['nip'] ?: '-',
+                'rekap_peserta_json' => is_array($rekap) ? $rekap : [],
+                'peserta_json' => is_array($peserta) ? $peserta : [],
+                'created_by' => Auth::id(),
+            ]
+        );
+
+        return back()->with('success', 'Nota Dinas berhasil disimpan dan siap diexport ke Word / PDF.');
+    }
+
+    public function exportNotaDinasWord(DokumenNotaDinas $dokumenNotaDinas): BinaryFileResponse
+    {
+        return $this->notaDinasExportService->downloadDocx($dokumenNotaDinas);
+    }
+
+    public function exportNotaDinasPdf(DokumenNotaDinas $dokumenNotaDinas): Response
+    {
+        $payload = $this->notaDinasExportService->buildPayload($dokumenNotaDinas);
+        $html = view('administrasi.pendukung.nota_dinas_print', [
+            'nd' => $dokumenNotaDinas,
+            'vars' => $payload['vars'],
+            'rekapRows' => $payload['rekap_rows'],
+            'totalPeserta' => $payload['total_peserta'],
+            'pesertaRows' => $payload['peserta_rows'],
+        ])->render();
+
+        $options = new Options();
+        $options->set('isHtml5ParserEnabled', true);
+        $options->set('isRemoteEnabled', true);
+        $options->set('defaultFont', 'Arial');
+
+        $dompdf = new Dompdf($options);
+        $dompdf->loadHtml($html, 'UTF-8');
+        $dompdf->setPaper('A4', 'portrait');
+        $dompdf->render();
+
+        $safeName = preg_replace('/[^a-zA-Z0-9_-]+/', '_', $dokumenNotaDinas->subKegiatan?->nama ?: 'NotaDinas');
+        $filename = "Nota_Dinas_{$safeName}_{$dokumenNotaDinas->tahun}.pdf";
+
+        return response($dompdf->output(), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => "inline; filename=\"{$filename}\"",
+        ]);
     }
 
     public function exportTemplateFasih(SubKegiatan $sub): StreamedResponse

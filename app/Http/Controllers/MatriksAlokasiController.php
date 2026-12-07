@@ -149,7 +149,7 @@ class MatriksAlokasiController extends Controller
                     'name' => $u->name,
                     'tipe' => $u->tipe,
                     'identitas' => $u->nip ?: ($u->id_sobat ?: '-'),
-                    'kecamatan' => $u->kecamatan?->nama ?? '-',
+                    'kecamatan' => $u->kecamatanAsalNama(),
                 ];
 
                 if (!isset($matrix[$u->id][$perId])) {
@@ -204,7 +204,7 @@ class MatriksAlokasiController extends Controller
                     'name' => $u->name,
                     'tipe' => $u->tipe,
                     'identitas' => $u->nip ?: ($u->id_sobat ?: '-'),
-                    'kecamatan' => $u->kecamatan?->nama ?? '-',
+                    'kecamatan' => $u->kecamatanAsalNama(),
                 ];
 
                 if (!isset($matrix[$u->id][$perId])) {

@@ -1179,11 +1179,11 @@
                                 </div>
                             </div>
 
-                            <!-- Baris 3: Target Volume, Deadline & Alokasi Transport -->
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs pt-1">
+                            <!-- Baris 3: Target Volume, Satuan, Deadline & Alokasi Transport -->
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs pt-1">
                                 <div>
                                     <label class="block font-semibold text-slate-700 mb-1.5">
-                                        Target Volume Beban (<span x-text="assign.satuan_volume"></span>) <span class="text-rose-500">*</span>
+                                        Target Volume Beban <span class="text-rose-500">*</span>
                                     </label>
                                     <input
                                         type="number"
@@ -1194,6 +1194,15 @@
                                         required
                                         class="w-full border rounded-xl px-3.5 py-2.5 bg-white font-bold text-slate-800 focus:outline-none focus:ring-1"
                                         :class="assign.target_volume > 0 ? 'border-slate-200 focus:ring-slate-400' : 'border-rose-300 ring-1 ring-rose-200'"
+                                    >
+                                </div>
+                                <div>
+                                    <label class="block font-semibold text-slate-700 mb-1.5">Nama Satuan</label>
+                                    <input
+                                        type="text"
+                                        x-model="assign.satuan_volume"
+                                        placeholder="Misal: DOK / Dokumen"
+                                        class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 bg-white font-semibold text-slate-800 focus:outline-none focus:ring-1 focus:ring-slate-400"
                                     >
                                 </div>
                                 <div>
@@ -1373,14 +1382,16 @@
                                         </div>
                                         <div>
                                             <label class="block font-semibold text-slate-700 mb-1">
-                                                Tanggal Tugas <span class="text-[10px] font-normal text-slate-400">(Opsional)</span>
+                                                Tanggal Tugas Translok <span class="text-[10px] font-normal text-slate-400">(Pilih di Kalender)</span>
                                             </label>
                                             <input
                                                 type="text"
+                                                readonly
                                                 :name="'assignments[' + index + '][tgl_tugas_transport]'"
                                                 x-model="assign.tgl_tugas_transport"
-                                                placeholder="2026-02-05, 2026-02-06 (boleh kosong)"
-                                                class="w-full border border-slate-200 rounded-xl px-3.5 py-2 bg-white focus:outline-none focus:ring-1 focus:ring-slate-400"
+                                                x-init="initMultiDateCalendar($el, assign)"
+                                                placeholder="Klik untuk pilih tanggal di kalender (opsional)"
+                                                class="w-full border border-slate-200 rounded-xl px-3.5 py-2 bg-slate-50/70 hover:bg-sky-50/50 cursor-pointer focus:outline-none focus:ring-1 focus:ring-sky-400"
                                             >
                                             <p class="text-[10px] text-amber-700 mt-0.5">Jika tujuan/tanggal dikosongkan, petugas wajib mengisinya di Tugas Saya.</p>
                                         </div>
@@ -2024,13 +2035,15 @@
                                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                         <div>
                                             <label class="block font-semibold text-slate-700 mb-1">
-                                                Tanggal Tugas Translok <span class="text-[10px] font-normal text-slate-400">(Pisahkan koma)</span>
+                                                Tanggal Tugas Translok <span class="text-[10px] font-normal text-slate-400">(Pilih di Kalender)</span>
                                             </label>
                                             <input type="text"
+                                                readonly
                                                 :name="'pengawas_assignments[' + pIdx + '][tgl_tugas_transport]'"
                                                 x-model="pmlAssign.tgl_tugas_transport"
-                                                placeholder="2026-02-05, 2026-02-06 (boleh kosong)"
-                                                class="w-full border border-slate-200 rounded-xl px-3 py-2 bg-white focus:outline-none">
+                                                x-init="initMultiDateCalendar($el, pmlAssign)"
+                                                placeholder="Klik untuk pilih tanggal di kalender (opsional)"
+                                                class="w-full border border-slate-200 rounded-xl px-3 py-2 bg-slate-50/70 hover:bg-sky-50/50 cursor-pointer focus:outline-none focus:ring-1 focus:ring-sky-400">
                                         </div>
                                         <div>
                                             <label class="block font-semibold text-slate-700 mb-1">Nominal per Hari (Rp)</label>
@@ -2451,8 +2464,8 @@ function penugasanWizard() {
         bulkVolume: 1,
         bulkPengawasId: '',
         bulkPengawasVolume: 1,
-        bulkPengawasSatuan: 'Dokumen',
-        bulkPengawasHonor: {{ (float) ($sub->honor_per_satuan ?: 0) }},
+        bulkPengawasSatuan: @js($periode->pokItem?->satuan ?: 'Dokumen'),
+        bulkPengawasHonor: {{ (float) ($sub->honor_per_satuan ?: ($periode->pokItem?->harga_satuan ?? 0)) }},
         pengawasCandidatesList: @json($pengawasCandidates),
         pengawasAssignments: [],
         assignments: [],
@@ -2507,7 +2520,8 @@ function penugasanWizard() {
         ],
 
         defaultEstimasiJam: {{ (float) ($sub->estimasi_jam_per_satuan ?: 7) }},
-        defaultHonorSatuan: {{ (float) ($sub->honor_per_satuan ?: 0) }},
+        defaultHonorSatuan: {{ (float) ($sub->honor_per_satuan ?: ($periode->pokItem?->harga_satuan ?? 0)) }},
+        defaultSatuanVolume: @js($periode->pokItem?->satuan ?: 'Dokumen'),
         defaultDeadline: '{{ $sub->deadline_tahapan?->format('Y-m-d') ?? '' }}',
         kuotaJam: {{ (float) $infoBulan['kuota_jam'] }},
         sbml: {{ (float) $infoBulan['sbml'] }},
@@ -2519,10 +2533,6 @@ function penugasanWizard() {
         maksDalamKab: {{ (float) $maksDalamKab }},
         tarifLuarKab: {{ (float) $tarifLuarKab }},
         kecamatanNamesMap: @json($kecamatans->pluck('nama', 'id')),
-
-        init() {
-            this.fetchPetugas(1);
-        },
 
         levelWilayahLabel(id) {
             const found = this.levelOptions.find(o => o.id === id);
@@ -2648,7 +2658,7 @@ function penugasanWizard() {
                         kecamatan_id: pet ? pet.kecamatan_id : '',
                         wilayah_tugas: [''], // Default kosong -> kartu merah
                         target_volume: 1,
-                        satuan_volume: 'Dokumen',
+                        satuan_volume: this.defaultSatuanVolume,
                         estimasi_jam_per_satuan: this.defaultEstimasiJam,
                         honor_per_satuan: this.defaultHonorSatuan,
                         deadline_tugas: this.defaultDeadline,
@@ -3503,7 +3513,37 @@ function penugasanWizard() {
             }
         },
 
+        initMultiDateCalendar(el, targetObj) {
+            if (!el || el._fpMultiInit || typeof flatpickr === 'undefined') return;
+            el._fpMultiInit = true;
+            const initialDates = (targetObj.tgl_tugas_transport || '')
+                .split(',')
+                .map(s => s.trim())
+                .filter(Boolean);
+            const fp = flatpickr(el, {
+                mode: 'multiple',
+                dateFormat: 'Y-m-d',
+                conjunction: ', ',
+                locale: 'id',
+                defaultDate: initialDates,
+                onChange(selectedDates, dateStr) {
+                    targetObj.tgl_tugas_transport = dateStr;
+                    if (selectedDates.length > 0) {
+                        targetObj.jumlah_hari_transport = selectedDates.length;
+                    }
+                }
+            });
+            this.$watch(() => targetObj.tgl_tugas_transport, (val) => {
+                const arr = (val || '').split(',').map(s => s.trim()).filter(Boolean);
+                const cur = fp.selectedDates.map(d => fp.formatDate(d, 'Y-m-d'));
+                if (arr.join(',') !== cur.join(',')) {
+                    fp.setDate(arr, false);
+                }
+            });
+        },
+
         init() {
+            this.fetchPetugas(1);
             if (this.hasServerError) {
                 try {
                     const raw = localStorage.getItem(this.draftStorageKey);
@@ -3752,7 +3792,7 @@ function penugasanWizard() {
                     kecamatan_id: entry.kecamatan_id,
                     wilayah_tugas: entry.wilayahs.length > 0 ? entry.wilayahs : [''],
                     target_volume: Math.max(1, entry.wilayahs.length),
-                    satuan_volume: 'Dokumen',
+                    satuan_volume: this.defaultSatuanVolume,
                     estimasi_jam_per_satuan: this.defaultEstimasiJam,
                     honor_per_satuan: this.defaultHonorSatuan,
                     deadline_tugas: this.defaultDeadline,
