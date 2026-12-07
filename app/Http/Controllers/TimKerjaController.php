@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\TimKerja;
+use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -12,8 +13,12 @@ class TimKerjaController extends Controller
     public function index(): View
     {
         $timKerjas = TimKerja::withCount(['users', 'masterKegiatans'])->orderBy('nama')->get();
+        $organikUsers = User::query()
+            ->where(fn ($q) => $q->where('tipe', 'organik')->orWhere('role', 'pegawai'))
+            ->orderBy('name')
+            ->get(['id', 'name', 'nip', 'jabatan']);
 
-        return view('master.tim.index', compact('timKerjas'));
+        return view('master.tim.index', compact('timKerjas', 'organikUsers'));
     }
 
     public function store(Request $request): RedirectResponse

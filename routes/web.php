@@ -20,6 +20,7 @@ use App\Http\Controllers\PegawaiController;
 use App\Http\Controllers\PengaturanController;
 use App\Http\Controllers\PenugasanController;
 use App\Http\Controllers\PenugasanWizardController;
+use App\Http\Controllers\RekapKegiatanController;
 use App\Http\Controllers\RencanaKegiatanController;
 use App\Http\Controllers\SuratController;
 use App\Http\Controllers\TimKerjaController;
@@ -185,9 +186,10 @@ Route::middleware('auth')->group(function () {
         Route::get('/transport/export', [TransportController::class, 'export'])->name('transport.export');
     });
 
-    // Matriks Alokasi Petugas (Admin, Katim, Keuangan, Pimpinan)
+    // Matriks Alokasi Petugas & Rekap Kegiatan (Admin, Katim, Keuangan, Pimpinan)
     Route::middleware('role:admin,katim,keuangan,pimpinan')->group(function () {
         Route::get('/matriks-alokasi', [MatriksAlokasiController::class, 'index'])->name('matriks.alokasi.index');
+        Route::get('/rekap-kegiatan', [RekapKegiatanController::class, 'index'])->name('rekap-kegiatan.index');
     });
 
     Route::middleware('role:admin,katim,keuangan')->group(function () {

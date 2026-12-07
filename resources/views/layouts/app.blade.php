@@ -214,6 +214,38 @@
             background-color: #f0f9ff !important;
             border-color: #bae6fd !important;
         }
+
+        /* Custom Pastel Dropdown (seragam seperti Filter Bulan Rencana Kegiatan) */
+        .optima-select-native {
+            position: absolute !important;
+            width: 1px !important;
+            height: 1px !important;
+            padding: 0 !important;
+            margin: -1px !important;
+            overflow: hidden !important;
+            clip: rect(0, 0, 0, 0) !important;
+            white-space: nowrap !important;
+            border: 0 !important;
+            pointer-events: none !important;
+        }
+        .optima-select-menu {
+            position: fixed;
+            z-index: 9999;
+            background: #ffffff;
+            border: 1px solid rgba(226, 232, 240, 0.95);
+            border-radius: 1rem;
+            box-shadow: 0 12px 30px -6px rgba(15, 23, 42, 0.14), 0 4px 10px -2px rgba(15, 23, 42, 0.06);
+            padding: 0.375rem;
+            max-height: 18rem;
+            overflow-y: auto;
+            opacity: 0;
+            transform: translateY(-4px) scale(0.97);
+            transition: opacity 0.15s ease, transform 0.15s ease;
+        }
+        .optima-select-menu.is-open {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+        }
     </style>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/plugins/monthSelect/style.css">
@@ -292,6 +324,11 @@
                     <a href="{{ route('matriks.alokasi.index') }}" class="flex items-center gap-3 px-3.5 py-2.5 text-xs font-semibold rounded-xl transition-all {{ request()->routeIs('matriks.alokasi.*') ? 'bg-slate-800 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
                         <i data-lucide="grid-3x3" class="w-4 h-4 {{ request()->routeIs('matriks.alokasi.*') ? 'text-white' : 'text-slate-400' }}"></i>
                         <span>Matriks Alokasi Petugas</span>
+                    </a>
+
+                    <a href="{{ route('rekap-kegiatan.index') }}" class="flex items-center gap-3 px-3.5 py-2.5 text-xs font-semibold rounded-xl transition-all {{ request()->routeIs('rekap-kegiatan.*') ? 'bg-slate-800 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
+                        <i data-lucide="bar-chart-3" class="w-4 h-4 {{ request()->routeIs('rekap-kegiatan.*') ? 'text-white' : 'text-slate-400' }}"></i>
+                        <span>Rekap Kegiatan</span>
                     </a>
                 </div>
             </div>
@@ -597,6 +634,184 @@
             root.querySelectorAll('input[type="date"], input[type="month"]').forEach(initPastelDatepicker);
         }
 
+        // ============================================================
+        // Global Pastel Dropdown Enhancer (Desain Filter Bulan Rencana Kegiatan)
+        // ============================================================
+        let activeOptimaDropdown = null;
+
+        function closeActiveOptimaDropdown() {
+            if (!activeOptimaDropdown) return;
+            const { menu, chevron, trigger } = activeOptimaDropdown;
+            menu.classList.remove('is-open');
+            chevron.classList.remove('rotate-180');
+            trigger.setAttribute('aria-expanded', 'false');
+            setTimeout(() => {
+                if (menu.parentNode) menu.parentNode.removeChild(menu);
+            }, 140);
+            activeOptimaDropdown = null;
+        }
+
+        function initPastelDropdown(selectEl) {
+            if (!selectEl || selectEl.dataset.optimaDropdownInit === '1') return;
+            if (selectEl.multiple || selectEl.dataset.nativeSelect !== undefined) return;
+            // Hindari double-wrap jika sudah ada wrapper
+            if (selectEl.parentElement && selectEl.parentElement.classList.contains('optima-select-wrap')) return;
+
+            selectEl.dataset.optimaDropdownInit = '1';
+
+            const isCompact = selectEl.closest('.dataTables_length') !== null || selectEl.classList.contains('w-auto');
+            const wrap = document.createElement('div');
+            wrap.className = 'optima-select-wrap relative ' + (isCompact ? 'inline-block' : 'w-full');
+
+            selectEl.parentNode.insertBefore(wrap, selectEl);
+            wrap.appendChild(selectEl);
+            selectEl.classList.add('optima-select-native');
+
+            const trigger = document.createElement('button');
+            trigger.type = 'button';
+            trigger.setAttribute('aria-haspopup', 'listbox');
+            trigger.setAttribute('aria-expanded', 'false');
+
+            const labelSpan = document.createElement('span');
+            labelSpan.className = 'truncate font-semibold text-left';
+
+            const chevronWrap = document.createElement('span');
+            chevronWrap.className = 'shrink-0 ml-1.5 text-slate-400 transition-transform duration-200';
+            chevronWrap.innerHTML = '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>';
+
+            trigger.appendChild(labelSpan);
+            trigger.appendChild(chevronWrap);
+            wrap.appendChild(trigger);
+
+            const syncTriggerUI = () => {
+                const selectedOpt = selectEl.options[selectEl.selectedIndex] || selectEl.options[0];
+                const text = selectedOpt ? selectedOpt.textContent.trim() : '-';
+                const val = selectEl.value;
+                const isActive = val !== '' && val !== 'all' && val !== '0';
+
+                labelSpan.textContent = text;
+                trigger.disabled = !!selectEl.disabled;
+                trigger.className =
+                    'inline-flex items-center justify-between gap-2 px-3.5 py-2 text-xs rounded-xl shadow-2xs transition cursor-pointer border ' +
+                    (isCompact ? '' : 'w-full ') +
+                    (selectEl.disabled ? 'opacity-60 cursor-not-allowed bg-slate-100 text-slate-400 border-slate-200 ' :
+                        (isActive
+                            ? 'bg-indigo-50/80 text-indigo-800 border-indigo-200/90 hover:bg-indigo-100/70'
+                            : 'bg-slate-50/80 text-slate-700 border-slate-200/80 hover:bg-slate-100/80'));
+            };
+
+            syncTriggerUI();
+
+            // Sinkronkan bila Alpine x-model atau script mengubah selectEl.value atau daftar <option>
+            const optObserver = new MutationObserver(() => syncTriggerUI());
+            optObserver.observe(selectEl, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled'] });
+            selectEl.addEventListener('change', syncTriggerUI);
+
+            // Poll ringan hanya saat value berubah secara programatik oleh Alpine x-model
+            let lastKnownVal = selectEl.value;
+            const valSyncInterval = setInterval(() => {
+                if (!document.body.contains(selectEl)) {
+                    clearInterval(valSyncInterval);
+                    return;
+                }
+                if (selectEl.value !== lastKnownVal) {
+                    lastKnownVal = selectEl.value;
+                    syncTriggerUI();
+                }
+            }, 180);
+
+            trigger.addEventListener('click', (e) => {
+                e.stopPropagation();
+                if (selectEl.disabled) return;
+
+                if (activeOptimaDropdown && activeOptimaDropdown.selectEl === selectEl) {
+                    closeActiveOptimaDropdown();
+                    return;
+                }
+                closeActiveOptimaDropdown();
+
+                const menu = document.createElement('div');
+                menu.className = 'optima-select-menu';
+                menu.setAttribute('role', 'listbox');
+
+                Array.from(selectEl.options).forEach((opt) => {
+                    const item = document.createElement('button');
+                    item.type = 'button';
+                    item.disabled = !!opt.disabled;
+                    const isSelected = opt.value === selectEl.value;
+                    item.className =
+                        'w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-semibold transition text-left ' +
+                        (opt.disabled
+                            ? 'text-slate-300 cursor-not-allowed '
+                            : (isSelected
+                                ? 'bg-indigo-50 text-indigo-700 cursor-pointer'
+                                : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 cursor-pointer'));
+
+                    const txt = document.createElement('span');
+                    txt.className = 'truncate';
+                    txt.textContent = opt.textContent.trim();
+                    item.appendChild(txt);
+
+                    if (isSelected) {
+                        const check = document.createElement('span');
+                        check.className = 'shrink-0 text-indigo-600';
+                        check.innerHTML = '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>';
+                        item.appendChild(check);
+                    }
+
+                    item.addEventListener('click', (ev) => {
+                        ev.stopPropagation();
+                        if (opt.disabled) return;
+                        selectEl.value = opt.value;
+                        lastKnownVal = opt.value;
+                        selectEl.dispatchEvent(new Event('input', { bubbles: true }));
+                        selectEl.dispatchEvent(new Event('change', { bubbles: true }));
+                        syncTriggerUI();
+                        closeActiveOptimaDropdown();
+                    });
+
+                    menu.appendChild(item);
+                });
+
+                document.body.appendChild(menu);
+
+                const rect = trigger.getBoundingClientRect();
+                const menuWidth = Math.max(rect.width, 190);
+                menu.style.minWidth = menuWidth + 'px';
+                menu.style.maxWidth = Math.max(menuWidth, 340) + 'px';
+
+                const menuHeight = Math.min(menu.scrollHeight, 288);
+                const spaceBelow = window.innerHeight - rect.bottom - 12;
+                const topPos = spaceBelow >= menuHeight || spaceBelow >= rect.top
+                    ? Math.min(rect.bottom + 6, window.innerHeight - menuHeight - 8)
+                    : Math.max(8, rect.top - menuHeight - 6);
+                const leftPos = Math.min(Math.max(8, rect.left), window.innerWidth - menuWidth - 8);
+
+                menu.style.top = topPos + 'px';
+                menu.style.left = leftPos + 'px';
+
+                chevronWrap.classList.add('rotate-180');
+                trigger.setAttribute('aria-expanded', 'true');
+                requestAnimationFrame(() => menu.classList.add('is-open'));
+
+                activeOptimaDropdown = { selectEl, menu, chevron: chevronWrap, trigger };
+            });
+        }
+
+        function scanPastelDropdowns(root = document) {
+            root.querySelectorAll('select').forEach(initPastelDropdown);
+        }
+
+        document.addEventListener('click', (e) => {
+            if (activeOptimaDropdown && !activeOptimaDropdown.menu.contains(e.target) && !activeOptimaDropdown.trigger.contains(e.target)) {
+                closeActiveOptimaDropdown();
+            }
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') closeActiveOptimaDropdown();
+        });
+        window.addEventListener('resize', closeActiveOptimaDropdown);
+
         function initScrollReveals() {
             const targets = document.querySelectorAll('.reveal-on-scroll, .reveal-fade-only');
             if (!targets.length) return;
@@ -630,15 +845,25 @@
         document.addEventListener('DOMContentLoaded', () => {
             lucide.createIcons();
             scanPastelDatepickers();
+            scanPastelDropdowns();
             initScrollReveals();
+            const mainScroll = document.querySelector('main');
+            if (mainScroll) {
+                mainScroll.addEventListener('scroll', closeActiveOptimaDropdown, { passive: true });
+            }
             const domObs = new MutationObserver((mutations) => {
                 for (const m of mutations) {
                     m.addedNodes.forEach(node => {
                         if (node.nodeType === 1) {
                             if (node.matches && node.matches('input[type="date"], input[type="month"]')) {
                                 initPastelDatepicker(node);
-                            } else if (node.querySelectorAll) {
+                            }
+                            if (node.matches && node.matches('select')) {
+                                initPastelDropdown(node);
+                            }
+                            if (node.querySelectorAll) {
                                 scanPastelDatepickers(node);
+                                scanPastelDropdowns(node);
                             }
                         }
                     });

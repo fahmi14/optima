@@ -3,7 +3,21 @@
 @section('title', 'Master Tim Kerja')
 
 @section('content')
-<div x-data="{ openAdd: false, editTim: null }">
+<div x-data="{
+    openAdd: false,
+    editTim: null,
+    addKetua: '',
+    organiks: @js($organikUsers),
+    filterOrganiks(q) {
+        const kw = (q || '').trim().toLowerCase();
+        if (!kw) return this.organiks;
+        return this.organiks.filter(u =>
+            (u.name || '').toLowerCase().includes(kw) ||
+            (u.nip || '').toLowerCase().includes(kw) ||
+            (u.jabatan || '').toLowerCase().includes(kw)
+        );
+    }
+}">
     <div class="flex items-center justify-between mb-6">
         <div>
             <h1 class="text-lg font-bold text-slate-800">Master Tim Kerja BPS Wonosobo</h1>
@@ -54,7 +68,41 @@
                 @csrf
                 <div><label class="block font-semibold mb-1">Kode</label><input type="text" name="kode" required class="w-full border border-slate-200 rounded-xl px-3 py-2"></div>
                 <div><label class="block font-semibold mb-1">Nama Tim Kerja</label><input type="text" name="nama" required class="w-full border border-slate-200 rounded-xl px-3 py-2"></div>
-                <div><label class="block font-semibold mb-1">Ketua Tim</label><input type="text" name="ketua_tim" class="w-full border border-slate-200 rounded-xl px-3 py-2"></div>
+                <div>
+                    <label class="block font-semibold mb-1">Ketua Tim (Pegawai Organik)</label>
+                    <input type="hidden" name="ketua_tim" :value="addKetua">
+                    <div x-data="{ openDrop: false, searchQ: '' }" class="relative">
+                        <button type="button" @click="openDrop = !openDrop; if (openDrop) $nextTick(() => $refs.addKetuaSearch?.focus())"
+                            class="w-full flex items-center justify-between gap-2 px-3.5 py-2 text-xs rounded-xl border transition cursor-pointer"
+                            :class="addKetua ? 'bg-indigo-50/80 text-indigo-800 border-indigo-200/90 font-semibold' : 'bg-slate-50/80 text-slate-600 border-slate-200/80'">
+                            <span class="truncate" x-text="addKetua || '-- Pilih Pegawai Organik --'"></span>
+                            <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-slate-400 transition-transform" :class="openDrop ? 'rotate-180' : ''"></i>
+                        </button>
+                        <div x-show="openDrop" x-cloak
+                            class="absolute left-0 right-0 mt-1.5 bg-white rounded-2xl border border-slate-200 shadow-xl p-2 z-50 space-y-1.5">
+                            <input type="text" x-ref="addKetuaSearch" x-model="searchQ" placeholder="Ketik nama / NIP pegawai organik..."
+                                class="w-full border border-slate-200 rounded-xl px-3 py-1.5 text-xs bg-slate-50 focus:bg-white focus:outline-none focus:ring-1 focus:ring-indigo-300">
+                            <div class="max-h-48 overflow-y-auto space-y-0.5">
+                                <button type="button" @click="addKetua = ''; openDrop = false; searchQ = ''"
+                                    class="w-full text-left px-3 py-1.5 rounded-xl text-xs text-slate-400 hover:bg-slate-50 cursor-pointer">
+                                    -- Kosongkan --
+                                </button>
+                                <template x-for="u in filterOrganiks(searchQ)" :key="'add-org-' + u.id">
+                                    <button type="button" @click="addKetua = u.name; openDrop = false; searchQ = ''"
+                                        class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs transition cursor-pointer text-left"
+                                        :class="addKetua === u.name ? 'bg-indigo-50 text-indigo-700 font-bold' : 'text-slate-700 hover:bg-slate-50'">
+                                        <div class="truncate">
+                                            <span class="block truncate font-semibold" x-text="u.name"></span>
+                                            <span class="text-[10px] text-slate-400" x-text="(u.jabatan || 'Organik') + (u.nip ? ' • ' + u.nip : '')"></span>
+                                        </div>
+                                        <i x-show="addKetua === u.name" data-lucide="check" class="w-3.5 h-3.5 text-indigo-600 shrink-0"></i>
+                                    </button>
+                                </template>
+                                <p x-show="filterOrganiks(searchQ).length === 0" class="px-3 py-2 text-[11px] text-slate-400 text-center">Pegawai organik tidak ditemukan.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
                 <div class="flex justify-end gap-2 pt-2">
                     <button type="button" @click="openAdd = false" class="px-4 py-2 rounded-xl border border-slate-200">Batal</button>
                     <button type="submit" class="px-4 py-2 rounded-xl bg-slate-800 text-white font-semibold">Simpan</button>
@@ -71,7 +119,41 @@
                 @csrf @method('PUT')
                 <div><label class="block font-semibold mb-1">Kode</label><input type="text" name="kode" x-model="editTim.kode" required class="w-full border border-slate-200 rounded-xl px-3 py-2"></div>
                 <div><label class="block font-semibold mb-1">Nama Tim Kerja</label><input type="text" name="nama" x-model="editTim.nama" required class="w-full border border-slate-200 rounded-xl px-3 py-2"></div>
-                <div><label class="block font-semibold mb-1">Ketua Tim</label><input type="text" name="ketua_tim" x-model="editTim.ketua_tim" class="w-full border border-slate-200 rounded-xl px-3 py-2"></div>
+                <div>
+                    <label class="block font-semibold mb-1">Ketua Tim (Pegawai Organik)</label>
+                    <input type="hidden" name="ketua_tim" :value="editTim.ketua_tim || ''">
+                    <div x-data="{ openDrop: false, searchQ: '' }" class="relative">
+                        <button type="button" @click="openDrop = !openDrop; if (openDrop) $nextTick(() => $refs.editKetuaSearch?.focus())"
+                            class="w-full flex items-center justify-between gap-2 px-3.5 py-2 text-xs rounded-xl border transition cursor-pointer"
+                            :class="editTim.ketua_tim ? 'bg-indigo-50/80 text-indigo-800 border-indigo-200/90 font-semibold' : 'bg-slate-50/80 text-slate-600 border-slate-200/80'">
+                            <span class="truncate" x-text="editTim.ketua_tim || '-- Pilih Pegawai Organik --'"></span>
+                            <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-slate-400 transition-transform" :class="openDrop ? 'rotate-180' : ''"></i>
+                        </button>
+                        <div x-show="openDrop" x-cloak
+                            class="absolute left-0 right-0 mt-1.5 bg-white rounded-2xl border border-slate-200 shadow-xl p-2 z-50 space-y-1.5">
+                            <input type="text" x-ref="editKetuaSearch" x-model="searchQ" placeholder="Ketik nama / NIP pegawai organik..."
+                                class="w-full border border-slate-200 rounded-xl px-3 py-1.5 text-xs bg-slate-50 focus:bg-white focus:outline-none focus:ring-1 focus:ring-indigo-300">
+                            <div class="max-h-48 overflow-y-auto space-y-0.5">
+                                <button type="button" @click="editTim.ketua_tim = ''; openDrop = false; searchQ = ''"
+                                    class="w-full text-left px-3 py-1.5 rounded-xl text-xs text-slate-400 hover:bg-slate-50 cursor-pointer">
+                                    -- Kosongkan --
+                                </button>
+                                <template x-for="u in filterOrganiks(searchQ)" :key="'edit-org-' + u.id">
+                                    <button type="button" @click="editTim.ketua_tim = u.name; openDrop = false; searchQ = ''"
+                                        class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs transition cursor-pointer text-left"
+                                        :class="editTim.ketua_tim === u.name ? 'bg-indigo-50 text-indigo-700 font-bold' : 'text-slate-700 hover:bg-slate-50'">
+                                        <div class="truncate">
+                                            <span class="block truncate font-semibold" x-text="u.name"></span>
+                                            <span class="text-[10px] text-slate-400" x-text="(u.jabatan || 'Organik') + (u.nip ? ' • ' + u.nip : '')"></span>
+                                        </div>
+                                        <i x-show="editTim.ketua_tim === u.name" data-lucide="check" class="w-3.5 h-3.5 text-indigo-600 shrink-0"></i>
+                                    </button>
+                                </template>
+                                <p x-show="filterOrganiks(searchQ).length === 0" class="px-3 py-2 text-[11px] text-slate-400 text-center">Pegawai organik tidak ditemukan.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
                 <div class="flex justify-end gap-2 pt-2">
                     <button type="button" @click="editTim = null" class="px-4 py-2 rounded-xl border border-slate-200">Batal</button>
                     <button type="submit" class="px-4 py-2 rounded-xl bg-slate-800 text-white font-semibold">Simpan</button>
