@@ -68,20 +68,21 @@
     <div class="space-y-5">
         @forelse($kegiatans as $master)
             @php
+                $masterPayload = [
+                    'id' => $master->id,
+                    'tim_kerja_id' => $master->tim_kerja_id,
+                    'nama' => $master->nama,
+                    'tahun' => $master->tahun,
+                    'deskripsi' => $master->deskripsi,
+                ];
+
                 // Kelompokkan Serapan Honor berdasarkan sumber POK (pok_item_id), bisa > 1 jika beda sumber POK
                 $honorGroups = $master->periodes
                     ->groupBy(fn ($p) => $p->pok_item_id ? 'pok_' . $p->pok_item_id : 'manual')
-                    ->map(function ($group, $key) {
+                    ->map(function ($group) use ($periodeStats) {
                         $first = $group->first();
                         $pok = $first?->pokItem;
-                        $terpakai = (float) $group->sum(function ($p) {
-                            return $p->subKegiatans->sum(function ($sub) {
-                                return $sub->penugasans->sum(function ($t) use ($sub) {
-                                    $satuan = (float) ($t->honor_satuan ?: ($sub->honor_per_satuan ?? 0));
-                                    return (float) ($t->honor_total ?: ($satuan * (int) $t->target_volume));
-                                });
-                            });
-                        });
+                        $terpakai = (float) $group->sum(fn ($p) => (float) ($periodeStats[$p->id]['total_honor'] ?? 0));
                         $pagu = $pok ? (float) ($pok->jumlah ?: $group->max('pagu_honor')) : (float) $group->sum('pagu_honor');
                         $persen = $pagu > 0 ? round(($terpakai / $pagu) * 100, 1) : ($terpakai > 0 ? 100 : 0);
                         return [
@@ -100,10 +101,10 @@
                 // Kelompokkan Serapan Translok berdasarkan sumber POK (pok_transport_item_id), bisa > 1 jika beda sumber POK
                 $translokGroups = $master->periodes
                     ->groupBy(fn ($p) => $p->pok_transport_item_id ? 'pok_' . $p->pok_transport_item_id : 'manual')
-                    ->map(function ($group, $key) {
+                    ->map(function ($group) use ($periodeStats) {
                         $first = $group->first();
                         $pok = $first?->pokTransportItem;
-                        $terpakai = (float) $group->sum(fn ($p) => $p->alokasiTransports->where('status_spj', '!=', 'Ditolak')->sum('nominal'));
+                        $terpakai = (float) $group->sum(fn ($p) => (float) ($periodeStats[$p->id]['total_transport'] ?? 0));
                         $pagu = $pok ? (float) ($pok->jumlah ?: $group->max('pagu_transport')) : (float) $group->sum('pagu_transport');
                         $persen = $pagu > 0 ? round(($terpakai / $pagu) * 100, 1) : ($terpakai > 0 ? 100 : 0);
                         return [
@@ -153,12 +154,12 @@
                                     <span>Sync</span>
                                 </button>
                             </form>
-                            <button type="button" @click="openAddPeriode({{ $master->toJson() }})"
+                            <button type="button" @click="openAddPeriode(@js($masterPayload))"
                                     class="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl cursor-pointer transition shadow-2xs">
                                 <i data-lucide="plus" class="w-3.5 h-3.5 text-emerald-600"></i>
                                 <span>Tambah Periode</span>
                             </button>
-                            <button type="button" @click="openEditMaster({{ $master->toJson() }})" title="Edit Master Kegiatan"
+                            <button type="button" @click="openEditMaster(@js($masterPayload))" title="Edit Master Kegiatan"
                                     class="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200/70 hover:bg-indigo-100 rounded-xl cursor-pointer transition">
                                 <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
                                 <span>Edit</span>
@@ -229,20 +230,38 @@
                 <div x-show="open" x-transition.opacity.duration.150ms class="border-t border-slate-100 divide-y divide-slate-100">
                     @forelse($master->periodes as $per)
                         @php
-                            $terpakaiTransport = (float) $per->alokasiTransports->where('status_spj', '!=', 'Ditolak')->sum('nominal');
-                            $allTasks = $per->subKegiatans->flatMap->penugasans;
-                            $doneTasks = $allTasks->where('status', 'Selesai')->count();
-                            $totalTasks = $allTasks->count();
-
-                            $terpakaiHonor = (float) $per->subKegiatans->sum(function ($sub) {
-                                return $sub->penugasans->sum(function ($t) use ($sub) {
-                                    $satuan = (float) ($t->honor_satuan ?: ($sub->honor_per_satuan ?? 0));
-                                    return (float) ($t->honor_total ?: ($satuan * (int) $t->target_volume));
-                                });
-                            });
+                            $pStat = $periodeStats[$per->id] ?? [];
+                            $terpakaiTransport = (float) ($pStat['total_transport'] ?? 0);
+                            $doneTasks = (int) ($pStat['done_tasks'] ?? 0);
+                            $totalTasks = (int) ($pStat['total_tasks'] ?? 0);
+                            $subCount = (int) ($pStat['sub_count'] ?? 0);
+                            $terpakaiHonor = (float) ($pStat['total_honor'] ?? 0);
 
                             $paguTrans = (float) $per->pagu_transport;
                             $paguHonor = (float) ($per->pagu_honor ?? 0);
+
+                            $perPayload = [
+                                'id' => $per->id,
+                                'nama_periode' => $per->nama_periode,
+                                'pagu_transport' => $paguTrans,
+                                'pagu_honor' => $paguHonor,
+                                'pok_item_id' => $per->pok_item_id,
+                                'pok_item' => $per->pokItem ? [
+                                    'id' => $per->pokItem->id,
+                                    'uraian' => $per->pokItem->uraian,
+                                    'akun_kode' => $per->pokItem->akun_kode,
+                                    'ro_kode' => $per->pokItem->ro_kode,
+                                    'jumlah' => (float) $per->pokItem->jumlah,
+                                ] : null,
+                                'pok_transport_item_id' => $per->pok_transport_item_id,
+                                'pok_transport_item' => $per->pokTransportItem ? [
+                                    'id' => $per->pokTransportItem->id,
+                                    'uraian' => $per->pokTransportItem->uraian,
+                                    'akun_kode' => $per->pokTransportItem->akun_kode,
+                                    'ro_kode' => $per->pokTransportItem->ro_kode,
+                                    'jumlah' => (float) $per->pokTransportItem->jumlah,
+                                ] : null,
+                            ];
 
                             $missingFields = [];
                             if ($paguTrans <= 0) {
@@ -261,7 +280,7 @@
                                     <h3 class="text-sm font-bold text-slate-800">{{ $per->nama_periode }}</h3>
                                     @if(!empty($missingFields))
                                         <button type="button"
-                                            @click="openEditPeriode({{ $per->toJson() }}, @js($master->nama), {{ (int) $master->tahun }})"
+                                            @click="openEditPeriode(@js($perPayload), @js($master->nama), {{ (int) $master->tahun }})"
                                             title="Klik untuk melengkapi pagu periode"
                                             class="inline-flex items-center gap-1 px-2.5 py-0.5 text-[11px] font-bold rounded-full bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition cursor-pointer">
                                             <i data-lucide="alert-triangle" class="w-3 h-3 text-amber-600"></i>
@@ -270,7 +289,7 @@
                                     @endif
                                 </div>
                                 <div class="flex flex-wrap items-center gap-2 pl-4 text-[11px]">
-                                    <span class="font-semibold text-slate-600">{{ $per->subKegiatans->count() }} tahapan</span>
+                                    <span class="font-semibold text-slate-600">{{ $subCount }} tahapan</span>
                                     <span class="text-slate-300">&bull;</span>
                                     <span class="text-slate-500">{{ $doneTasks }} / {{ $totalTasks }} tugas selesai</span>
                                     @if($per->pokItem)
@@ -311,8 +330,9 @@
                                 @if(!empty($missingFields))
                                     <button type="button"
                                         @click="incompleteWarning = {
-                                            per: {{ $per->toJson() }},
+                                            per: @js($perPayload),
                                             masterNama: @js($master->nama),
+                                            masterTahun: {{ (int) $master->tahun }},
                                             kelolaUrl: @js(route('kegiatan.periode.show', $per)),
                                             missing: @js($missingFields)
                                         }"
@@ -327,12 +347,12 @@
                                         <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
                                     </a>
                                 @endif
-                                <button type="button" @click="openCopyPeriode({{ $per->toJson() }}, @js($master->nama))" title="Copy Periode"
+                                <button type="button" @click="openCopyPeriode(@js($perPayload), @js($master->nama))" title="Copy Periode"
                                         class="inline-flex items-center gap-1 px-3 py-2 text-xs font-semibold text-sky-700 bg-sky-50 hover:bg-sky-100 border border-sky-200/80 rounded-xl cursor-pointer transition">
                                     <i data-lucide="copy" class="w-3.5 h-3.5"></i>
                                     <span>Copy</span>
                                 </button>
-                                <button type="button" @click="openEditPeriode({{ $per->toJson() }}, @js($master->nama), {{ (int) $master->tahun }})" title="Edit Periode"
+                                <button type="button" @click="openEditPeriode(@js($perPayload), @js($master->nama), {{ (int) $master->tahun }})" title="Edit Periode"
                                         class="inline-flex items-center p-2 text-indigo-600 bg-indigo-50/70 hover:bg-indigo-100 border border-indigo-200/60 rounded-xl cursor-pointer transition">
                                     <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
                                 </button>
@@ -357,6 +377,12 @@
             </div>
         @endforelse
     </div>
+
+    @if($kegiatans->hasPages())
+        <div class="mt-5">
+            {{ $kegiatans->links() }}
+        </div>
+    @endif
 
     <!-- Modal Master Kegiatan Baru -->
     <div x-show="openMaster" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4">
@@ -918,7 +944,7 @@
                     Tetap Lanjut Kelola
                 </a>
                 <button type="button"
-                    @click="const w = incompleteWarning; incompleteWarning = null; openEditPeriode(w.per, w.masterNama);"
+                    @click="const w = incompleteWarning; incompleteWarning = null; openEditPeriode(w.per, w.masterNama, w.masterTahun);"
                     class="px-4 py-2 text-xs font-bold rounded-xl bg-slate-800 text-white hover:bg-slate-900 transition cursor-pointer">
                     Lengkapi (Edit Periode)
                 </button>

@@ -391,9 +391,9 @@ document.addEventListener('DOMContentLoaded', function () {
                 throw new Error(data.message || 'Gagal menyinkronkan SK.');
             }
             suratTable.ajax.reload(null, false);
-            alert(data.message || 'Isian SK berhasil disinkronkan.');
+            optimaAlert(data.message || 'Isian SK berhasil disinkronkan.', 'Sinkronisasi Berhasil', 'success');
         } catch (err) {
-            alert(err.message || 'Terjadi kesalahan saat sync SK.');
+            optimaAlert(err.message || 'Terjadi kesalahan saat sync SK.', 'Gagal Sinkronisasi', 'danger');
         } finally {
             btn.prop('disabled', false);
             btn.find('.sync-icon').removeClass('animate-spin');

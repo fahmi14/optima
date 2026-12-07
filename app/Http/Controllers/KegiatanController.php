@@ -25,7 +25,7 @@ class KegiatanController extends Controller
     public function index(Request $request): View
     {
         $query = MasterKegiatan::with([
-            'timKerja',
+            'timKerja:id,nama',
             'periodes' => function ($q) use ($request) {
                 if ($request->filled('periode')) {
                     $q->where('nama_periode', $request->periode);
@@ -44,11 +44,8 @@ class KegiatanController extends Controller
                 }
                 $q->orderBy('tgl_mulai');
             },
-            'periodes.subKegiatans.penugasans',
-            'periodes.subKegiatans.timKerja',
-            'periodes.alokasiTransports',
-            'periodes.pokItem',
-            'periodes.pokTransportItem',
+            'periodes.pokItem:id,uraian,akun_kode,ro_kode,jumlah',
+            'periodes.pokTransportItem:id,uraian,akun_kode,ro_kode,jumlah',
         ]);
 
         $auth = auth()->user();
@@ -105,13 +102,56 @@ class KegiatanController extends Controller
             });
         }
 
-        $kegiatans = $query->orderByDesc('tahun')->orderBy('nama')->get();
-        $timKerjas = TimKerja::orderBy('nama')->get();
+        $kegiatans = $query->orderByDesc('tahun')->orderBy('nama')->paginate(12)->withQueryString();
+
+        // Hitung statistik per periode via agregasi SQL langsung agar tidak memuat ribuan model Penugasan/Transport
+        $periodeIds = $kegiatans->getCollection()->flatMap->periodes->pluck('id')->all();
+        $periodeStats = [];
+        if (!empty($periodeIds)) {
+            $subCounts = SubKegiatan::query()
+                ->whereIn('periode_kegiatan_id', $periodeIds)
+                ->selectRaw('periode_kegiatan_id, COUNT(*) as sub_count')
+                ->groupBy('periode_kegiatan_id')
+                ->pluck('sub_count', 'periode_kegiatan_id');
+
+            $penugasanAgg = DB::table('penugasans')
+                ->join('sub_kegiatans', 'penugasans.sub_kegiatan_id', '=', 'sub_kegiatans.id')
+                ->whereIn('sub_kegiatans.periode_kegiatan_id', $periodeIds)
+                ->groupBy('sub_kegiatans.periode_kegiatan_id')
+                ->selectRaw('sub_kegiatans.periode_kegiatan_id as periode_id')
+                ->selectRaw('COUNT(penugasans.id) as total_tasks')
+                ->selectRaw("SUM(CASE WHEN penugasans.status = 'Selesai' THEN 1 ELSE 0 END) as done_tasks")
+                ->selectRaw('COALESCE(SUM(CASE WHEN penugasans.honor_total > 0 THEN penugasans.honor_total ELSE (CASE WHEN penugasans.honor_satuan > 0 THEN penugasans.honor_satuan ELSE COALESCE(sub_kegiatans.honor_per_satuan, 0) END) * penugasans.target_volume END), 0) as total_honor')
+                ->get()
+                ->keyBy('periode_id');
+
+            $transportAgg = DB::table('alokasi_transports')
+                ->whereIn('periode_kegiatan_id', $periodeIds)
+                ->where(function ($q) {
+                    $q->whereNull('status_spj')->orWhere('status_spj', '!=', 'Ditolak');
+                })
+                ->groupBy('periode_kegiatan_id')
+                ->selectRaw('periode_kegiatan_id, COALESCE(SUM(nominal), 0) as total_transport')
+                ->pluck('total_transport', 'periode_kegiatan_id');
+
+            foreach ($periodeIds as $pid) {
+                $pRow = $penugasanAgg->get($pid);
+                $periodeStats[$pid] = [
+                    'sub_count' => (int) ($subCounts[$pid] ?? 0),
+                    'total_tasks' => (int) ($pRow->total_tasks ?? 0),
+                    'done_tasks' => (int) ($pRow->done_tasks ?? 0),
+                    'total_honor' => (float) ($pRow->total_honor ?? 0),
+                    'total_transport' => (float) ($transportAgg[$pid] ?? 0),
+                ];
+            }
+        }
+
+        $timKerjas = TimKerja::orderBy('nama')->get(['id', 'nama']);
         $defaultTimKerjaId = $auth->hasRole('katim') ? ($auth->managedTimKerjaIds()[0] ?? $auth->tim_kerja_id) : null;
         $tahunList = MasterKegiatan::select('tahun')->distinct()->orderByDesc('tahun')->pluck('tahun');
         $periodeList = PeriodeKegiatan::select('nama_periode')->distinct()->orderBy('nama_periode')->pluck('nama_periode');
 
-        return view('kegiatan.index', compact('kegiatans', 'timKerjas', 'defaultTimKerjaId', 'tahunList', 'periodeList'));
+        return view('kegiatan.index', compact('kegiatans', 'periodeStats', 'timKerjas', 'defaultTimKerjaId', 'tahunList', 'periodeList'));
     }
 
     public function storeMaster(Request $request): RedirectResponse

@@ -2703,7 +2703,7 @@ function penugasanWizard() {
         async importPengawasExcel() {
             const fileInput = this.$refs.pengawasFile;
             if (!fileInput || !fileInput.files || !fileInput.files.length) {
-                alert('Pilih file Excel alokasi pengawas terlebih dahulu.');
+                optimaAlert('Pilih file Excel alokasi pengawas terlebih dahulu.', 'File Belum Dipilih', 'warning');
                 return;
             }
             this.pengawasImporting = true;
@@ -2727,7 +2727,7 @@ function penugasanWizard() {
                     });
                 }
             } catch (e) {
-                alert('Gagal memproses file Excel pengawas.');
+                optimaAlert('Gagal memproses file Excel pengawas.', 'Gagal Memproses Excel', 'danger');
             } finally {
                 this.pengawasImporting = false;
             }
@@ -2763,7 +2763,7 @@ function penugasanWizard() {
         async importAlokasiExcel() {
             const fileInput = this.$refs.alokasiFile;
             if (!fileInput || !fileInput.files || !fileInput.files[0]) {
-                alert('Pilih file Excel (.xlsx / .csv) terlebih dahulu.');
+                optimaAlert('Pilih file Excel (.xlsx / .csv) terlebih dahulu.', 'File Belum Dipilih', 'warning');
                 return;
             }
 
@@ -2816,7 +2816,7 @@ function penugasanWizard() {
                 fileInput.value = '';
                 this.$nextTick(() => { lucide.createIcons(); });
             } catch (e) {
-                alert('Gagal mengimpor file alokasi.');
+                optimaAlert('Gagal mengimpor file alokasi.', 'Gagal Mengimpor', 'danger');
             } finally {
                 this.alokasiImporting = false;
             }
@@ -2917,13 +2917,13 @@ function penugasanWizard() {
 
         fillTranslokRange() {
             if (!this.translokModal.rangeStart || !this.translokModal.rangeEnd) {
-                alert('Isi tanggal mulai dan tanggal selesai terlebih dahulu.');
+                optimaAlert('Isi tanggal mulai dan tanggal selesai terlebih dahulu.', 'Tanggal Belum Lengkap', 'warning');
                 return;
             }
             const start = new Date(this.translokModal.rangeStart + 'T00:00:00');
             const end = new Date(this.translokModal.rangeEnd + 'T00:00:00');
             if (isNaN(start) || isNaN(end) || end < start) {
-                alert('Rentang tanggal tidak valid.');
+                optimaAlert('Rentang tanggal tidak valid.', 'Rentang Tanggal Tidak Valid', 'warning');
                 return;
             }
             const generated = [];
@@ -2969,7 +2969,7 @@ function penugasanWizard() {
             )).sort();
 
             if (cleanDates.length === 0) {
-                alert('Pilih minimal 1 tanggal translok terlebih dahulu.');
+                optimaAlert('Pilih minimal 1 tanggal translok terlebih dahulu.', 'Tanggal Translok Kosong', 'warning');
                 return;
             }
 
@@ -3143,7 +3143,7 @@ function penugasanWizard() {
 
         validateAllWilayah() {
             if (!this.assignments || this.assignments.length === 0) {
-                alert('Belum ada petugas yang dialokasikan.');
+                optimaAlert('Belum ada petugas yang dialokasikan.', 'Petugas Belum Dialokasikan', 'warning');
                 return false;
             }
             const invalidVolUsers = [];
@@ -3157,11 +3157,11 @@ function penugasanWizard() {
                 }
             });
             if (invalidVolUsers.length > 0) {
-                alert('Target volume minimal 1 pada petugas:\n- ' + invalidVolUsers.join('\n- '));
+                optimaAlert('Target volume minimal 1 pada petugas:\n- ' + invalidVolUsers.join('\n- '), 'Target Volume Tidak Valid', 'warning');
                 return false;
             }
             if (invalidUsers.length > 0) {
-                alert('Wilayah tugas wajib dipilih dari daftar Master Wilayah (tidak boleh diketik bebas) pada petugas:\n- ' + invalidUsers.join('\n- '));
+                optimaAlert('Wilayah tugas wajib dipilih dari daftar Master Wilayah (tidak boleh diketik bebas) pada petugas:\n- ' + invalidUsers.join('\n- '), 'Wilayah Tugas Belum Valid', 'warning');
                 return false;
             }
             return true;
@@ -3280,13 +3280,13 @@ function penugasanWizard() {
 
         fillPmlTranslokRange() {
             if (!this.pmlTranslokModal.rangeStart || !this.pmlTranslokModal.rangeEnd) {
-                alert('Isi tanggal mulai dan tanggal selesai terlebih dahulu.');
+                optimaAlert('Isi tanggal mulai dan tanggal selesai terlebih dahulu.', 'Tanggal Belum Lengkap', 'warning');
                 return;
             }
             const start = new Date(this.pmlTranslokModal.rangeStart + 'T00:00:00');
             const end = new Date(this.pmlTranslokModal.rangeEnd + 'T00:00:00');
             if (isNaN(start) || isNaN(end) || end < start) {
-                alert('Rentang tanggal tidak valid.');
+                optimaAlert('Rentang tanggal tidak valid.', 'Rentang Tanggal Tidak Valid', 'warning');
                 return;
             }
             const generated = [];
@@ -3311,7 +3311,7 @@ function penugasanWizard() {
             )).sort();
 
             if (cleanDates.length === 0) {
-                alert('Pilih minimal 1 tanggal translok pengawas terlebih dahulu.');
+                optimaAlert('Pilih minimal 1 tanggal translok pengawas terlebih dahulu.', 'Tanggal Translok Kosong', 'warning');
                 return;
             }
 
@@ -3466,7 +3466,7 @@ function penugasanWizard() {
                 });
                 this.copasChecked = true;
             } catch (e) {
-                alert(e.message || 'Terjadi kesalahan saat memeriksa nama & ID wilayah.');
+                optimaAlert(e.message || 'Terjadi kesalahan saat memeriksa nama & ID wilayah.', 'Gagal Memeriksa Wilayah', 'danger');
             } finally {
                 this.copasChecking = false;
             }

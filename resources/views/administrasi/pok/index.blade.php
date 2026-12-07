@@ -67,7 +67,7 @@
 
             @if($selectedVersion)
                 <form method="POST" action="{{ route('administrasi.pok.version.destroy', $selectedVersion) }}"
-                    onsubmit="return confirm('Hapus POK versi {{ $selectedVersion->tanggal_revisi->format('d M Y') }}{{ $selectedVersion->keterangan ? ' (' . addslashes($selectedVersion->keterangan) . ')' : '' }}? Semua item rincian pada versi ini akan dihapus.')">
+                    onsubmit="return optimaConfirm(event, 'Hapus POK versi {{ $selectedVersion->tanggal_revisi->format('d M Y') }}{{ $selectedVersion->keterangan ? ' (' . addslashes($selectedVersion->keterangan) . ')' : '' }}? Semua item rincian pada versi ini akan dihapus.', 'Hapus Versi POK', 'danger', 'Ya, Hapus')">
                     @csrf
                     @method('DELETE')
                     <button type="submit"

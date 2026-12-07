@@ -33,7 +33,7 @@
                     <td class="py-3 px-4 text-slate-500">{{ $kec->users_count }} personil domisili &middot; {{ $kec->penugasans_count }} penugasan</td>
                     <td class="py-3 px-4 text-right space-x-1">
                         <button @click="editKec = {{ $kec->toJson() }}" class="px-2.5 py-1 text-[11px] font-semibold bg-slate-100 text-slate-700 rounded-lg cursor-pointer">Edit</button>
-                        <form method="POST" action="{{ route('kecamatan.destroy', $kec) }}" class="inline" onsubmit="return confirm('Hapus Kecamatan ini?')">
+                        <form method="POST" action="{{ route('kecamatan.destroy', $kec) }}" class="inline" onsubmit="return optimaConfirm(event, 'Apakah Anda yakin ingin menghapus kecamatan {{ addslashes($kec->nama) }}?', 'Hapus Kecamatan', 'danger', 'Ya, Hapus')">
                             @csrf @method('DELETE')
                             <button type="submit" class="px-2.5 py-1 text-[11px] font-semibold bg-rose-50 text-rose-700 rounded-lg cursor-pointer">Hapus</button>
                         </form>

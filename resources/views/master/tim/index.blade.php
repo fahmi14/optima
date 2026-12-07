@@ -49,7 +49,7 @@
                     <td class="py-3 px-4 text-slate-500">{{ $tim->users_count }} personil &middot; {{ $tim->master_kegiatans_count }} kegiatan</td>
                     <td class="py-3 px-4 text-right space-x-1">
                         <button @click="editTim = {{ $tim->toJson() }}" class="px-2.5 py-1 text-[11px] font-semibold bg-slate-100 text-slate-700 rounded-lg cursor-pointer">Edit</button>
-                        <form method="POST" action="{{ route('tim.destroy', $tim) }}" class="inline" onsubmit="return confirm('Hapus Tim Kerja ini?')">
+                        <form method="POST" action="{{ route('tim.destroy', $tim) }}" class="inline" onsubmit="return optimaConfirm(event, 'Apakah Anda yakin ingin menghapus Tim Kerja {{ addslashes($tim->nama) }}?', 'Hapus Tim Kerja', 'danger', 'Ya, Hapus')">
                             @csrf @method('DELETE')
                             <button type="submit" class="px-2.5 py-1 text-[11px] font-semibold bg-rose-50 text-rose-700 rounded-lg cursor-pointer">Hapus</button>
                         </form>

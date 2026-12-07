@@ -1173,7 +1173,7 @@ window.periodePage = function () {
         validateEditTaskWilayah() {
             if (!this.editTask) return true;
             if (this.editTask.wilayah_invalid && this.editTask.wilayah_invalid.some(Boolean)) {
-                alert('Wilayah tugas wajib dipilih dari daftar Master Wilayah (klik pilihan autocomplete yang muncul).');
+                optimaAlert('Wilayah tugas wajib dipilih dari daftar Master Wilayah (klik pilihan autocomplete yang muncul).', 'Wilayah Tugas Belum Dipilih', 'warning');
                 return false;
             }
             return true;
