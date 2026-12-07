@@ -1117,13 +1117,21 @@ document.addEventListener('DOMContentLoaded', function () {
         autoWidth: false,
         dom: '<"flex flex-wrap items-center justify-between gap-3 mb-3"lf><"matrix-scroll-wrap"t><"flex flex-wrap items-center justify-between gap-3 mt-3"ip>',
         ajax: {
-            url: @json(route('rencana-kegiatan.data')),
-            data: (d) => Object.assign(d, {
-                tahun: @json($tahun),
-                tipe: @json($tipe),
-                bulan: @json($bulan),
-                tim_kerja_id: @json($timKerjaId),
-            })
+            url: window.location.pathname.replace(/\/+$/, '') + '/data',
+            data: (d) => {
+                if (Array.isArray(d.columns)) {
+                    d.columns = d.columns.slice(0, 2);
+                }
+                return Object.assign(d, {
+                    tahun: @json($tahun),
+                    tipe: @json($tipe),
+                    bulan: @json($bulan),
+                    tim_kerja_id: @json($timKerjaId),
+                });
+            },
+            error: (xhr) => {
+                console.error('tbl-rencana-matriks Ajax error:', xhr.status, xhr.responseText);
+            }
         },
         pageLength: 15,
         lengthMenu: [[10, 15, 25, 50, 100], [10, 15, 25, 50, 100]],
