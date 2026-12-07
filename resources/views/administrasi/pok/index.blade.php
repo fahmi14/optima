@@ -65,6 +65,19 @@
                 @endif
             </form>
 
+            @if($selectedVersion)
+                <form method="POST" action="{{ route('administrasi.pok.version.destroy', $selectedVersion) }}"
+                    onsubmit="return confirm('Hapus POK versi {{ $selectedVersion->tanggal_revisi->format('d M Y') }}{{ $selectedVersion->keterangan ? ' (' . addslashes($selectedVersion->keterangan) . ')' : '' }}? Semua item rincian pada versi ini akan dihapus.')">
+                    @csrf
+                    @method('DELETE')
+                    <button type="submit"
+                        class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200/80 rounded-xl shadow-2xs transition cursor-pointer">
+                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        <span>Hapus Versi</span>
+                    </button>
+                </form>
+            @endif
+
             <button type="button" @click="openUpload = true"
                 class="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold bg-slate-800 hover:bg-slate-900 text-white rounded-xl shadow-2xs transition cursor-pointer">
                 <i data-lucide="upload-cloud" class="w-4 h-4"></i>

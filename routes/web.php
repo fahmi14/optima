@@ -234,6 +234,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/pok', [PokController::class, 'index'])->name('pok.index');
         Route::get('/pok/data', [PokController::class, 'data'])->name('pok.data');
         Route::post('/pok/import', [PokController::class, 'import'])->name('pok.import');
+        Route::delete('/pok/version/{pokVersion}', [PokController::class, 'destroyVersion'])->name('pok.version.destroy');
         Route::get('/pok/search-items', [PokController::class, 'searchItems'])->name('pok.search-items');
     });
 

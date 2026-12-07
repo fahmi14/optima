@@ -335,6 +335,22 @@ class PokController extends Controller
         ]);
     }
 
+    public function destroyVersion(PokVersion $pokVersion): RedirectResponse
+    {
+        $tahun = (int) $pokVersion->tahun;
+        $label = $pokVersion->tanggal_revisi->format('d M Y')
+            . ($pokVersion->keterangan ? " ({$pokVersion->keterangan})" : '');
+
+        DB::transaction(function () use ($pokVersion) {
+            $pokVersion->items()->delete();
+            $pokVersion->delete();
+        });
+
+        return redirect()
+            ->route('administrasi.pok.index', ['tahun' => $tahun])
+            ->with('success', "POK versi {$label} berhasil dihapus.");
+    }
+
     private function parsePokNumber(string $raw): float
     {
         $clean = preg_replace('/[^\d.]/', '', str_replace(',', '', $raw)) ?? '';
