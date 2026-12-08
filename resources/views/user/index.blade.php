@@ -32,22 +32,24 @@
     </div>
 
     <!-- Filter -->
-    <form method="GET" action="{{ route('user.index') }}" class="bg-white border border-slate-200/80 rounded-2xl p-4 mb-6 flex flex-wrap items-center gap-3">
-        <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari nama, NIP, ID SOBAT, email..." class="flex-1 min-w-[200px] text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
-        <select name="tipe" class="text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
-            <option value="">Semua Tipe</option>
-            <option value="organik" {{ request('tipe') === 'organik' ? 'selected' : '' }}>Organik</option>
-            <option value="mitra" {{ request('tipe') === 'mitra' ? 'selected' : '' }}>Mitra</option>
-        </select>
-        <select name="tim_kerja_id" class="text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
-            <option value="">Semua Tim Kerja</option>
-            @foreach($timKerjas as $tim)
-                <option value="{{ $tim->id }}" {{ request('tim_kerja_id') == $tim->id ? 'selected' : '' }}>{{ $tim->nama }}</option>
-            @endforeach
-        </select>
-        <button type="submit" class="px-4 py-2 text-xs font-semibold bg-slate-800 text-white rounded-xl hover:bg-slate-900 cursor-pointer">Filter</button>
-        <a href="{{ route('user.index') }}" class="px-3 py-2 text-xs font-semibold text-slate-500 hover:text-slate-800">Reset</a>
-    </form>
+    <x-filter-toggle :active="request()->anyFilled(['search', 'tipe', 'tim_kerja_id'])" mb="mb-6">
+        <form method="GET" action="{{ route('user.index') }}" class="bg-white border border-slate-200/80 rounded-2xl p-4 flex flex-wrap items-center gap-3">
+            <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari nama, NIP, ID SOBAT, email..." class="flex-1 min-w-[200px] text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
+            <select name="tipe" class="text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
+                <option value="">Semua Tipe</option>
+                <option value="organik" {{ request('tipe') === 'organik' ? 'selected' : '' }}>Organik</option>
+                <option value="mitra" {{ request('tipe') === 'mitra' ? 'selected' : '' }}>Mitra</option>
+            </select>
+            <select name="tim_kerja_id" class="text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
+                <option value="">Semua Tim Kerja</option>
+                @foreach($timKerjas as $tim)
+                    <option value="{{ $tim->id }}" {{ request('tim_kerja_id') == $tim->id ? 'selected' : '' }}>{{ $tim->nama }}</option>
+                @endforeach
+            </select>
+            <button type="submit" class="px-4 py-2 text-xs font-semibold bg-slate-800 text-white rounded-xl hover:bg-slate-900 cursor-pointer">Filter</button>
+            <a href="{{ route('user.index') }}" class="px-3 py-2 text-xs font-semibold text-slate-500 hover:text-slate-800">Reset</a>
+        </form>
+    </x-filter-toggle>
 
     <!-- Table -->
     <div class="bg-white border border-slate-200/80 rounded-2xl shadow-xs overflow-hidden">

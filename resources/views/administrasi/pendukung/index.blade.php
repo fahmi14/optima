@@ -448,7 +448,9 @@ document.addEventListener('DOMContentLoaded', function () {
                             <span>Export Excel</span>
                         </a>`;
                     }
-                    return `<span class="inline-flex items-center justify-center px-2.5 py-1 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200/70 whitespace-nowrap" title="Lengkapi alokasi wilayah penugasan terlebih dahulu">Belum Lengkap</span>`;
+                    const wizardUrl = $('<div>').text(info?.wizard_url || '').html();
+                    const tahapanNama = $('<div>').text(info?.tahapan_nama || 'ini').html();
+                    return `<button type="button" data-wizard-url="${wizardUrl}" data-tahapan="${tahapanNama}" class="btn-fasih-incomplete inline-flex items-center justify-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-semibold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200/80 transition cursor-pointer whitespace-nowrap" title="Klik untuk melengkapi penugasan petugas di tahapan ini">Belum Lengkap</button>`;
                 }
             },
             {
@@ -477,6 +479,24 @@ document.addEventListener('DOMContentLoaded', function () {
             info: 'Menampilkan _START_ - _END_ dari _TOTAL_ tahapan',
             zeroRecords: 'Belum ada tahapan kegiatan pada tahun ini',
         },
+    });
+
+    $('#tbl-administrasi-pendukung').on('click', '.btn-fasih-incomplete', function () {
+        const wizardUrl = $(this).data('wizard-url');
+        const tahapan = $(this).data('tahapan') || 'ini';
+        window.dispatchEvent(new CustomEvent('open-confirm', {
+            detail: {
+                alertOnly: false,
+                title: 'Penugasan Belum Lengkap',
+                message: `Tahapan "${tahapan}" belum memiliki penugasan petugas atau wilayah tugas belum terisi sehingga Template Fasih belum dapat diunduh.\n\nApakah Anda ingin melengkapi / menambah petugas di tahapan tersebut?`,
+                type: 'warning',
+                confirmText: 'Ya, Tambah Petugas',
+                cancelText: 'Batal',
+                onConfirm: () => {
+                    if (wizardUrl) window.location.href = wizardUrl;
+                }
+            }
+        }));
     });
 
     $('#tbl-administrasi-pendukung').on('click', '.btn-open-nd', function () {

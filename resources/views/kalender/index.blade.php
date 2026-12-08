@@ -70,50 +70,52 @@
     </div>
 
     <!-- Filter Bar (Tanpa Input Bulan, Tetap Pertahankan Bulan & Zoom) -->
-    <form method="GET" action="{{ route('kalender.index') }}" class="bg-white border border-slate-200/80 rounded-2xl p-4 sm:p-5 shadow-2xs flex flex-wrap items-center gap-3">
-        <input type="hidden" name="bulan" value="{{ $bulan }}">
-        <input type="hidden" name="zoom" value="{{ $zoom }}">
+    <x-filter-toggle :active="request()->anyFilled(['tim_kerja_id', 'user_id', 'kecamatan_id', 'jenis_tahapan', 'status'])" mb="mb-0">
+        <form method="GET" action="{{ route('kalender.index') }}" class="bg-white border border-slate-200/80 rounded-2xl p-4 sm:p-5 shadow-2xs flex flex-wrap items-center gap-3">
+            <input type="hidden" name="bulan" value="{{ $bulan }}">
+            <input type="hidden" name="zoom" value="{{ $zoom }}">
 
-        @if($isManager)
-            <select name="tim_kerja_id" class="text-xs bg-slate-50/80 hover:bg-slate-50 focus:bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 transition focus:outline-none">
-                <option value="">Semua Tim Kerja</option>
-                @foreach($timKerjas as $tim)
-                    <option value="{{ $tim->id }}" {{ request('tim_kerja_id') == $tim->id ? 'selected' : '' }}>{{ $tim->nama }}</option>
+            @if($isManager)
+                <select name="tim_kerja_id" class="text-xs bg-slate-50/80 hover:bg-slate-50 focus:bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 transition focus:outline-none">
+                    <option value="">Semua Tim Kerja</option>
+                    @foreach($timKerjas as $tim)
+                        <option value="{{ $tim->id }}" {{ request('tim_kerja_id') == $tim->id ? 'selected' : '' }}>{{ $tim->nama }}</option>
+                    @endforeach
+                </select>
+
+                <select name="user_id" class="text-xs bg-slate-50/80 hover:bg-slate-50 focus:bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 transition focus:outline-none">
+                    <option value="">Semua Petugas</option>
+                    @foreach($usersList as $u)
+                        <option value="{{ $u->id }}" {{ request('user_id') == $u->id ? 'selected' : '' }}>{{ $u->name }} ({{ ucfirst($u->tipe) }})</option>
+                    @endforeach
+                </select>
+
+                <select name="kecamatan_id" class="text-xs bg-slate-50/80 hover:bg-slate-50 focus:bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 transition focus:outline-none">
+                    <option value="">Semua Kecamatan</option>
+                    @foreach($kecamatans as $kec)
+                        <option value="{{ $kec->id }}" {{ request('kecamatan_id') == $kec->id ? 'selected' : '' }}>Kec. {{ $kec->nama }}</option>
+                    @endforeach
+                </select>
+            @endif
+
+            <select name="jenis_tahapan" class="text-xs bg-slate-50/80 hover:bg-slate-50 focus:bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 transition focus:outline-none">
+                <option value="">Semua Jenis Tahapan</option>
+                @foreach(['Persiapan', 'Pelaksanaan', 'Monev', 'Pengolahan', 'Diseminasi'] as $j)
+                    <option value="{{ $j }}" {{ request('jenis_tahapan') === $j ? 'selected' : '' }}>{{ $j }}</option>
                 @endforeach
             </select>
 
-            <select name="user_id" class="text-xs bg-slate-50/80 hover:bg-slate-50 focus:bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 transition focus:outline-none">
-                <option value="">Semua Petugas</option>
-                @foreach($usersList as $u)
-                    <option value="{{ $u->id }}" {{ request('user_id') == $u->id ? 'selected' : '' }}>{{ $u->name }} ({{ ucfirst($u->tipe) }})</option>
+            <select name="status" class="text-xs bg-slate-50/80 hover:bg-slate-50 focus:bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 transition focus:outline-none">
+                <option value="">Semua Status</option>
+                @foreach(['Belum Mulai', 'Berjalan', 'Menunggu Verifikasi', 'Revisi', 'Selesai'] as $st)
+                    <option value="{{ $st }}" {{ request('status') === $st ? 'selected' : '' }}>{{ $st }}</option>
                 @endforeach
             </select>
 
-            <select name="kecamatan_id" class="text-xs bg-slate-50/80 hover:bg-slate-50 focus:bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 transition focus:outline-none">
-                <option value="">Semua Kecamatan</option>
-                @foreach($kecamatans as $kec)
-                    <option value="{{ $kec->id }}" {{ request('kecamatan_id') == $kec->id ? 'selected' : '' }}>Kec. {{ $kec->nama }}</option>
-                @endforeach
-            </select>
-        @endif
-
-        <select name="jenis_tahapan" class="text-xs bg-slate-50/80 hover:bg-slate-50 focus:bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 transition focus:outline-none">
-            <option value="">Semua Jenis Tahapan</option>
-            @foreach(['Persiapan', 'Pelaksanaan', 'Monev', 'Pengolahan', 'Diseminasi'] as $j)
-                <option value="{{ $j }}" {{ request('jenis_tahapan') === $j ? 'selected' : '' }}>{{ $j }}</option>
-            @endforeach
-        </select>
-
-        <select name="status" class="text-xs bg-slate-50/80 hover:bg-slate-50 focus:bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 transition focus:outline-none">
-            <option value="">Semua Status</option>
-            @foreach(['Belum Mulai', 'Berjalan', 'Menunggu Verifikasi', 'Revisi', 'Selesai'] as $st)
-                <option value="{{ $st }}" {{ request('status') === $st ? 'selected' : '' }}>{{ $st }}</option>
-            @endforeach
-        </select>
-
-        <button type="submit" class="px-5 py-2.5 text-xs font-semibold bg-slate-800 text-white rounded-xl hover:bg-slate-900 cursor-pointer transition shadow-2xs">Filter</button>
-        <a href="{{ route('kalender.index', ['bulan' => $bulan, 'zoom' => $zoom]) }}" class="px-3 py-2 text-xs font-semibold text-slate-500 hover:text-slate-800 transition">Reset</a>
-    </form>
+            <button type="submit" class="px-5 py-2.5 text-xs font-semibold bg-slate-800 text-white rounded-xl hover:bg-slate-900 cursor-pointer transition shadow-2xs">Filter</button>
+            <a href="{{ route('kalender.index', ['bulan' => $bulan, 'zoom' => $zoom]) }}" class="px-3 py-2 text-xs font-semibold text-slate-500 hover:text-slate-800 transition">Reset</a>
+        </form>
+    </x-filter-toggle>
 
     <!-- LEGENDA KEGIATAN (NAMA KEGIATAN (TAHAPAN KEGIATAN)) -->
     @if(!empty($legends))

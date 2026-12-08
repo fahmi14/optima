@@ -27,35 +27,37 @@
     </div>
 
     <!-- Filter & Search Bar -->
-    <div class="bg-white p-3 rounded-xl border border-slate-200/80 flex flex-wrap items-center justify-between gap-3">
-        <form method="GET" action="{{ route('matrik.index') }}" class="flex flex-wrap items-center gap-2 w-full">
-            <div class="relative flex-1 min-w-[180px]">
-                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
-                <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari kegiatan, petugas, pengawas, wilayah..." class="w-full text-xs pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-slate-400">
-            </div>
+    <x-filter-toggle :active="request()->anyFilled(['search', 'id_kegiatan', 'id_user'])" mb="mb-0">
+        <div class="bg-white p-3 rounded-xl border border-slate-200/80 flex flex-wrap items-center justify-between gap-3">
+            <form method="GET" action="{{ route('matrik.index') }}" class="flex flex-wrap items-center gap-2 w-full">
+                <div class="relative flex-1 min-w-[180px]">
+                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                    <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari kegiatan, petugas, pengawas, wilayah..." class="w-full text-xs pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-slate-400">
+                </div>
 
-            <select name="id_kegiatan" onchange="this.form.submit()" class="text-xs bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-2 text-slate-700 focus:outline-none">
-                <option value="">Semua Kegiatan</option>
-                @foreach($kegiatans as $k)
-                    <option value="{{ $k->id }}" {{ request('id_kegiatan') == $k->id ? 'selected' : '' }}>{{ $k->nama }}</option>
-                @endforeach
-            </select>
+                <select name="id_kegiatan" onchange="this.form.submit()" class="text-xs bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-2 text-slate-700 focus:outline-none">
+                    <option value="">Semua Kegiatan</option>
+                    @foreach($kegiatans as $k)
+                        <option value="{{ $k->id }}" {{ request('id_kegiatan') == $k->id ? 'selected' : '' }}>{{ $k->nama }}</option>
+                    @endforeach
+                </select>
 
-            <select name="id_user" onchange="this.form.submit()" class="text-xs bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-2 text-slate-700 focus:outline-none">
-                <option value="">Semua Petugas</option>
-                @foreach($users as $u)
-                    <option value="{{ $u->id }}" {{ request('id_user') == $u->id ? 'selected' : '' }}>{{ $u->name }} ({{ ucfirst($u->tipe) }})</option>
-                @endforeach
-            </select>
+                <select name="id_user" onchange="this.form.submit()" class="text-xs bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-2 text-slate-700 focus:outline-none">
+                    <option value="">Semua Petugas</option>
+                    @foreach($users as $u)
+                        <option value="{{ $u->id }}" {{ request('id_user') == $u->id ? 'selected' : '' }}>{{ $u->name }} ({{ ucfirst($u->tipe) }})</option>
+                    @endforeach
+                </select>
 
-            <button type="submit" class="px-3.5 py-2 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition shrink-0">
-                Filter
-            </button>
-            @if(request()->anyFilled(['search', 'id_kegiatan', 'id_user']))
-                <a href="{{ route('matrik.index') }}" class="text-xs text-slate-400 hover:text-slate-600 shrink-0">Reset</a>
-            @endif
-        </form>
-    </div>
+                <button type="submit" class="px-3.5 py-2 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition shrink-0">
+                    Filter
+                </button>
+                @if(request()->anyFilled(['search', 'id_kegiatan', 'id_user']))
+                    <a href="{{ route('matrik.index') }}" class="text-xs text-slate-400 hover:text-slate-600 shrink-0">Reset</a>
+                @endif
+            </form>
+        </div>
+    </x-filter-toggle>
 
     <!-- Table -->
     <div class="bg-white rounded-xl border border-slate-200/80 overflow-hidden shadow-xs">

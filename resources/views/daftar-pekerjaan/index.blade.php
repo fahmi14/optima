@@ -93,41 +93,43 @@
     </div>
 
     <!-- Filter Rentang Bulan & Tahun -->
-    <form method="GET" action="{{ route('daftar-pekerjaan.index') }}" class="bg-white border border-slate-200/80 rounded-2xl p-4 sm:p-5 shadow-2xs flex flex-wrap items-end gap-3 text-xs">
-        <div class="min-w-[150px]">
-            <label class="block text-[11px] font-semibold text-slate-500 mb-1">Dari Bulan</label>
-            <select name="bulan_dari" class="w-full bg-slate-50/80 hover:bg-slate-50 focus:bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 focus:outline-none">
-                @foreach($bulanList as $num => $namaBulan)
-                    <option value="{{ $num }}" {{ $bulanDari === $num ? 'selected' : '' }}>{{ $namaBulan }}</option>
-                @endforeach
-            </select>
-        </div>
+    <x-filter-toggle :active="request()->anyFilled(['bulan_dari', 'bulan_sampai', 'tahun'])" mb="mb-0">
+        <form method="GET" action="{{ route('daftar-pekerjaan.index') }}" class="bg-white border border-slate-200/80 rounded-2xl p-4 sm:p-5 shadow-2xs flex flex-wrap items-end gap-3 text-xs">
+            <div class="min-w-[150px]">
+                <label class="block text-[11px] font-semibold text-slate-500 mb-1">Dari Bulan</label>
+                <select name="bulan_dari" class="w-full bg-slate-50/80 hover:bg-slate-50 focus:bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 focus:outline-none">
+                    @foreach($bulanList as $num => $namaBulan)
+                        <option value="{{ $num }}" {{ $bulanDari === $num ? 'selected' : '' }}>{{ $namaBulan }}</option>
+                    @endforeach
+                </select>
+            </div>
 
-        <div class="min-w-[150px]">
-            <label class="block text-[11px] font-semibold text-slate-500 mb-1">Sampai Bulan</label>
-            <select name="bulan_sampai" class="w-full bg-slate-50/80 hover:bg-slate-50 focus:bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 focus:outline-none">
-                @foreach($bulanList as $num => $namaBulan)
-                    <option value="{{ $num }}" {{ $bulanSampai === $num ? 'selected' : '' }}>{{ $namaBulan }}</option>
-                @endforeach
-            </select>
-        </div>
+            <div class="min-w-[150px]">
+                <label class="block text-[11px] font-semibold text-slate-500 mb-1">Sampai Bulan</label>
+                <select name="bulan_sampai" class="w-full bg-slate-50/80 hover:bg-slate-50 focus:bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 focus:outline-none">
+                    @foreach($bulanList as $num => $namaBulan)
+                        <option value="{{ $num }}" {{ $bulanSampai === $num ? 'selected' : '' }}>{{ $namaBulan }}</option>
+                    @endforeach
+                </select>
+            </div>
 
-        <div class="min-w-[110px]">
-            <label class="block text-[11px] font-semibold text-slate-500 mb-1">Tahun</label>
-            <select name="tahun" class="w-full bg-slate-50/80 hover:bg-slate-50 focus:bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 focus:outline-none font-semibold">
-                @foreach($tahunList as $th)
-                    <option value="{{ $th }}" {{ $tahun === $th ? 'selected' : '' }}>{{ $th }}</option>
-                @endforeach
-            </select>
-        </div>
+            <div class="min-w-[110px]">
+                <label class="block text-[11px] font-semibold text-slate-500 mb-1">Tahun</label>
+                <select name="tahun" class="w-full bg-slate-50/80 hover:bg-slate-50 focus:bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 focus:outline-none font-semibold">
+                    @foreach($tahunList as $th)
+                        <option value="{{ $th }}" {{ $tahun === $th ? 'selected' : '' }}>{{ $th }}</option>
+                    @endforeach
+                </select>
+            </div>
 
-        <button type="submit" class="px-5 py-2.5 rounded-xl bg-sky-100 hover:bg-sky-200 text-sky-900 border border-sky-200 font-bold transition cursor-pointer">
-            Tampilkan
-        </button>
-        <a href="{{ route('daftar-pekerjaan.index') }}" class="px-3 py-2.5 text-slate-500 hover:text-slate-800 font-semibold transition">
-            Reset
-        </a>
-    </form>
+            <button type="submit" class="px-5 py-2.5 rounded-xl bg-sky-100 hover:bg-sky-200 text-sky-900 border border-sky-200 font-bold transition cursor-pointer">
+                Tampilkan
+            </button>
+            <a href="{{ route('daftar-pekerjaan.index') }}" class="px-3 py-2.5 text-slate-500 hover:text-slate-800 font-semibold transition">
+                Reset
+            </a>
+        </form>
+    </x-filter-toggle>
 
     <!-- Tabel Yajra DataTables -->
     <div class="bg-white border border-slate-200/80 rounded-3xl p-5 sm:p-6 shadow-2xs overflow-x-auto">

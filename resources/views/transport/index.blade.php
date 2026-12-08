@@ -32,35 +32,37 @@
     </div>
 
     <!-- Filters -->
-    <form method="GET" action="{{ route('transport.index') }}" class="bg-white border border-slate-200/80 rounded-2xl p-4 flex flex-wrap items-center gap-3">
-        <select name="tim_kerja_id" class="text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
-            <option value="">Semua Tim Kerja</option>
-            @foreach($timKerjas as $tim)
-                <option value="{{ $tim->id }}" {{ request('tim_kerja_id') == $tim->id ? 'selected' : '' }}>{{ $tim->nama }}</option>
-            @endforeach
-        </select>
-        <select name="master_kegiatan_id" class="text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
-            <option value="">Semua Kegiatan</option>
-            @foreach($kegiatans as $keg)
-                <option value="{{ $keg->id }}" {{ request('master_kegiatan_id') == $keg->id ? 'selected' : '' }}>{{ $keg->nama }} ({{ $keg->tahun }})</option>
-            @endforeach
-        </select>
-        <select name="kecamatan_id" class="text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
-            <option value="">Semua Kecamatan</option>
-            @foreach($kecamatans as $kec)
-                <option value="{{ $kec->id }}" {{ request('kecamatan_id') == $kec->id ? 'selected' : '' }}>{{ $kec->nama }}</option>
-            @endforeach
-        </select>
-        <select name="status_spj" class="text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
-            <option value="">Semua Status SPJ</option>
-            @foreach(['Draft', 'Layak', 'Dibayar', 'Ditolak'] as $st)
-                <option value="{{ $st }}" {{ request('status_spj') === $st ? 'selected' : '' }}>{{ $st }}</option>
-            @endforeach
-        </select>
-        <input type="month" name="bulan" value="{{ request('bulan') }}" class="text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
-        <button type="submit" class="px-4 py-2 text-xs font-semibold bg-slate-800 text-white rounded-xl hover:bg-slate-900 cursor-pointer">Filter</button>
-        <a href="{{ route('transport.index') }}" class="px-3 py-2 text-xs font-semibold text-slate-500 hover:text-slate-800">Reset</a>
-    </form>
+    <x-filter-toggle :active="request()->anyFilled(['tim_kerja_id', 'master_kegiatan_id', 'kecamatan_id', 'status_spj', 'bulan'])" mb="mb-0">
+        <form method="GET" action="{{ route('transport.index') }}" class="bg-white border border-slate-200/80 rounded-2xl p-4 flex flex-wrap items-center gap-3">
+            <select name="tim_kerja_id" class="text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
+                <option value="">Semua Tim Kerja</option>
+                @foreach($timKerjas as $tim)
+                    <option value="{{ $tim->id }}" {{ request('tim_kerja_id') == $tim->id ? 'selected' : '' }}>{{ $tim->nama }}</option>
+                @endforeach
+            </select>
+            <select name="master_kegiatan_id" class="text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
+                <option value="">Semua Kegiatan</option>
+                @foreach($kegiatans as $keg)
+                    <option value="{{ $keg->id }}" {{ request('master_kegiatan_id') == $keg->id ? 'selected' : '' }}>{{ $keg->nama }} ({{ $keg->tahun }})</option>
+                @endforeach
+            </select>
+            <select name="kecamatan_id" class="text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
+                <option value="">Semua Kecamatan</option>
+                @foreach($kecamatans as $kec)
+                    <option value="{{ $kec->id }}" {{ request('kecamatan_id') == $kec->id ? 'selected' : '' }}>{{ $kec->nama }}</option>
+                @endforeach
+            </select>
+            <select name="status_spj" class="text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
+                <option value="">Semua Status SPJ</option>
+                @foreach(['Draft', 'Layak', 'Dibayar', 'Ditolak'] as $st)
+                    <option value="{{ $st }}" {{ request('status_spj') === $st ? 'selected' : '' }}>{{ $st }}</option>
+                @endforeach
+            </select>
+            <input type="month" name="bulan" value="{{ request('bulan') }}" class="text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
+            <button type="submit" class="px-4 py-2 text-xs font-semibold bg-slate-800 text-white rounded-xl hover:bg-slate-900 cursor-pointer">Filter</button>
+            <a href="{{ route('transport.index') }}" class="px-3 py-2 text-xs font-semibold text-slate-500 hover:text-slate-800">Reset</a>
+        </form>
+    </x-filter-toggle>
 
     <!-- Table -->
     <div class="bg-white border border-slate-200/80 rounded-2xl shadow-xs overflow-hidden">

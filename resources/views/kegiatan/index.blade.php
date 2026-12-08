@@ -34,35 +34,37 @@
     </div>
 
     <!-- Filter Bar -->
-    <form method="GET" action="{{ route('kegiatan.index') }}" data-reveal-delay="60" class="reveal-on-scroll bg-white border border-slate-200/80 rounded-2xl p-4 mb-6 flex flex-wrap items-center gap-3 shadow-2xs">
-        <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari nama kegiatan atau periode..." class="flex-1 min-w-[180px] text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 focus:bg-white focus:outline-none">
+    <x-filter-toggle :active="request()->anyFilled(['search', 'tim_kerja_id', 'tahun', 'periode', 'bulan'])" mb="mb-6">
+        <form method="GET" action="{{ route('kegiatan.index') }}" class="bg-white border border-slate-200/80 rounded-2xl p-4 flex flex-wrap items-center gap-3 shadow-2xs">
+            <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari nama kegiatan atau periode..." class="flex-1 min-w-[180px] text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 focus:bg-white focus:outline-none">
 
-        <select name="tim_kerja_id" class="text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
-            <option value="">Semua Tim Kerja</option>
-            @foreach($timKerjas as $tim)
-                <option value="{{ $tim->id }}" {{ request('tim_kerja_id') == $tim->id ? 'selected' : '' }}>{{ $tim->nama }}</option>
-            @endforeach
-        </select>
+            <select name="tim_kerja_id" class="text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
+                <option value="">Semua Tim Kerja</option>
+                @foreach($timKerjas as $tim)
+                    <option value="{{ $tim->id }}" {{ request('tim_kerja_id') == $tim->id ? 'selected' : '' }}>{{ $tim->nama }}</option>
+                @endforeach
+            </select>
 
-        <select name="tahun" class="text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
-            <option value="">Semua Tahun</option>
-            @foreach($tahunList as $th)
-                <option value="{{ $th }}" {{ request('tahun') == $th ? 'selected' : '' }}>{{ $th }}</option>
-            @endforeach
-        </select>
+            <select name="tahun" class="text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
+                <option value="">Semua Tahun</option>
+                @foreach($tahunList as $th)
+                    <option value="{{ $th }}" {{ request('tahun') == $th ? 'selected' : '' }}>{{ $th }}</option>
+                @endforeach
+            </select>
 
-        <select name="periode" class="text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
-            <option value="">Semua Periode</option>
-            @foreach($periodeList as $perNama)
-                <option value="{{ $perNama }}" {{ request('periode') === $perNama ? 'selected' : '' }}>{{ $perNama }}</option>
-            @endforeach
-        </select>
+            <select name="periode" class="text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
+                <option value="">Semua Periode</option>
+                @foreach($periodeList as $perNama)
+                    <option value="{{ $perNama }}" {{ request('periode') === $perNama ? 'selected' : '' }}>{{ $perNama }}</option>
+                @endforeach
+            </select>
 
-        <input type="month" name="bulan" value="{{ request('bulan') }}" title="Filter Bulan Pelaksanaan" class="text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
+            <input type="month" name="bulan" value="{{ request('bulan') }}" title="Filter Bulan Pelaksanaan" class="text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
 
-        <button type="submit" class="px-4 py-2 text-xs font-semibold bg-slate-800 text-white rounded-xl hover:bg-slate-900 cursor-pointer">Filter</button>
-        <a href="{{ route('kegiatan.index') }}" class="px-3 py-2 text-xs font-semibold text-slate-500 hover:text-slate-800">Reset</a>
-    </form>
+            <button type="submit" class="px-4 py-2 text-xs font-semibold bg-slate-800 text-white rounded-xl hover:bg-slate-900 cursor-pointer">Filter</button>
+            <a href="{{ route('kegiatan.index') }}" class="px-3 py-2 text-xs font-semibold text-slate-500 hover:text-slate-800">Reset</a>
+        </form>
+    </x-filter-toggle>
 
     <!-- Daftar Kegiatan & Periode (Desain Kartu Lega & Fresh) -->
     <div class="space-y-5">

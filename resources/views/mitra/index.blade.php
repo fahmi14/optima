@@ -25,30 +25,32 @@
     </div>
 
     <!-- Filter & Tahun KEPKA (Lega & Kalem) -->
-    <form method="GET" action="{{ route('mitra.index') }}" class="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-2xs flex flex-wrap items-center gap-3.5">
-        <div class="flex items-center gap-2">
-            <span class="text-xs font-bold text-slate-500">Tahun KEPKA:</span>
-            <select name="tahun" onchange="this.form.submit()" class="text-xs font-bold bg-slate-800 text-white rounded-xl px-4 py-2.5 shadow-2xs cursor-pointer focus:outline-none">
-                @forelse($tahunList as $th)
-                    <option value="{{ $th }}" {{ $selectedTahun == $th ? 'selected' : '' }}>KEPKA Tahun {{ $th }}</option>
-                @empty
-                    <option value="{{ date('Y') }}">KEPKA Tahun {{ date('Y') }}</option>
-                @endforelse
+    <x-filter-toggle :active="request()->anyFilled(['tahun', 'search', 'kecamatan'])" mb="mb-0">
+        <form method="GET" action="{{ route('mitra.index') }}" class="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-2xs flex flex-wrap items-center gap-3.5">
+            <div class="flex items-center gap-2">
+                <span class="text-xs font-bold text-slate-500">Tahun KEPKA:</span>
+                <select name="tahun" onchange="this.form.submit()" class="text-xs font-bold bg-slate-800 text-white rounded-xl px-4 py-2.5 shadow-2xs cursor-pointer focus:outline-none">
+                    @forelse($tahunList as $th)
+                        <option value="{{ $th }}" {{ $selectedTahun == $th ? 'selected' : '' }}>KEPKA Tahun {{ $th }}</option>
+                    @empty
+                        <option value="{{ date('Y') }}">KEPKA Tahun {{ date('Y') }}</option>
+                    @endforelse
+                </select>
+            </div>
+
+            <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari nama, SOBAT ID, email, no telp, pekerjaan..." class="flex-1 min-w-[220px] text-xs bg-slate-50/80 border border-slate-200 rounded-xl px-3.5 py-2.5 focus:bg-white focus:outline-none focus:ring-1 focus:ring-slate-400">
+
+            <select name="kecamatan" class="text-xs bg-slate-50/80 border border-slate-200 rounded-xl px-3.5 py-2.5 focus:bg-white focus:outline-none focus:ring-1 focus:ring-slate-400">
+                <option value="">Semua Kecamatan</option>
+                @foreach($kecamatans as $kec)
+                    <option value="{{ $kec->nama }}" {{ request('kecamatan') === $kec->nama ? 'selected' : '' }}>Kec. {{ $kec->nama }}</option>
+                @endforeach
             </select>
-        </div>
 
-        <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari nama, SOBAT ID, email, no telp, pekerjaan..." class="flex-1 min-w-[220px] text-xs bg-slate-50/80 border border-slate-200 rounded-xl px-3.5 py-2.5 focus:bg-white focus:outline-none focus:ring-1 focus:ring-slate-400">
-
-        <select name="kecamatan" class="text-xs bg-slate-50/80 border border-slate-200 rounded-xl px-3.5 py-2.5 focus:bg-white focus:outline-none focus:ring-1 focus:ring-slate-400">
-            <option value="">Semua Kecamatan</option>
-            @foreach($kecamatans as $kec)
-                <option value="{{ $kec->nama }}" {{ request('kecamatan') === $kec->nama ? 'selected' : '' }}>Kec. {{ $kec->nama }}</option>
-            @endforeach
-        </select>
-
-        <button type="submit" class="px-5 py-2.5 text-xs font-semibold bg-slate-800 text-white rounded-xl hover:bg-slate-900 cursor-pointer transition shadow-2xs">Filter</button>
-        <a href="{{ route('mitra.index') }}" class="px-3 py-2 text-xs font-semibold text-slate-500 hover:text-slate-800 transition">Reset</a>
-    </form>
+            <button type="submit" class="px-5 py-2.5 text-xs font-semibold bg-slate-800 text-white rounded-xl hover:bg-slate-900 cursor-pointer transition shadow-2xs">Filter</button>
+            <a href="{{ route('mitra.index') }}" class="px-3 py-2 text-xs font-semibold text-slate-500 hover:text-slate-800 transition">Reset</a>
+        </form>
+    </x-filter-toggle>
 
     <!-- Table Mitra KEPKA -->
     <div class="bg-white border border-slate-200/80 rounded-2xl shadow-xs overflow-hidden">

@@ -22,25 +22,27 @@
     </div>
 
     <!-- Filter -->
-    <form method="GET" action="{{ route('pegawai.index') }}" class="bg-white border border-slate-200/80 rounded-2xl p-4 mb-6 flex flex-wrap items-center gap-3">
-        <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari nama, NIP, email, jabatan, pangkat/gol..." class="flex-1 min-w-[220px] text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
-        <select name="role" class="text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
-            <option value="">Semua Role</option>
-            <option value="admin" {{ request('role') === 'admin' ? 'selected' : '' }}>Admin (IPDS)</option>
-            <option value="pimpinan" {{ request('role') === 'pimpinan' ? 'selected' : '' }}>Pimpinan</option>
-            <option value="katim" {{ request('role') === 'katim' ? 'selected' : '' }}>Ketua Tim</option>
-            <option value="keuangan" {{ request('role') === 'keuangan' ? 'selected' : '' }}>Keuangan / Umum</option>
-            <option value="organik" {{ request('role') === 'organik' ? 'selected' : '' }}>Pegawai Organik</option>
-        </select>
-        <select name="tim_kerja_id" class="text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
-            <option value="">Semua Tim Kerja</option>
-            @foreach($timKerjas as $tim)
-                <option value="{{ $tim->id }}" {{ request('tim_kerja_id') == $tim->id ? 'selected' : '' }}>{{ $tim->nama }}</option>
-            @endforeach
-        </select>
-        <button type="submit" class="px-4 py-2 text-xs font-semibold bg-slate-800 text-white rounded-xl hover:bg-slate-900 cursor-pointer">Filter</button>
-        <a href="{{ route('pegawai.index') }}" class="px-3 py-2 text-xs font-semibold text-slate-500 hover:text-slate-800">Reset</a>
-    </form>
+    <x-filter-toggle :active="request()->anyFilled(['search', 'role', 'tim_kerja_id'])" mb="mb-6">
+        <form method="GET" action="{{ route('pegawai.index') }}" class="bg-white border border-slate-200/80 rounded-2xl p-4 flex flex-wrap items-center gap-3">
+            <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari nama, NIP, email, jabatan, pangkat/gol..." class="flex-1 min-w-[220px] text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
+            <select name="role" class="text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
+                <option value="">Semua Role</option>
+                <option value="admin" {{ request('role') === 'admin' ? 'selected' : '' }}>Admin (IPDS)</option>
+                <option value="pimpinan" {{ request('role') === 'pimpinan' ? 'selected' : '' }}>Pimpinan</option>
+                <option value="katim" {{ request('role') === 'katim' ? 'selected' : '' }}>Ketua Tim</option>
+                <option value="keuangan" {{ request('role') === 'keuangan' ? 'selected' : '' }}>Keuangan / Umum</option>
+                <option value="organik" {{ request('role') === 'organik' ? 'selected' : '' }}>Pegawai Organik</option>
+            </select>
+            <select name="tim_kerja_id" class="text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
+                <option value="">Semua Tim Kerja</option>
+                @foreach($timKerjas as $tim)
+                    <option value="{{ $tim->id }}" {{ request('tim_kerja_id') == $tim->id ? 'selected' : '' }}>{{ $tim->nama }}</option>
+                @endforeach
+            </select>
+            <button type="submit" class="px-4 py-2 text-xs font-semibold bg-slate-800 text-white rounded-xl hover:bg-slate-900 cursor-pointer">Filter</button>
+            <a href="{{ route('pegawai.index') }}" class="px-3 py-2 text-xs font-semibold text-slate-500 hover:text-slate-800">Reset</a>
+        </form>
+    </x-filter-toggle>
 
     <!-- Table -->
     <div class="bg-white border border-slate-200/80 rounded-2xl shadow-xs overflow-hidden">

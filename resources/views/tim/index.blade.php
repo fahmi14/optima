@@ -27,20 +27,22 @@
     </div>
 
     <!-- Search Bar -->
-    <div class="bg-white p-3 rounded-xl border border-slate-200/80 flex items-center justify-between gap-3">
-        <form method="GET" action="{{ route('tim.index') }}" class="flex items-center gap-2 w-full max-w-md">
-            <div class="relative w-full">
-                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
-                <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari nama tim atau penanggung jawab..." class="w-full text-xs pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-slate-400">
-            </div>
-            <button type="submit" class="px-3.5 py-2 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition shrink-0">
-                Cari
-            </button>
-            @if(request('search'))
-                <a href="{{ route('tim.index') }}" class="text-xs text-slate-400 hover:text-slate-600 shrink-0">Reset</a>
-            @endif
-        </form>
-    </div>
+    <x-filter-toggle :active="request()->filled('search')" label="Pencarian" mb="mb-0">
+        <div class="bg-white p-3 rounded-xl border border-slate-200/80 flex items-center justify-between gap-3">
+            <form method="GET" action="{{ route('tim.index') }}" class="flex items-center gap-2 w-full max-w-md">
+                <div class="relative w-full">
+                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                    <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari nama tim atau penanggung jawab..." class="w-full text-xs pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-slate-400">
+                </div>
+                <button type="submit" class="px-3.5 py-2 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition shrink-0">
+                    Cari
+                </button>
+                @if(request('search'))
+                    <a href="{{ route('tim.index') }}" class="text-xs text-slate-400 hover:text-slate-600 shrink-0">Reset</a>
+                @endif
+            </form>
+        </div>
+    </x-filter-toggle>
 
     <!-- Table -->
     <div class="bg-white rounded-xl border border-slate-200/80 overflow-hidden shadow-xs">

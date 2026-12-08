@@ -387,6 +387,8 @@ class SuratController extends Controller
                 return [
                     'ready' => $ready,
                     'export_url' => $ready ? route('administrasi.pendukung.fasih.export', $s) : null,
+                    'wizard_url' => route('penugasan.wizard', $s),
+                    'tahapan_nama' => $s->nama,
                 ];
             })
             ->addColumn('nota_dinas_info', function (SubKegiatan $s) use ($ketuaNipMap, $kepalaUser) {
