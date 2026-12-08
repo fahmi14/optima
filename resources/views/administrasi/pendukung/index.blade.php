@@ -190,7 +190,7 @@
                         </div>
                     </div>
                     <textarea name="mata_anggaran" x-model="ndModal.mata_anggaran" rows="4" required
-                        placeholder="2905 : Penyediaan dan Pengembangan Statistik Kependudukan dan Ketenagakerjaan&#10;BMA. : Data dan Informasi Publik[Base Line]&#10;004 : PUBLIKASI/LAPORAN SAKERNAS&#10;521211 : Belanja Bahan"
+                        placeholder="2896 : Analisis Statistik, Tata Kelola Data Statistik Pembangunan, dan Neraca Satelit&#10;BMA : Data dan Informasi Bidang Perekonomian&#10;004 : Publikasi/Laporan Analisis Statistik Dan Neraca Satelit&#10;524113 : Belanja Perjalanan Dinas Dalam Kota"
                         class="w-full border border-emerald-200 rounded-xl px-3.5 py-2.5 bg-white font-mono text-[11px]"></textarea>
                 </div>
 
@@ -443,9 +443,8 @@ document.addEventListener('DOMContentLoaded', function () {
                 className: 'py-3.5 px-3 text-center',
                 render: (info) => {
                     if (info && info.ready && info.export_url) {
-                        return `<a href="${info.export_url}" class="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200/80 hover:bg-emerald-100 text-[11px] font-bold transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xs whitespace-nowrap">
+                        return `<a href="${info.export_url}" title="Download Template Fasih (Excel)" class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200/80 hover:bg-emerald-100 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xs">
                             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"/></svg>
-                            <span>Export Excel</span>
                         </a>`;
                     }
                     const wizardUrl = $('<div>').text(info?.wizard_url || '').html();
@@ -461,10 +460,16 @@ document.addEventListener('DOMContentLoaded', function () {
                 render: (nd) => {
                     ndMap.set(Number(nd.sub_kegiatan_id), nd);
                     if (nd.exists) {
-                        return `<div class="inline-flex items-center gap-1.5 whitespace-nowrap">
-                            <button type="button" data-nd-sub="${nd.sub_kegiatan_id}" class="btn-open-nd inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-violet-50 text-violet-700 border border-violet-200/80 hover:bg-violet-100 text-[11px] font-bold transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xs cursor-pointer">Edit</button>
-                            <a href="${nd.word_url}" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-sky-50 text-sky-700 border border-sky-200/80 hover:bg-sky-100 text-[11px] font-bold transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xs">Word</a>
-                            <a href="${nd.pdf_url}" target="_blank" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-rose-50 text-rose-700 border border-rose-200/80 hover:bg-rose-100 text-[11px] font-bold transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xs">PDF</a>
+                        return `<div class="inline-flex items-center gap-1 whitespace-nowrap">
+                            <button type="button" data-nd-sub="${nd.sub_kegiatan_id}" title="Edit Nota Dinas" class="btn-open-nd inline-flex items-center justify-center w-7 h-7 rounded-lg bg-violet-50 text-violet-700 border border-violet-200/80 hover:bg-violet-100 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xs cursor-pointer">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path stroke-linecap="round" stroke-linejoin="round" d="M18.5 2.5a2.121 2.121 0 113 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                            </button>
+                            <a href="${nd.word_url}" title="Download Nota Dinas (Word / DOCX)" class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-sky-50 text-sky-700 border border-sky-200/80 hover:bg-sky-100 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xs">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+                            </a>
+                            <a href="${nd.pdf_url}" target="_blank" title="Preview / Download Nota Dinas (PDF)" class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-rose-50 text-rose-700 border border-rose-200/80 hover:bg-rose-100 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xs">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 9V2h12v7"/><path stroke-linecap="round" stroke-linejoin="round" d="M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+                            </a>
                         </div>`;
                     }
                     return `<button type="button" data-nd-sub="${nd.sub_kegiatan_id}" class="btn-open-nd inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-[11px] font-semibold shadow-2xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-sm whitespace-nowrap cursor-pointer">+ Buat Nota Dinas</button>`;

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Desa;
 use App\Models\DokumenNotaDinas;
 use App\Models\DokumenSk;
+use App\Models\DokumenSp3;
 use App\Models\Kecamatan;
 use App\Models\Landasan;
 use App\Models\Nks;
@@ -17,6 +18,7 @@ use App\Models\SubSls;
 use App\Models\User;
 use App\Services\NotaDinasExportService;
 use App\Services\SkWordExportService;
+use App\Services\Sp3ExportService;
 use Carbon\Carbon;
 use Dompdf\Dompdf;
 use Dompdf\Options;
@@ -39,7 +41,8 @@ class SuratController extends Controller
 {
     public function __construct(
         private readonly SkWordExportService $skExportService,
-        private readonly NotaDinasExportService $notaDinasExportService
+        private readonly NotaDinasExportService $notaDinasExportService,
+        private readonly Sp3ExportService $sp3ExportService
     ) {}
 
     public function index(Request $request): View
@@ -71,11 +74,25 @@ class SuratController extends Controller
             ->join('periode_kegiatans', 'sub_kegiatans.periode_kegiatan_id', '=', 'periode_kegiatans.id')
             ->join('master_kegiatans', 'periode_kegiatans.master_kegiatan_id', '=', 'master_kegiatans.id')
             ->with([
-                'periodeKegiatan.masterKegiatan.timKerja',
+                'timKerja:id,nama,ketua_tim',
+                'periodeKegiatan.masterKegiatan.timKerja:id,nama,ketua_tim',
+                'periodeKegiatan.pokItem',
                 'dokumenSk',
+                'dokumenSp3',
                 'penugasans.user',
             ])
             ->where('master_kegiatans.tahun', $tahun);
+
+        $ketuaNipMap = [];
+        foreach (User::where(fn ($q) => $q->where('tipe', 'organik')->orWhere('role', 'pegawai'))->get(['name', 'nip']) as $orgUser) {
+            $norm = preg_replace('/[^a-z0-9]/', '', mb_strtolower((string) $orgUser->name, 'UTF-8')) ?? '';
+            if ($norm !== '' && $orgUser->nip) {
+                $ketuaNipMap[$norm] = $orgUser->nip;
+            }
+        }
+        $kepalaUser = User::where('role', 'pimpinan')
+            ->orWhere('jabatan', 'like', '%Kepala BPS%')
+            ->first(['id', 'name', 'nip']);
 
         return DataTables::eloquent($query)
             ->orderColumn('nama_kegiatan', 'master_kegiatans.nama $1, periode_kegiatans.nama_periode $1, sub_kegiatans.id asc')
@@ -137,7 +154,69 @@ class SuratController extends Controller
                     'pdf_url' => $sk ? route('administrasi.surat.sk.pdf', $sk) : null,
                 ];
             })
-            ->only(['id', 'nama_kegiatan', 'nama_tahapan', 'jenis_tahapan', 'periode_label', 'sk_info'])
+            ->addColumn('sp3_info', function (SubKegiatan $s) use ($ketuaNipMap, $kepalaUser) {
+                $sp3 = $s->dokumenSp3;
+                $periode = $s->periodeKegiatan;
+                $master = $periode?->masterKegiatan;
+                $masterNama = trim((string) ($master?->nama_lengkap ?: $master?->nama ?: ''));
+                $periodeNama = trim((string) ($periode?->nama_periode ?? ''));
+                $defaultKegiatan = trim(implode(' ', array_filter([$s->nama, $masterNama, $periodeNama])));
+                $tahunKeg = (int) ($master?->tahun ?? now()->year);
+
+                $timNama = $s->timKerja?->nama ?: ($master?->timKerja?->nama ?: '');
+                $defaultKetua = $s->timKerja?->ketua_tim ?: ($master?->timKerja?->ketua_tim ?: '');
+                $normKetua = preg_replace('/[^a-z0-9]/', '', mb_strtolower((string) $defaultKetua, 'UTF-8')) ?? '';
+                $defaultNip = $normKetua !== '' ? ($ketuaNipMap[$normKetua] ?? '') : '';
+                $defaultJabatanKetua = $timNama !== '' ? "Ketua Tim {$timNama}" : 'Ketua Tim';
+
+                $defaultJadwal = $this->formatJadwalRange($s->tgl_mulai_tahapan, $s->deadline_tahapan);
+                $defaultSatuan = $s->satuan_volume ?: ($s->penugasans->first()?->satuan_volume ?: 'O-B');
+
+                $defaultMataAnggaran = '';
+                $defaultUraian = $s->nama . ($masterNama ? " {$masterNama}" : '');
+                if ($pok = $periode?->pokItem) {
+                    $roRaw = trim((string) ($pok->ro_nama ?: $pok->kro_nama ?: '-'));
+                    $roShort = str_contains($roRaw, ':') ? trim(substr($roRaw, strpos($roRaw, ':') + 1)) : $roRaw;
+                    $defaultMataAnggaran = implode("\n", [
+                        trim(($pok->ro_kode ?: '-') . " ({$roShort}),"),
+                        trim(($pok->komponen_kode ?: '-') . ' (' . ($pok->komponen_nama ?: '-') . '),'),
+                        'A (Tanpa Sub Komponen),',
+                        trim(($pok->akun_kode ?: '-') . ' (' . ($pok->akun_nama ?: '-') . ')'),
+                    ]);
+                    if (!empty($pok->uraian)) {
+                        $defaultUraian = $pok->uraian;
+                    }
+                }
+
+                $rows = is_array($sp3?->rows_json) && !empty($sp3->rows_json)
+                    ? $sp3->rows_json
+                    : $this->buildSp3Rows($s, $defaultSatuan);
+
+                return [
+                    'exists' => (bool) $sp3,
+                    'id' => $sp3?->id,
+                    'sub_kegiatan_id' => $s->id,
+                    'no_sp3' => $sp3?->no_sp3 ?? '',
+                    'tgl_sp3' => $sp3?->tgl_sp3?->format('Y-m-d') ?? now()->format('Y-m-d'),
+                    'kegiatan' => $sp3?->kegiatan ?? $defaultKegiatan,
+                    'tahun' => $sp3?->tahun ?? $tahunKeg,
+                    'jadwal' => $sp3?->jadwal ?? $defaultJadwal,
+                    'satuan' => $sp3?->satuan ?? $defaultSatuan,
+                    'uraian_pembayaran' => $sp3?->uraian_pembayaran ?? $defaultUraian,
+                    'pok_item_id' => $sp3?->pok_item_id ?? $periode?->pok_item_id,
+                    'mata_anggaran' => $sp3?->mata_anggaran ?? $defaultMataAnggaran,
+                    'ketuatim' => $sp3?->ketuatim ?? $defaultKetua,
+                    'nip' => $sp3?->nip ?? $defaultNip,
+                    'jabatan_ketua' => $sp3?->jabatan_ketua ?? $defaultJabatanKetua,
+                    'kepala_nama' => $sp3?->kepala_nama ?? ($kepalaUser?->name ?? ''),
+                    'kepala_nip' => $sp3?->kepala_nip ?? ($kepalaUser?->nip ?? ''),
+                    'rows' => $rows,
+                    'sync_url' => $sp3 ? route('administrasi.surat.sp3.sync', $sp3) : null,
+                    'word_url' => $sp3 ? route('administrasi.surat.sp3.word', $sp3) : null,
+                    'pdf_url' => $sp3 ? route('administrasi.surat.sp3.pdf', $sp3) : null,
+                ];
+            })
+            ->only(['id', 'nama_kegiatan', 'nama_tahapan', 'jenis_tahapan', 'periode_label', 'sk_info', 'sp3_info'])
             ->toJson();
     }
 
@@ -302,6 +381,163 @@ class SuratController extends Controller
             'Content-Type' => 'application/pdf',
             'Content-Disposition' => "inline; filename=\"{$filename}\"",
         ]);
+    }
+
+    public function saveSp3(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'sub_kegiatan_id' => ['required', 'exists:sub_kegiatans,id'],
+            'no_sp3' => ['required', 'string', 'max:255'],
+            'tgl_sp3' => ['required', 'date'],
+            'kegiatan' => ['required', 'string', 'max:500'],
+            'tahun' => ['required', 'integer', 'min:2020', 'max:2100'],
+            'jadwal' => ['nullable', 'string', 'max:255'],
+            'satuan' => ['nullable', 'string', 'max:50'],
+            'uraian_pembayaran' => ['nullable', 'string', 'max:500'],
+            'pok_item_id' => ['nullable', 'exists:pok_items,id'],
+            'mata_anggaran' => ['nullable', 'string'],
+            'ketuatim' => ['required', 'string', 'max:255'],
+            'nip' => ['nullable', 'string', 'max:50'],
+            'jabatan_ketua' => ['nullable', 'string', 'max:255'],
+            'kepala_nama' => ['nullable', 'string', 'max:255'],
+            'kepala_nip' => ['nullable', 'string', 'max:50'],
+            'rows_json' => ['nullable', 'string'],
+        ]);
+
+        $rows = json_decode((string) ($data['rows_json'] ?? '[]'), true);
+        if (!is_array($rows)) {
+            $rows = [];
+        }
+
+        DokumenSp3::updateOrCreate(
+            ['sub_kegiatan_id' => (int) $data['sub_kegiatan_id']],
+            [
+                'no_sp3' => $data['no_sp3'],
+                'tgl_sp3' => $data['tgl_sp3'],
+                'kegiatan' => $data['kegiatan'],
+                'tahun' => (int) $data['tahun'],
+                'jadwal' => $data['jadwal'] ?? null,
+                'satuan' => $data['satuan'] ?? 'O-B',
+                'uraian_pembayaran' => $data['uraian_pembayaran'] ?? null,
+                'pok_item_id' => $data['pok_item_id'] ?: null,
+                'mata_anggaran' => $data['mata_anggaran'] ?? '',
+                'ketuatim' => $data['ketuatim'],
+                'nip' => $data['nip'] ?? null,
+                'jabatan_ketua' => $data['jabatan_ketua'] ?? null,
+                'kepala_nama' => $data['kepala_nama'] ?? null,
+                'kepala_nip' => $data['kepala_nip'] ?? null,
+                'rows_json' => $rows,
+                'created_by' => Auth::id(),
+            ]
+        );
+
+        return back()->with('success', "Data SP3 ({$data['no_sp3']}) berhasil disimpan dan siap diexport ke Word / PDF.");
+    }
+
+    public function syncSp3(DokumenSp3 $dokumenSp3): JsonResponse
+    {
+        $s = $dokumenSp3->subKegiatan()
+            ->with(['periodeKegiatan.masterKegiatan', 'penugasans.user'])
+            ->firstOrFail();
+
+        $satuan = $dokumenSp3->satuan ?: ($s->satuan_volume ?: 'O-B');
+        $dokumenSp3->update([
+            'jadwal' => $this->formatJadwalRange($s->tgl_mulai_tahapan, $s->deadline_tahapan),
+            'satuan' => $satuan,
+            'rows_json' => $this->buildSp3Rows($s, $satuan),
+        ]);
+
+        return response()->json([
+            'ok' => true,
+            'message' => "Isian SP3 ({$dokumenSp3->no_sp3}) berhasil disinkronkan dari data tahapan terbaru.",
+        ]);
+    }
+
+    public function exportSp3Word(DokumenSp3 $dokumenSp3): BinaryFileResponse
+    {
+        return $this->sp3ExportService->downloadDocx($dokumenSp3);
+    }
+
+    public function exportSp3Pdf(DokumenSp3 $dokumenSp3): Response
+    {
+        $payload = $this->sp3ExportService->buildPayload($dokumenSp3);
+        $html = view('administrasi.surat.sp3_print', [
+            'sp3' => $dokumenSp3,
+            'vars' => $payload['vars'],
+            'rows' => $payload['rows'],
+            'totalVolume' => $payload['total_volume'],
+            'totalDibayar' => $payload['total_dibayar'],
+        ])->render();
+
+        $options = new Options();
+        $options->set('isHtml5ParserEnabled', true);
+        $options->set('isRemoteEnabled', true);
+        $options->set('defaultFont', 'Arial');
+
+        $dompdf = new Dompdf($options);
+        $dompdf->loadHtml($html, 'UTF-8');
+        $dompdf->setPaper('A4', 'portrait');
+        $dompdf->render();
+
+        $safeName = preg_replace('/[^a-zA-Z0-9_-]+/', '_', $dokumenSp3->subKegiatan?->nama ?: 'SP3');
+        $filename = "SP3_{$safeName}_{$dokumenSp3->tahun}.pdf";
+
+        return response($dompdf->output(), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => "inline; filename=\"{$filename}\"",
+        ]);
+    }
+
+    private function buildSp3Rows(SubKegiatan $s, string $defaultSatuan): array
+    {
+        return $s->penugasans->map(function ($t) use ($s, $defaultSatuan) {
+            $vol = (int) ($t->target_volume ?: 1);
+            $harga = (float) ($t->honor_satuan ?: ($s->honor_per_satuan ?? 0));
+            $total = (float) ($t->honor_total ?: ($vol * $harga));
+            $pangkatRaw = trim((string) ($t->user?->pangkat_golongan ?? ''));
+            $gol = '-';
+            if ($pangkatRaw !== '') {
+                if (preg_match('/\b(IV|III|II|I)\b/i', $pangkatRaw, $m)) {
+                    $gol = strtoupper($m[1]);
+                } else {
+                    $gol = $pangkatRaw;
+                }
+            }
+            return [
+                'nama' => $t->user?->name ?? '-',
+                'gol' => $gol,
+                'satuan' => $t->satuan_volume ?: $defaultSatuan,
+                'vol_jumlah' => $vol,
+                'harga_satuan' => $harga,
+                'total_dibayar' => $total,
+                'keterangan' => '',
+            ];
+        })->values()->all();
+    }
+
+    private function formatJadwalRange(mixed $mulai, mixed $selesai): string
+    {
+        if (!$mulai && !$selesai) {
+            return '-';
+        }
+        $bulan = [
+            1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
+            5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
+            9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember',
+        ];
+        $c1 = $mulai ? ($mulai instanceof Carbon ? $mulai : Carbon::parse($mulai)) : null;
+        $c2 = $selesai ? ($selesai instanceof Carbon ? $selesai : Carbon::parse($selesai)) : null;
+        if ($c1 && $c2) {
+            if ($c1->year === $c2->year && $c1->month === $c2->month) {
+                if ($c1->day === $c2->day) {
+                    return $c1->day . ' ' . ($bulan[$c1->month] ?? '') . ' ' . $c1->year;
+                }
+                return $c1->day . '-' . $c2->day . ' ' . ($bulan[$c1->month] ?? '') . ' ' . $c1->year;
+            }
+            return $c1->day . ' ' . ($bulan[$c1->month] ?? '') . ' - ' . $c2->day . ' ' . ($bulan[$c2->month] ?? '') . ' ' . $c2->year;
+        }
+        $c = $c1 ?? $c2;
+        return $c->day . ' ' . ($bulan[$c->month] ?? '') . ' ' . $c->year;
     }
 
     public function pendukung(Request $request): View

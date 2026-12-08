@@ -75,6 +75,19 @@
                                     @if($u->nip) NIP: {{ $u->nip }} @endif
                                     @if($u->id_sobat) ID SOBAT: {{ $u->id_sobat }} @endif
                                 </p>
+                                @if($u->kintra_grade || $u->kintra_is_blacklisted || $u->kintra_is_recommended)
+                                    <div class="flex flex-wrap items-center gap-1 mt-1">
+                                        @if($u->kintra_grade)
+                                            <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200/80">KINTRA: {{ $u->kintra_grade }}</span>
+                                        @endif
+                                        @if($u->kintra_is_recommended)
+                                            <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/80">Recommended</span>
+                                        @endif
+                                        @if($u->kintra_is_blacklisted)
+                                            <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-300">Blacklist</span>
+                                        @endif
+                                    </div>
+                                @endif
                             </td>
                             <td class="py-3 px-4">
                                 <span class="inline-block px-2 py-0.5 text-[10px] font-semibold rounded-md bg-slate-100 text-slate-700">{{ $u->roleLabel() }}</span>

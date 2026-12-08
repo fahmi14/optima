@@ -7,6 +7,7 @@ use App\Http\Controllers\ChatController;
 use App\Http\Controllers\DaftarPekerjaanController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\HariLiburController;
+use App\Http\Controllers\IntegrasiKintraController;
 use App\Http\Controllers\KalenderController;
 use App\Http\Controllers\KecamatanController;
 use App\Http\Controllers\LandasanController;
@@ -221,6 +222,10 @@ Route::middleware('auth')->group(function () {
         Route::post('/surat/sk/{dokumenSk}/sync', [SuratController::class, 'syncSk'])->name('surat.sk.sync');
         Route::get('/surat/sk/{dokumenSk}/word', [SuratController::class, 'exportSkWord'])->name('surat.sk.word');
         Route::get('/surat/sk/{dokumenSk}/pdf', [SuratController::class, 'exportSkPdf'])->name('surat.sk.pdf');
+        Route::post('/surat/sp3', [SuratController::class, 'saveSp3'])->name('surat.sp3.save');
+        Route::post('/surat/sp3/{dokumenSp3}/sync', [SuratController::class, 'syncSp3'])->name('surat.sp3.sync');
+        Route::get('/surat/sp3/{dokumenSp3}/word', [SuratController::class, 'exportSp3Word'])->name('surat.sp3.word');
+        Route::get('/surat/sp3/{dokumenSp3}/pdf', [SuratController::class, 'exportSp3Pdf'])->name('surat.sp3.pdf');
 
         // Dokumen Pendukung (KAK, Template Fasih, Nota Dinas, Daftar Hadir)
         Route::get('/pendukung', [SuratController::class, 'pendukung'])->name('pendukung.index');
@@ -236,6 +241,16 @@ Route::middleware('auth')->group(function () {
         Route::post('/pok/import', [PokController::class, 'import'])->name('pok.import');
         Route::delete('/pok/version/{pokVersion}', [PokController::class, 'destroyVersion'])->name('pok.version.destroy');
         Route::get('/pok/search-items', [PokController::class, 'searchItems'])->name('pok.search-items');
+    });
+
+    // Integrasi -> KINTRA
+    Route::middleware('role:admin,katim,keuangan,pimpinan')->prefix('integrasi')->name('integrasi.')->group(function () {
+        Route::get('/kintra', [IntegrasiKintraController::class, 'index'])->name('kintra.index');
+        Route::get('/kintra/health', [IntegrasiKintraController::class, 'health'])->name('kintra.health');
+        Route::post('/kintra/sync-activities', [IntegrasiKintraController::class, 'syncActivities'])->name('kintra.sync-activities');
+        Route::post('/kintra/sync-officers', [IntegrasiKintraController::class, 'syncOfficers'])->name('kintra.sync-officers');
+        Route::get('/kintra/activity/{master}/scores', [IntegrasiKintraController::class, 'activityScores'])->name('kintra.activity-scores');
+        Route::get('/kintra/officer/{user}', [IntegrasiKintraController::class, 'officerDetail'])->name('kintra.officer');
     });
 
     // Master Hari Libur & Tanggal Merah (Admin)

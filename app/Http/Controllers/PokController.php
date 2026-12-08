@@ -313,6 +313,8 @@ class PokController extends Controller
             'ro_kode' => $i->ro_kode ?: '-',
             'ro_nama' => $i->ro_nama ?: '-',
             'output' => trim(($i->ro_nama ?: $i->kro_nama ?: '-') . ($i->ro_kode ? " ({$i->ro_kode})" : '')),
+            'komponen_kode' => $i->komponen_kode ?: '-',
+            'komponen_nama' => $i->komponen_nama ?: '-',
             'komponen' => trim(($i->komponen_nama ?: '-') . ($i->komponen_kode ? " ({$i->komponen_kode})" : '')),
             'akun' => trim(($i->akun_nama ?: '-') . ($i->akun_kode ? " ({$i->akun_kode})" : '')),
             'akun_kode' => $i->akun_kode ?: '-',

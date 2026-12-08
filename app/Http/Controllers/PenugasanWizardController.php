@@ -520,12 +520,21 @@ class PenugasanWizardController extends Controller
                 }
             });
 
+            $kintraWarning = '';
             if ($master = $sub->periodeKegiatan?->masterKegiatan) {
                 app(\App\Services\RencanaSyncService::class)->syncMasterToRencana($master, false);
+                try {
+                    $kintraRes = app(\App\Services\KintraService::class)->pushMasterAndAllocate($master);
+                    if (!empty($kintraRes['not_found_emails'])) {
+                        $kintraWarning = ' Peringatan KINTRA - email belum terdaftar: ' . implode(', ', $kintraRes['not_found_emails']) . '.';
+                    }
+                } catch (\Throwable) {
+                    // Jangan gagalkan penyimpanan penugasan jika KINTRA tidak terjangkau
+                }
             }
 
             return redirect()->route('kegiatan.periode.show', $sub->periode_kegiatan_id)
-                ->with('success', 'Berhasil mendistribusikan penugasan kepada ' . count($data['assignments']) . ' petugas.');
+                ->with('success', 'Berhasil mendistribusikan penugasan kepada ' . count($data['assignments']) . ' petugas.' . $kintraWarning);
         } catch (InvalidArgumentException $e) {
             return back()->withInput()->with('error', $e->getMessage());
         } catch (\Throwable $e) {

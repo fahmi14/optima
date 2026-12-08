@@ -31,6 +31,14 @@ class User extends Authenticatable
         'kapasitas_maks',
         'tim_kerja_id',
         'kecamatan_id',
+        'kintra_officer_id',
+        'kintra_grade',
+        'kintra_score',
+        'kintra_recommendation',
+        'kintra_is_recommended',
+        'kintra_is_blacklisted',
+        'kintra_history_json',
+        'kintra_synced_at',
     ];
 
     protected $hidden = [
@@ -44,6 +52,11 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'kapasitas_maks' => 'integer',
+            'kintra_score' => 'decimal:2',
+            'kintra_is_recommended' => 'boolean',
+            'kintra_is_blacklisted' => 'boolean',
+            'kintra_history_json' => 'array',
+            'kintra_synced_at' => 'datetime',
         ];
     }
 

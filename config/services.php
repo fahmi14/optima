@@ -35,4 +35,10 @@ return [
         ],
     ],
 
+    'kintra' => [
+        'url' => env('KINTRA_API_URL', 'https://bps3307.me/kintra/api/v1/external'),
+        'key' => env('KINTRA_INTEGRATION_KEY'),
+        'timeout' => (int) env('KINTRA_TIMEOUT', 12),
+    ],
+
 ];

@@ -164,7 +164,13 @@ class KegiatanController extends Controller
             'deskripsi' => ['nullable', 'string'],
         ]);
 
-        MasterKegiatan::create($data);
+        $master = MasterKegiatan::create($data);
+
+        try {
+            app(\App\Services\KintraService::class)->pushMasterAndAllocate($master);
+        } catch (\Throwable) {
+            // Jangan gagalkan pembuatan master kegiatan jika KINTRA tidak terjangkau
+        }
 
         return back()->with('success', 'Master Kegiatan berhasil dibuat.');
     }

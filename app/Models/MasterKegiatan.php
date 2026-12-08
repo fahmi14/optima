@@ -17,12 +17,18 @@ class MasterKegiatan extends Model
         'nama_lengkap',
         'tahun',
         'deskripsi',
+        'kintra_activity_id',
+        'kintra_activity_name',
+        'kintra_summary_json',
+        'kintra_synced_at',
     ];
 
     protected function casts(): array
     {
         return [
             'tahun' => 'integer',
+            'kintra_summary_json' => 'array',
+            'kintra_synced_at' => 'datetime',
         ];
     }
 

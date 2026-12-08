@@ -76,6 +76,20 @@
                                     SOBAT ID: <span class="font-mono text-slate-600 font-semibold">{{ $m->sobat_id ?? '-' }}</span>
                                     @if($m->umur) &bull; {{ $m->umur }} th ({{ $m->jenis_kelamin ?? '-' }}) @endif
                                 </p>
+                                @php $ku = $m->user; @endphp
+                                @if($ku && ($ku->kintra_grade || $ku->kintra_is_blacklisted || $ku->kintra_is_recommended))
+                                    <div class="flex flex-wrap items-center gap-1 mt-1">
+                                        @if($ku->kintra_grade)
+                                            <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200/80">Grade {{ $ku->kintra_grade }}</span>
+                                        @endif
+                                        @if($ku->kintra_is_recommended)
+                                            <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/80">Recommended</span>
+                                        @endif
+                                        @if($ku->kintra_is_blacklisted)
+                                            <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-300">Blacklist</span>
+                                        @endif
+                                    </div>
+                                @endif
                             </td>
                             <td class="py-3.5 px-4">
                                 <p class="text-slate-700 font-medium">{{ $m->email ?? '-' }}</p>

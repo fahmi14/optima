@@ -38,25 +38,29 @@ class NotaDinasExportService
         }
 
         $mataAnggaran = trim((string) $nd->mata_anggaran);
-        // Jika masih tersimpan format lama "... (2896)" dan terhubung ke pokItem, format ulang ke "kode : uraian"
-        if ($nd->pokItem && !preg_match('/^[A-Za-z0-9.]+\s*:/m', $mataAnggaran)) {
-            $pok = $nd->pokItem;
-            $kroSuffix = $pok->kro_kode && str_contains($pok->kro_kode, '.') ? substr($pok->kro_kode, strpos($pok->kro_kode, '.') + 1) : ($pok->kro_kode ?: '-');
-            $roSuffix = $pok->ro_kode && str_contains($pok->ro_kode, '.') ? substr($pok->ro_kode, strrpos($pok->ro_kode, '.') + 1) : ($pok->ro_kode ?: '-');
-            $roRaw = trim((string) ($pok->ro_nama ?: ''));
-            if (str_contains($roRaw, ':')) {
-                [$bmaPart, $roPart] = array_map('trim', explode(':', $roRaw, 2));
-                $roTitle = mb_convert_case(mb_strtolower($roPart, 'UTF-8'), MB_CASE_TITLE, 'UTF-8');
+        // Jika masih tersimpan format lama "... (2896)", konversi ke "kode : uraian"
+        if (!preg_match('/^[A-Za-z0-9.]+\s*:/m', $mataAnggaran)) {
+            if ($nd->pokItem) {
+                $pok = $nd->pokItem;
+                $kroSuffix = $pok->kro_kode && str_contains($pok->kro_kode, '.') ? substr($pok->kro_kode, strpos($pok->kro_kode, '.') + 1) : ($pok->kro_kode ?: '-');
+                $roSuffix = $pok->ro_kode && str_contains($pok->ro_kode, '.') ? substr($pok->ro_kode, strrpos($pok->ro_kode, '.') + 1) : ($pok->ro_kode ?: '-');
+                $roRaw = trim((string) ($pok->ro_nama ?: ''));
+                if (str_contains($roRaw, ':')) {
+                    [$bmaPart, $roPart] = array_map('trim', explode(':', $roRaw, 2));
+                    $roTitle = mb_convert_case(mb_strtolower($roPart, 'UTF-8'), MB_CASE_TITLE, 'UTF-8');
+                } else {
+                    $bmaPart = trim((string) ($pok->kro_nama ?: '-'));
+                    $roTitle = $roRaw !== '' ? mb_convert_case(mb_strtolower($roRaw, 'UTF-8'), MB_CASE_TITLE, 'UTF-8') : '-';
+                }
+                $mataAnggaran = implode("\n", [
+                    ($pok->kegiatan_kode ?: '-') . ' : ' . ($pok->kegiatan_nama ?: '-'),
+                    $kroSuffix . ' : ' . $bmaPart,
+                    $roSuffix . ' : ' . $roTitle,
+                    ($pok->akun_kode ?: '-') . ' : ' . ($pok->akun_nama ?: '-'),
+                ]);
             } else {
-                $bmaPart = trim((string) ($pok->kro_nama ?: '-'));
-                $roTitle = $roRaw !== '' ? mb_convert_case(mb_strtolower($roRaw, 'UTF-8'), MB_CASE_TITLE, 'UTF-8') : '-';
+                $mataAnggaran = $this->convertLegacyMataAnggaran($mataAnggaran);
             }
-            $mataAnggaran = implode("\n", [
-                ($pok->kegiatan_kode ?: '-') . ' : ' . ($pok->kegiatan_nama ?: '-'),
-                $kroSuffix . ' : ' . $bmaPart,
-                $roSuffix . ' : ' . $roTitle,
-                ($pok->akun_kode ?: '-') . ' : ' . ($pok->akun_nama ?: '-'),
-            ]);
         }
 
         $periode = $nd->subKegiatan?->periodeKegiatan;
@@ -374,6 +378,39 @@ class NotaDinasExportService
         }
 
         return $tbl;
+    }
+
+    private function convertLegacyMataAnggaran(string $raw): string
+    {
+        $lines = array_values(array_filter(array_map('trim', preg_split('/\r\n|\r|\n/', $raw) ?: [])));
+        $out = [];
+        foreach ($lines as $idx => $line) {
+            if (preg_match('/^(.+?)\s*\(([A-Za-z0-9.]+)\)\s*$/', $line, $m)) {
+                $text = trim($m[1]);
+                $code = trim($m[2]);
+                if (str_contains($code, '.')) {
+                    $parts = explode('.', $code);
+                    $kroCode = $parts[1] ?? $code;
+                    $roCode = end($parts) ?: $code;
+                    if (str_contains($text, ':')) {
+                        [$bmaPart, $roPart] = array_map('trim', explode(':', $text, 2));
+                        $out[] = "{$kroCode} : {$bmaPart}";
+                        $out[] = "{$roCode} : " . mb_convert_case(mb_strtolower($roPart, 'UTF-8'), MB_CASE_TITLE, 'UTF-8');
+                    } else {
+                        $out[] = "{$roCode} : {$text}";
+                    }
+                    continue;
+                }
+                // Lewati baris komponen (baris ke-3 dengan kode 3 digit seperti 005)
+                if ($idx === 2 && preg_match('/^\d{3}$/', $code)) {
+                    continue;
+                }
+                $out[] = "{$code} : {$text}";
+            } else {
+                $out[] = $line;
+            }
+        }
+        return !empty($out) ? implode("\n", $out) : $raw;
     }
 
     private function createRow(DOMDocument $dom, array $cells, array $widths, array $aligns, bool $bold, string $fontSize = '22'): DOMElement
