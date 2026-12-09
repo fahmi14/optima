@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\Desa;
+use App\Models\DokumenDispensasi;
 use App\Models\DokumenNotaDinas;
+use App\Models\DokumenPemberitahuanDesa;
 use App\Models\DokumenSk;
 use App\Models\DokumenSp3;
 use App\Models\Kecamatan;
@@ -16,7 +18,9 @@ use App\Models\Sls;
 use App\Models\SubKegiatan;
 use App\Models\SubSls;
 use App\Models\User;
+use App\Services\DispensasiExportService;
 use App\Services\NotaDinasExportService;
+use App\Services\PemberitahuanDesaExportService;
 use App\Services\SkWordExportService;
 use App\Services\Sp3ExportService;
 use Carbon\Carbon;
@@ -28,6 +32,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
@@ -42,7 +47,9 @@ class SuratController extends Controller
     public function __construct(
         private readonly SkWordExportService $skExportService,
         private readonly NotaDinasExportService $notaDinasExportService,
-        private readonly Sp3ExportService $sp3ExportService
+        private readonly Sp3ExportService $sp3ExportService,
+        private readonly PemberitahuanDesaExportService $pemberitahuanDesaExportService,
+        private readonly DispensasiExportService $dispensasiExportService
     ) {}
 
     public function index(Request $request): View
@@ -57,11 +64,27 @@ class SuratController extends Controller
         $landasan = Landasan::where('tahun', $tahun)->first();
         $prevLandasan = Landasan::where('tahun', $tahun - 1)->first();
 
+        $allDesas = Desa::with('kecamatan:id,kode,nama')
+            ->get(['id', 'id_kec', 'kd_desa', 'desa'])
+            ->map(function (Desa $d) {
+                $kodeKecRaw = preg_replace('/\D/', '', (string) ($d->kecamatan?->kode ?? ''));
+                $kodeDesaRaw = preg_replace('/\D/', '', (string) ($d->kd_desa ?? ''));
+                return [
+                    'kode_kec' => $kodeKecRaw !== '' ? str_pad(substr($kodeKecRaw, -3), 3, '0', STR_PAD_LEFT) : '-',
+                    'kecamatan' => mb_strtoupper((string) ($d->kecamatan?->nama ?? '-'), 'UTF-8'),
+                    'kode_desa' => $kodeDesaRaw !== '' ? str_pad(substr($kodeDesaRaw, -3), 3, '0', STR_PAD_LEFT) : '-',
+                    'desa' => mb_strtoupper((string) ($d->desa ?? '-'), 'UTF-8'),
+                ];
+            })
+            ->sortBy([['kode_kec', 'asc'], ['kode_desa', 'asc'], ['desa', 'asc']])
+            ->values();
+
         return view('administrasi.surat.index', [
             'tahun' => $tahun,
             'availableYears' => $availableYears,
             'landasan' => $landasan,
             'prevLandasan' => $prevLandasan,
+            'allDesas' => $allDesas,
         ]);
     }
 
@@ -77,9 +100,12 @@ class SuratController extends Controller
                 'timKerja:id,nama,ketua_tim',
                 'periodeKegiatan.masterKegiatan.timKerja:id,nama,ketua_tim',
                 'periodeKegiatan.pokItem',
+                'periodeKegiatan.subKegiatans.penugasans.user.kecamatan',
                 'dokumenSk',
                 'dokumenSp3',
-                'penugasans.user',
+                'dokumenPemberitahuanDesa',
+                'dokumenDispensasi',
+                'penugasans.user.kecamatan',
             ])
             ->where('master_kegiatans.tahun', $tahun);
 
@@ -112,7 +138,7 @@ class SuratController extends Controller
             ->addColumn('jenis_tahapan', fn (SubKegiatan $s) => $s->jenis_tahapan ?: '-')
             ->addColumn('periode_label', function (SubKegiatan $s) {
                 if ($s->tgl_mulai_tahapan && $s->deadline_tahapan) {
-                    return $s->tgl_mulai_tahapan->format('d M Y') . ' – ' . $s->deadline_tahapan->format('d M Y');
+                    return $s->tgl_mulai_tahapan->format('d M Y') . ' - ' . $s->deadline_tahapan->format('d M Y');
                 }
                 return $s->periodeKegiatan?->nama_periode ?? '-';
             })
@@ -152,6 +178,7 @@ class SuratController extends Controller
                     'sync_url' => $sk ? route('administrasi.surat.sk.sync', $sk) : null,
                     'word_url' => $sk ? route('administrasi.surat.sk.word', $sk) : null,
                     'pdf_url' => $sk ? route('administrasi.surat.sk.pdf', $sk) : null,
+                    'delete_url' => $sk ? route('administrasi.surat.sk.destroy', $sk) : null,
                 ];
             })
             ->addColumn('sp3_info', function (SubKegiatan $s) use ($ketuaNipMap, $kepalaUser) {
@@ -214,9 +241,132 @@ class SuratController extends Controller
                     'sync_url' => $sp3 ? route('administrasi.surat.sp3.sync', $sp3) : null,
                     'word_url' => $sp3 ? route('administrasi.surat.sp3.word', $sp3) : null,
                     'pdf_url' => $sp3 ? route('administrasi.surat.sp3.pdf', $sp3) : null,
+                    'delete_url' => $sp3 ? route('administrasi.surat.sp3.destroy', $sp3) : null,
                 ];
             })
-            ->only(['id', 'nama_kegiatan', 'nama_tahapan', 'jenis_tahapan', 'periode_label', 'sk_info', 'sp3_info'])
+            ->addColumn('pemberitahuan_desa_info', function (SubKegiatan $s) use ($kepalaUser) {
+                $pd = $s->dokumenPemberitahuanDesa;
+                $periode = $s->periodeKegiatan;
+                $master = $periode?->masterKegiatan;
+                $masterNama = trim((string) ($master?->nama_lengkap ?: $master?->nama ?: ''));
+                $periodeNama = trim((string) ($periode?->nama_periode ?? ''));
+                $defaultKegiatan = trim(implode(' ', array_filter([$masterNama, $periodeNama])));
+                $tahunKeg = (int) ($master?->tahun ?? now()->year);
+
+                $pelStages = ($periode?->subKegiatans ?? collect())
+                    ->filter(fn ($sub) => mb_strtolower(trim((string) $sub->jenis_tahapan), 'UTF-8') === 'pelaksanaan');
+                $targetStages = $pelStages->isNotEmpty() ? $pelStages : collect([$s]);
+                $firstPel = $targetStages->first() ?? $s;
+
+                $rows = is_array($pd?->rows_json) && !empty($pd->rows_json)
+                    ? $pd->rows_json
+                    : $this->buildPemberitahuanDesaRows($s);
+
+                $kecCount = collect($rows)->pluck('kecamatan')->filter()->unique()->count();
+                $desaCount = collect($rows)->pluck('desa')->filter(fn ($d) => $d && $d !== '-')->unique()->count();
+                $totalSample = (int) $targetStages->sum(fn ($st) => $st->penugasans->sum('target_volume'));
+                $jadwal = $this->formatJadwalRange($firstPel->tgl_mulai_tahapan, $firstPel->deadline_tahapan);
+
+                $defaultPembuka = "{$defaultKegiatan} adalah survei yang diselenggarakan oleh Badan Pusat Statistik (BPS) yang dirancang khusus untuk mengumpulkan data XXXXX.";
+                $defaultPengantar = "Pada {$periodeNama} {$tahunKeg} BPS kembali melaksanakan kegiatan {$defaultKegiatan} sebagai upaya menjaga kesinambungan ketersediaan dan kualitas data. Kegiatan {$defaultKegiatan} di Kabupaten Wonosobo disampaikan sebagai berikut :";
+                $defaultPoin1 = "1. Jadwal kegiatan {$s->nama} dilaksanakan pada tanggal {$jadwal}.";
+                $defaultPoin2 = "2. Pendataan dilaksanakan di {$totalSample} unit sampel yang tersebar di {$kecCount} Kecamatan dan {$desaCount} Desa/Kelurahan.";
+                $defaultPoin3 = "3. Standar baku pelaksanaan kegiatan {$defaultKegiatan} petugas mengunjungi satu per satu responden/sampel dan melakukan wawancara menggunakan moda CAPI (aplikasi FASIH Pendataan).";
+
+                return [
+                    'exists' => (bool) $pd,
+                    'id' => $pd?->id,
+                    'sub_kegiatan_id' => $s->id,
+                    'no_surat' => $pd?->no_surat ?? '',
+                    'tgl_surat' => $pd?->tgl_surat?->format('Y-m-d') ?? now()->format('Y-m-d'),
+                    'lampiran' => $pd?->lampiran ?? '1 (satu) lembar',
+                    'perihal' => $pd?->perihal ?? "Pemberitahuan Pelaksanaan Pendataan {$defaultKegiatan}",
+                    'kegiatan' => $pd?->kegiatan ?? $defaultKegiatan,
+                    'tahun' => $pd?->tahun ?? $tahunKeg,
+                    'paragraf_pembuka' => $pd?->paragraf_pembuka ?? $defaultPembuka,
+                    'paragraf_pengantar' => $pd?->paragraf_pengantar ?? $defaultPengantar,
+                    'poin_1' => $pd?->poin_1 ?? $defaultPoin1,
+                    'poin_2' => $pd?->poin_2 ?? $defaultPoin2,
+                    'poin_3' => $pd?->poin_3 ?? $defaultPoin3,
+                    'kepala_nama' => $pd?->kepala_nama ?? ($kepalaUser?->name ?? ''),
+                    'kepala_nip' => $pd?->kepala_nip ?? ($kepalaUser?->nip ?? ''),
+                    'rows' => $rows,
+                    'sync_url' => $pd ? route('administrasi.surat.pemberitahuan-desa.sync', $pd) : null,
+                    'word_url' => $pd ? route('administrasi.surat.pemberitahuan-desa.word', $pd) : null,
+                    'pdf_url' => $pd ? route('administrasi.surat.pemberitahuan-desa.pdf', $pd) : null,
+                    'delete_url' => $pd ? route('administrasi.surat.pemberitahuan-desa.destroy', $pd) : null,
+                ];
+            })
+            ->addColumn('dispensasi_info', function (SubKegiatan $s) use ($kepalaUser) {
+                $disp = $s->dokumenDispensasi;
+                $periode = $s->periodeKegiatan;
+                $master = $periode?->masterKegiatan;
+                $masterNama = trim((string) ($master?->nama_lengkap ?: $master?->nama ?: ''));
+                $periodeNama = trim((string) ($periode?->nama_periode ?? ''));
+                $defaultKegiatan = trim(implode(' ', array_filter([$masterNama, $periodeNama])));
+                $tahunKeg = (int) ($master?->tahun ?? now()->year);
+
+                $allSubs = $periode?->subKegiatans ?? collect([$s]);
+                $persiapanStages = $allSubs
+                    ->filter(fn ($st) => mb_strtolower(trim((string) $st->jenis_tahapan), 'UTF-8') === 'persiapan')
+                    ->values()
+                    ->map(fn ($st) => [
+                        'id' => $st->id,
+                        'nama' => $st->nama,
+                        'tgl_mulai' => $st->tgl_mulai_tahapan?->format('Y-m-d') ?? '',
+                        'tgl_selesai' => $st->deadline_tahapan?->format('Y-m-d') ?? ($st->tgl_mulai_tahapan?->format('Y-m-d') ?? ''),
+                        'officers' => $this->buildDispensasiOfficersList($st),
+                    ])->all();
+
+                $pelaksanaanStages = $allSubs
+                    ->filter(fn ($st) => mb_strtolower(trim((string) $st->jenis_tahapan), 'UTF-8') === 'pelaksanaan')
+                    ->values()
+                    ->map(fn ($st) => [
+                        'id' => $st->id,
+                        'nama' => $st->nama,
+                        'tgl_mulai' => $st->tgl_mulai_tahapan?->format('Y-m-d') ?? '',
+                        'tgl_selesai' => $st->deadline_tahapan?->format('Y-m-d') ?? ($st->tgl_mulai_tahapan?->format('Y-m-d') ?? ''),
+                        'officers' => $this->buildDispensasiOfficersList($st),
+                    ])->all();
+
+                $currentOfficers = $this->buildDispensasiOfficersList($s);
+                $savedRows = is_array($disp?->rows_json) && !empty($disp->rows_json)
+                    ? $disp->rows_json
+                    : $currentOfficers;
+
+                $filledCount = collect($savedRows)->filter(fn ($r) => !empty($r['is_filled']))->count();
+                $defaultMulai = $s->tgl_mulai_tahapan?->format('Y-m-d') ?? now()->format('Y-m-d');
+                $defaultSelesai = $s->deadline_tahapan?->format('Y-m-d') ?? $defaultMulai;
+
+                return [
+                    'exists' => (bool) $disp,
+                    'id' => $disp?->id,
+                    'sub_kegiatan_id' => $s->id,
+                    'tahun' => $tahunKeg,
+                    'kegiatan_label' => $defaultKegiatan,
+                    'no_surat' => $disp?->no_surat ?? '',
+                    'tgl_surat' => $disp?->tgl_surat?->format('Y-m-d') ?? now()->format('Y-m-d'),
+                    'lampiran' => $disp?->lampiran ?? '-',
+                    'perihal' => $disp?->perihal ?? 'Permohonan Dispensasi',
+                    'tujuan_kegiatan' => $disp?->tujuan_kegiatan ?? "Pelatihan Petugas {$defaultKegiatan} Kab. Wonosobo",
+                    'tgl_mulai' => $disp?->tgl_mulai?->format('Y-m-d') ?? $defaultMulai,
+                    'tgl_selesai' => $disp?->tgl_selesai?->format('Y-m-d') ?? $defaultSelesai,
+                    'tempat' => $disp?->tempat ?? 'Aula BPS Kabupaten Wonosobo',
+                    'kepala_nama' => $disp?->kepala_nama ?? ($kepalaUser?->name ?? ''),
+                    'kepala_nip' => $disp?->kepala_nip ?? ($kepalaUser?->nip ?? ''),
+                    'synced_sub_kegiatan_id' => $disp?->synced_sub_kegiatan_id,
+                    'rows' => $savedRows,
+                    'filled_count' => $filledCount,
+                    'current_officers' => $currentOfficers,
+                    'persiapan_stages' => $persiapanStages,
+                    'pelaksanaan_stages' => $pelaksanaanStages,
+                    'share_url' => ($disp && $disp->share_token) ? route('dispensasi.public.form', $disp->share_token) : null,
+                    'word_url' => $disp ? route('administrasi.surat.dispensasi.word', $disp) : null,
+                    'pdf_url' => $disp ? route('administrasi.surat.dispensasi.pdf', $disp) : null,
+                    'delete_url' => $disp ? route('administrasi.surat.dispensasi.destroy', $disp) : null,
+                ];
+            })
+            ->only(['id', 'nama_kegiatan', 'nama_tahapan', 'jenis_tahapan', 'periode_label', 'sk_info', 'sp3_info', 'pemberitahuan_desa_info', 'dispensasi_info'])
             ->toJson();
     }
 
@@ -381,6 +531,345 @@ class SuratController extends Controller
             'Content-Type' => 'application/pdf',
             'Content-Disposition' => "inline; filename=\"{$filename}\"",
         ]);
+    }
+
+    public function generateNoPemberitahuanDesa(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'sub_kegiatan_id' => ['required', 'exists:sub_kegiatans,id'],
+            'tanggal_surat' => ['required', 'date'],
+            'perihal' => ['required', 'string', 'max:1000'],
+            'kode_arsip' => ['nullable', 'string', 'max:50'],
+        ]);
+
+        $tgl = Carbon::parse($data['tanggal_surat'])->format('Y-m-d');
+        $tahun = Carbon::parse($data['tanggal_surat'])->year;
+        $kodeArsip = trim((string) ($data['kode_arsip'] ?: 'VS.220'));
+
+        $noSuratCtrl = app(NoSuratController::class);
+        $noSuratCtrl->ensureDefaultSettings();
+
+        $setting = NoSuratSetting::where('jenis', NoSurat::JENIS_SURAT_KELUAR)->first();
+        $quota = (int) ($setting?->kuota_per_tanggal ?? 20);
+        $instansi = $setting?->kode_instansi ?? '33070';
+
+        $parsedDate = Carbon::parse($tgl);
+        $seq = $noSuratCtrl->resolveNextSequence(NoSurat::JENIS_SURAT_KELUAR, $parsedDate, $quota, false);
+
+        if ($seq['error']) {
+            return response()->json(['ok' => false, 'message' => $seq['error']], 422);
+        }
+        if ($seq['is_full'] || !$seq['next_urut']) {
+            $tglLabel = $parsedDate->format('d/m/Y');
+            return response()->json([
+                'ok' => false,
+                'message' => "Kuota nomor surat keluar untuk tanggal {$tglLabel} sudah penuh ({$seq['used']}/{$quota}).",
+            ], 422);
+        }
+
+        $nomorLengkap = $noSuratCtrl->formatNomorLengkap(
+            NoSurat::JENIS_SURAT_KELUAR,
+            (int) $seq['next_urut'],
+            $tahun,
+            $instansi,
+            $kodeArsip,
+            ''
+        );
+
+        return response()->json([
+            'ok' => true,
+            'no_surat' => $nomorLengkap,
+            'tgl_surat' => $tgl,
+            'kode_arsip' => $kodeArsip,
+        ]);
+    }
+
+    public function savePemberitahuanDesa(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'sub_kegiatan_id' => ['required', 'exists:sub_kegiatans,id'],
+            'no_surat' => ['required', 'string', 'max:255'],
+            'kode_arsip' => ['nullable', 'string', 'max:50'],
+            'tgl_surat' => ['required', 'date'],
+            'lampiran' => ['nullable', 'string', 'max:255'],
+            'perihal' => ['required', 'string', 'max:500'],
+            'kegiatan' => ['required', 'string', 'max:500'],
+            'tahun' => ['required', 'integer', 'min:2020', 'max:2100'],
+            'paragraf_pembuka' => ['nullable', 'string'],
+            'paragraf_pengantar' => ['nullable', 'string'],
+            'poin_1' => ['nullable', 'string'],
+            'poin_2' => ['nullable', 'string'],
+            'poin_3' => ['nullable', 'string'],
+            'kepala_nama' => ['nullable', 'string', 'max:255'],
+            'kepala_nip' => ['nullable', 'string', 'max:50'],
+            'rows_json' => ['nullable', 'string'],
+        ]);
+
+        $rows = json_decode((string) ($data['rows_json'] ?? '[]'), true);
+        if (!is_array($rows)) {
+            $rows = [];
+        }
+
+        $sub = SubKegiatan::with('periodeKegiatan.masterKegiatan')->findOrFail((int) $data['sub_kegiatan_id']);
+
+        DB::transaction(function () use ($data, $rows, $sub) {
+            DokumenPemberitahuanDesa::updateOrCreate(
+                ['sub_kegiatan_id' => $sub->id],
+                [
+                    'no_surat' => $data['no_surat'],
+                    'tgl_surat' => $data['tgl_surat'],
+                    'lampiran' => $data['lampiran'] ?? '1 (satu) lembar',
+                    'perihal' => $data['perihal'],
+                    'kegiatan' => $data['kegiatan'],
+                    'tahun' => (int) $data['tahun'],
+                    'paragraf_pembuka' => $data['paragraf_pembuka'] ?? null,
+                    'paragraf_pengantar' => $data['paragraf_pengantar'] ?? null,
+                    'poin_1' => $data['poin_1'] ?? null,
+                    'poin_2' => $data['poin_2'] ?? null,
+                    'poin_3' => $data['poin_3'] ?? null,
+                    'kepala_nama' => $data['kepala_nama'] ?? null,
+                    'kepala_nip' => $data['kepala_nip'] ?? null,
+                    'rows_json' => $rows,
+                    'created_by' => Auth::id(),
+                ]
+            );
+
+            // Daftarkan ke menu No Surat hanya saat surat benar-benar disimpan
+            $noSuratStr = trim($data['no_surat']);
+            $alreadyExists = NoSurat::query()
+                ->where('jenis', NoSurat::JENIS_SURAT_KELUAR)
+                ->where('nomor_lengkap', $noSuratStr)
+                ->exists();
+
+            if (!$alreadyExists) {
+                $noSuratCtrl = app(NoSuratController::class);
+                $noSuratCtrl->ensureDefaultSettings();
+                $parsedDate = Carbon::parse($data['tgl_surat']);
+                $tahunSurat = $parsedDate->year;
+                $kodeArsip = trim((string) ($data['kode_arsip'] ?: 'VS.220'));
+
+                $urut = null;
+                if (preg_match('/^[A-Za-z]-?\s*(\d+)\//', $noSuratStr, $m)) {
+                    $urut = (int) $m[1];
+                } else {
+                    $setting = NoSuratSetting::where('jenis', NoSurat::JENIS_SURAT_KELUAR)->lockForUpdate()->first();
+                    $quota = (int) ($setting?->kuota_per_tanggal ?? 20);
+                    $seq = $noSuratCtrl->resolveNextSequence(NoSurat::JENIS_SURAT_KELUAR, $parsedDate, $quota, true);
+                    $urut = (int) ($seq['next_urut'] ?? 1);
+                }
+
+                NoSurat::create([
+                    'jenis' => NoSurat::JENIS_SURAT_KELUAR,
+                    'tahun' => $tahunSurat,
+                    'tanggal_surat' => $parsedDate->format('Y-m-d'),
+                    'nomor_urut' => $urut,
+                    'nomor_lengkap' => $noSuratStr,
+                    'kode_arsip' => $kodeArsip,
+                    'tujuan_penerima' => 'Lurah/Kades se-Kabupaten Wonosobo',
+                    'perihal' => $data['perihal'],
+                    'user_id' => Auth::id(),
+                    'tim_kerja_id' => $sub->tim_kerja_id ?: $sub->periodeKegiatan?->masterKegiatan?->tim_kerja_id,
+                    'sub_kegiatan_id' => $sub->id,
+                ]);
+            }
+        });
+
+        return back()->with('success', "Surat Pemberitahuan Desa ({$data['no_surat']}) berhasil disimpan & tercatat di menu No Surat.");
+    }
+
+    public function syncPemberitahuanDesa(DokumenPemberitahuanDesa $dokumenPemberitahuanDesa): JsonResponse
+    {
+        $s = $dokumenPemberitahuanDesa->subKegiatan()
+            ->with(['periodeKegiatan.masterKegiatan', 'penugasans'])
+            ->firstOrFail();
+
+        $rows = $this->buildPemberitahuanDesaRows($s);
+        $dokumenPemberitahuanDesa->update([
+            'rows_json' => $rows,
+        ]);
+
+        return response()->json([
+            'ok' => true,
+            'message' => "Daftar Desa/Kelurahan pada Surat Pemberitahuan Desa ({$dokumenPemberitahuanDesa->no_surat}) berhasil disinkronkan (" . count($rows) . " desa).",
+        ]);
+    }
+
+    public function exportPemberitahuanDesaWord(DokumenPemberitahuanDesa $dokumenPemberitahuanDesa): BinaryFileResponse
+    {
+        return $this->pemberitahuanDesaExportService->downloadDocx($dokumenPemberitahuanDesa);
+    }
+
+    public function exportPemberitahuanDesaPdf(DokumenPemberitahuanDesa $dokumenPemberitahuanDesa): Response
+    {
+        $payload = $this->pemberitahuanDesaExportService->buildPayload($dokumenPemberitahuanDesa);
+        $html = view('administrasi.surat.pemberitahuan_desa_print', [
+            'doc' => $dokumenPemberitahuanDesa,
+            'vars' => $payload['vars'],
+            'rows' => $payload['rows'],
+        ])->render();
+
+        $options = new Options();
+        $options->set('isHtml5ParserEnabled', true);
+        $options->set('isRemoteEnabled', true);
+        $options->set('defaultFont', 'Arial');
+
+        $dompdf = new Dompdf($options);
+        $dompdf->loadHtml($html, 'UTF-8');
+        $dompdf->setPaper('A4', 'portrait');
+        $dompdf->render();
+
+        $safeName = preg_replace('/[^a-zA-Z0-9_-]+/', '_', $dokumenPemberitahuanDesa->subKegiatan?->nama ?: 'Pemberitahuan_Desa');
+        $filename = "Pemberitahuan_Desa_{$safeName}_{$dokumenPemberitahuanDesa->tahun}.pdf";
+
+        return response($dompdf->output(), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => "inline; filename=\"{$filename}\"",
+        ]);
+    }
+
+    private function buildPemberitahuanDesaRows(SubKegiatan $s): array
+    {
+        $s->loadMissing('periodeKegiatan.subKegiatans.penugasans');
+
+        // Default ambil dari tahapan berjenis = Pelaksanaan pada periode yang sama
+        $pelStages = ($s->periodeKegiatan?->subKegiatans ?? collect())
+            ->filter(fn ($sub) => mb_strtolower(trim((string) $sub->jenis_tahapan), 'UTF-8') === 'pelaksanaan');
+        $stages = $pelStages->isNotEmpty() ? $pelStages : collect([$s]);
+
+        $desasById = [];
+        $desasByCode10 = [];
+        $desasByName = [];
+        foreach (Desa::with('kecamatan:id,kode,nama')->get(['id', 'id_kec', 'kd_desa', 'desa']) as $d) {
+            $desasById[$d->id] = $d;
+            $kec3 = str_pad(substr(preg_replace('/\D/', '', (string) ($d->kecamatan?->kode ?? '')), -3), 3, '0', STR_PAD_LEFT);
+            $desa3 = str_pad(substr(preg_replace('/\D/', '', (string) ($d->kd_desa ?? '')), -3), 3, '0', STR_PAD_LEFT);
+            $desasByCode10['3307' . $kec3 . $desa3] = $d;
+            $desasByCode10[$kec3 . $desa3] = $d;
+            $kName = mb_strtolower(trim((string) ($d->kecamatan?->nama ?? '')), 'UTF-8');
+            $dName = mb_strtolower(trim((string) ($d->desa ?? '')), 'UTF-8');
+            if ($kName !== '' && $dName !== '') {
+                $desasByName[$kName . '|' . $dName] = $d;
+            }
+        }
+
+        $slsById = [];
+        $subSlsById = [];
+        $nksByKey = [];
+        $kecById = Kecamatan::get(['id', 'kode', 'nama'])->keyBy('id');
+
+        $neededLevels = $stages->map(fn ($st) => $st->level_wilayah ?: 'kecamatan')->unique()->all();
+        if (in_array('sls', $neededLevels, true)) {
+            $slsById = Sls::with(['kecamatan:id,kode,nama', 'desa:id,kd_desa,desa'])
+                ->get(['id', 'id_kec', 'id_desa', 'id_sls', 'sls'])
+                ->keyBy('id');
+        }
+        if (in_array('sub_sls', $neededLevels, true)) {
+            $subSlsById = SubSls::with(['kecamatan:id,kode,nama', 'desa:id,kd_desa,desa'])
+                ->get(['id', 'id_kec', 'id_desa', 'id_subsls', 'id_sls', 'subsls'])
+                ->keyBy('id');
+        }
+        if (in_array('nks', $neededLevels, true)) {
+            foreach (Nks::with(['kecamatan:id,kode,nama', 'desa:id,kd_desa,desa'])->get(['id', 'id_kec', 'id_desa', 'nks', 'sls']) as $n) {
+                $slsText = $n->sls ? " - {$n->sls}" : '';
+                $label = "NKS {$n->nks}{$slsText} (Kec " . ($n->kecamatan?->nama ?? '-') . ", Desa " . ($n->desa?->desa ?? '-') . ")";
+                $nksByKey[mb_strtolower($label, 'UTF-8')] = $n;
+            }
+        }
+
+        $unique = [];
+        foreach ($stages as $stage) {
+            $level = $stage->level_wilayah ?: 'kecamatan';
+            foreach ($stage->penugasans as $t) {
+                $desaObj = null;
+                $kecObj = null;
+                $wId = (int) ($t->wilayah_id ?? 0);
+
+                if ($level === 'desa') {
+                    $desaObj = $desasById[$wId] ?? null;
+                } elseif ($level === 'sls') {
+                    $sl = $slsById[$wId] ?? null;
+                    if ($sl) {
+                        $desaObj = $sl->desa;
+                        if (!$desaObj && !empty($sl->id_sls)) {
+                            $id10 = substr(preg_replace('/\D/', '', (string) $sl->id_sls), 0, 10);
+                            $desaObj = $desasByCode10[$id10] ?? null;
+                        }
+                        $kecObj = $sl->kecamatan;
+                    }
+                } elseif ($level === 'sub_sls') {
+                    $ss = $subSlsById[$wId] ?? null;
+                    if ($ss) {
+                        $desaObj = $ss->desa;
+                        if (!$desaObj) {
+                            $rawCode = (string) ($ss->id_subsls ?: $ss->id_sls ?: '');
+                            $id10 = substr(preg_replace('/\D/', '', $rawCode), 0, 10);
+                            $desaObj = $desasByCode10[$id10] ?? null;
+                        }
+                        $kecObj = $ss->kecamatan;
+                    }
+                } elseif ($level === 'nks') {
+                    $wilayahText = is_array($t->wilayah_tugas)
+                        ? implode(', ', array_filter(array_map('strval', $t->wilayah_tugas)))
+                        : (string) ($t->wilayah_tugas ?? '');
+                    $nKey = mb_strtolower(trim($wilayahText), 'UTF-8');
+                    if (isset($nksByKey[$nKey])) {
+                        $n = $nksByKey[$nKey];
+                        $desaObj = $n->desa;
+                        $kecObj = $n->kecamatan;
+                    }
+                } else {
+                    $kecObj = $kecById[$t->kecamatan_id ?? $wId] ?? null;
+                }
+
+                // Fallback: ekstrak nama Kecamatan & Desa dari teks wilayah_tugas (misal "... (Kec Wadaslintang, Desa Kaligowong)")
+                $wilayahTextFallback = is_array($t->wilayah_tugas)
+                    ? implode(', ', array_filter(array_map('strval', $t->wilayah_tugas)))
+                    : (string) ($t->wilayah_tugas ?? '');
+                if (!$desaObj && $level !== 'kecamatan' && $wilayahTextFallback !== '') {
+                    if (preg_match('/Kec\.?\s*([^,)]+)\s*,\s*Desa\s*([^,)]+)/i', $wilayahTextFallback, $m)) {
+                        $kKey = mb_strtolower(trim($m[1]), 'UTF-8');
+                        $dKey = mb_strtolower(trim($m[2]), 'UTF-8');
+                        $desaObj = $desasByName[$kKey . '|' . $dKey] ?? null;
+                    }
+                }
+
+                $kodeKec = '-';
+                $namaKec = '-';
+                $kodeDesa = '-';
+                $namaDesa = '-';
+
+                if ($desaObj) {
+                    $kecModel = $desaObj->kecamatan ?? $kecObj;
+                    $kodeKec = substr(preg_replace('/\D/', '', (string) ($kecModel?->kode ?? '')), -3) ?: '-';
+                    $namaKec = $kecModel?->nama ?? '-';
+                    $kodeDesa = substr(preg_replace('/\D/', '', (string) ($desaObj->kd_desa ?? '')), -3) ?: '-';
+                    $namaDesa = $desaObj->desa ?? '-';
+                } elseif ($kecObj) {
+                    $kodeKec = substr(preg_replace('/\D/', '', (string) ($kecObj->kode ?? '')), -3) ?: '-';
+                    $namaKec = $kecObj->nama ?? '-';
+                }
+
+                if ($namaKec === '-' && $namaDesa === '-') {
+                    continue;
+                }
+
+                $kPad = $kodeKec !== '-' ? str_pad($kodeKec, 3, '0', STR_PAD_LEFT) : '-';
+                $dPad = $kodeDesa !== '-' ? str_pad($kodeDesa, 3, '0', STR_PAD_LEFT) : '-';
+                $key = $kPad . '|' . $dPad . '|' . mb_strtoupper($namaDesa, 'UTF-8');
+
+                $unique[$key] = [
+                    'kode_kec' => $kPad,
+                    'kecamatan' => mb_strtoupper($namaKec, 'UTF-8'),
+                    'kode_desa' => $dPad,
+                    'desa' => mb_strtoupper($namaDesa, 'UTF-8'),
+                ];
+            }
+        }
+
+        return collect($unique)
+            ->sortBy([['kode_kec', 'asc'], ['kode_desa', 'asc'], ['desa', 'asc']])
+            ->values()
+            ->all();
     }
 
     public function saveSp3(Request $request): RedirectResponse
@@ -614,7 +1103,7 @@ class SuratController extends Controller
             ->addColumn('nama_tahapan', fn (SubKegiatan $s) => $s->nama)
             ->addColumn('periode_label', function (SubKegiatan $s) {
                 if ($s->tgl_mulai_tahapan && $s->deadline_tahapan) {
-                    return $s->tgl_mulai_tahapan->format('d M Y') . ' – ' . $s->deadline_tahapan->format('d M Y');
+                    return $s->tgl_mulai_tahapan->format('d M Y') . ' - ' . $s->deadline_tahapan->format('d M Y');
                 }
                 return $s->periodeKegiatan?->nama_periode ?? '-';
             })
@@ -735,6 +1224,7 @@ class SuratController extends Controller
                     ], $defaultPeserta),
                     'word_url' => $nd ? route('administrasi.pendukung.nota-dinas.word', $nd) : null,
                     'pdf_url' => $nd ? route('administrasi.pendukung.nota-dinas.pdf', $nd) : null,
+                    'delete_url' => $nd ? route('administrasi.pendukung.nota-dinas.destroy', $nd) : null,
                 ];
             })
             ->only(['id', 'nama_kegiatan', 'nama_tahapan', 'periode_label', 'fasih_info', 'nota_dinas_info'])
@@ -964,5 +1454,367 @@ class SuratController extends Controller
         }, $filename, [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         ]);
+    }
+
+    private function buildDispensasiOfficersList(SubKegiatan $sub): array
+    {
+        $sub->loadMissing('penugasans.user.kecamatan');
+        $seen = [];
+        $list = [];
+        foreach ($sub->penugasans as $tugas) {
+            $user = $tugas->user;
+            if (!$user || isset($seen[$user->id])) {
+                continue;
+            }
+            $seen[$user->id] = true;
+            $kec = $user->tipe === 'organik'
+                ? 'Wonosobo'
+                : ($user->kecamatan?->nama ?: ($tugas->kecamatan?->nama ?: '-'));
+            $list[] = [
+                'user_id' => $user->id,
+                'nama' => $user->name,
+                'role' => $tugas->role_di_kegiatan ?: ($sub->kategori_sbml === 'pengawasan' ? 'PML' : 'PPL'),
+                'kecamatan' => $kec,
+                'unit_kerja' => '',
+                'alamat' => '',
+                'is_filled' => false,
+                'filled_via' => null,
+                'filled_at' => null,
+            ];
+        }
+        usort($list, fn ($a, $b) => strcmp((string) $a['nama'], (string) $b['nama']));
+        return $list;
+    }
+
+    public function generateNoDispensasi(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'sub_kegiatan_id' => ['required', 'exists:sub_kegiatans,id'],
+            'tanggal_surat' => ['required', 'date'],
+            'perihal' => ['required', 'string', 'max:1000'],
+            'kode_arsip' => ['nullable', 'string', 'max:50'],
+        ]);
+
+        $tgl = Carbon::parse($data['tanggal_surat'])->format('Y-m-d');
+        $tahun = Carbon::parse($data['tanggal_surat'])->year;
+        $kodeArsip = trim((string) ($data['kode_arsip'] ?: 'VS.330'));
+
+        $noSuratCtrl = app(NoSuratController::class);
+        $noSuratCtrl->ensureDefaultSettings();
+
+        $setting = NoSuratSetting::where('jenis', NoSurat::JENIS_SURAT_KELUAR)->first();
+        $quota = (int) ($setting?->kuota_per_tanggal ?? 20);
+        $instansi = $setting?->kode_instansi ?? '33070';
+
+        $parsedDate = Carbon::parse($tgl);
+        $seq = $noSuratCtrl->resolveNextSequence(NoSurat::JENIS_SURAT_KELUAR, $parsedDate, $quota, false);
+
+        if ($seq['error']) {
+            return response()->json(['ok' => false, 'message' => $seq['error']], 422);
+        }
+        if ($seq['is_full'] || !$seq['next_urut']) {
+            $tglLabel = $parsedDate->format('d/m/Y');
+            return response()->json([
+                'ok' => false,
+                'message' => "Kuota nomor surat keluar untuk tanggal {$tglLabel} sudah penuh ({$seq['used']}/{$quota}).",
+            ], 422);
+        }
+
+        $nomorLengkap = $noSuratCtrl->formatNomorLengkap(
+            NoSurat::JENIS_SURAT_KELUAR,
+            (int) $seq['next_urut'],
+            $tahun,
+            $instansi,
+            $kodeArsip,
+            ''
+        );
+
+        return response()->json([
+            'ok' => true,
+            'no_surat' => $nomorLengkap,
+            'tgl_surat' => $tgl,
+            'kode_arsip' => $kodeArsip,
+        ]);
+    }
+
+    public function saveDispensasi(Request $request): RedirectResponse|JsonResponse
+    {
+        $data = $request->validate([
+            'sub_kegiatan_id' => ['required', 'exists:sub_kegiatans,id'],
+            'no_surat' => ['nullable', 'string', 'max:255'],
+            'kode_arsip' => ['nullable', 'string', 'max:50'],
+            'tgl_surat' => ['required', 'date'],
+            'lampiran' => ['nullable', 'string', 'max:255'],
+            'perihal' => ['required', 'string', 'max:500'],
+            'tujuan_kegiatan' => ['required', 'string', 'max:2000'],
+            'tgl_mulai' => ['required', 'date'],
+            'tgl_selesai' => ['required', 'date', 'after_or_equal:tgl_mulai'],
+            'tempat' => ['required', 'string', 'max:500'],
+            'synced_sub_kegiatan_id' => ['nullable', 'integer'],
+            'rows_json' => ['nullable'],
+        ], [
+            'tgl_selesai.after_or_equal' => 'Tanggal selesai tidak boleh lebih awal dari tanggal mulai.',
+        ]);
+
+        $sub = SubKegiatan::with(['timKerja', 'periodeKegiatan.masterKegiatan.timKerja'])->findOrFail($data['sub_kegiatan_id']);
+        $kepalaUser = User::where('role', 'pimpinan')->orWhere('jabatan', 'like', '%Kepala BPS%')->first(['name', 'nip']);
+
+        $rawRows = $request->input('rows_json');
+        if (is_string($rawRows)) {
+            $decoded = json_decode($rawRows, true);
+            $rows = is_array($decoded) ? $decoded : [];
+        } elseif (is_array($rawRows)) {
+            $rows = $rawRows;
+        } else {
+            $rows = $this->buildDispensasiOfficersList($sub);
+        }
+
+        $cleanRows = collect($rows)->map(function ($r) {
+            $unit = trim((string) ($r['unit_kerja'] ?? ''));
+            $alamat = trim((string) ($r['alamat'] ?? ''));
+            $isFilled = !empty($r['is_filled']) || ($unit !== '' && $alamat !== '');
+            return [
+                'user_id' => (int) ($r['user_id'] ?? 0),
+                'nama' => trim((string) ($r['nama'] ?? '-')),
+                'role' => trim((string) ($r['role'] ?? 'Petugas')),
+                'kecamatan' => trim((string) ($r['kecamatan'] ?? '-')),
+                'unit_kerja' => $unit,
+                'alamat' => $alamat,
+                'is_filled' => $isFilled,
+                'filled_via' => $isFilled ? ($r['filled_via'] ?? 'manual') : null,
+                'filled_at' => $isFilled ? ($r['filled_at'] ?? now()->toDateTimeString()) : null,
+            ];
+        })->values()->all();
+
+        $existing = DokumenDispensasi::where('sub_kegiatan_id', $sub->id)->first();
+        $shareToken = $existing?->share_token ?: Str::random(32);
+
+        $doc = DB::transaction(function () use ($sub, $data, $kepalaUser, $cleanRows, $shareToken, $existing) {
+            $saved = DokumenDispensasi::updateOrCreate(
+                ['sub_kegiatan_id' => $sub->id],
+                [
+                    'share_token' => $shareToken,
+                    'no_surat' => trim((string) ($data['no_surat'] ?? '')),
+                    'tgl_surat' => $data['tgl_surat'],
+                    'lampiran' => trim((string) ($data['lampiran'] ?? '')) ?: '-',
+                    'perihal' => trim((string) $data['perihal']),
+                    'tujuan_kegiatan' => trim((string) $data['tujuan_kegiatan']),
+                    'tgl_mulai' => $data['tgl_mulai'],
+                    'tgl_selesai' => $data['tgl_selesai'],
+                    'tempat' => trim((string) $data['tempat']),
+                    'kepala_nama' => $existing?->kepala_nama ?: ($kepalaUser?->name ?? ''),
+                    'kepala_nip' => $existing?->kepala_nip ?: ($kepalaUser?->nip ?? ''),
+                    'synced_sub_kegiatan_id' => $data['synced_sub_kegiatan_id'] ?? null,
+                    'rows_json' => $cleanRows,
+                    'created_by' => $existing?->created_by ?? Auth::id(),
+                ]
+            );
+
+            $noSuratVal = trim((string) ($data['no_surat'] ?? ''));
+            if ($noSuratVal !== '') {
+                $noSuratCtrl = app(NoSuratController::class);
+                $noSuratCtrl->ensureDefaultSettings();
+                $parsedDate = Carbon::parse($data['tgl_surat']);
+                $tahun = $parsedDate->year;
+                $existsNo = NoSurat::where('jenis', NoSurat::JENIS_SURAT_KELUAR)
+                    ->where('tahun', $tahun)
+                    ->where('nomor_lengkap', $noSuratVal)
+                    ->first();
+
+                if (!$existsNo) {
+                    $setting = NoSuratSetting::where('jenis', NoSurat::JENIS_SURAT_KELUAR)->first();
+                    $quota = (int) ($setting?->kuota_per_tanggal ?? 20);
+                    $seq = $noSuratCtrl->resolveNextSequence(NoSurat::JENIS_SURAT_KELUAR, $parsedDate, $quota, false);
+
+                    $kodeArsip = trim((string) ($data['kode_arsip'] ?? ''));
+                    if ($kodeArsip === '' && preg_match('/^\s*[A-Z]-\d+\/[^\/]+\/([^\/]+)\/\d{4}/i', $noSuratVal, $m)) {
+                        $kodeArsip = trim($m[1]);
+                    }
+                    $timId = $sub->tim_kerja_id ?? $sub->periodeKegiatan?->masterKegiatan?->tim_kerja_id;
+
+                    NoSurat::create([
+                        'jenis' => NoSurat::JENIS_SURAT_KELUAR,
+                        'tahun' => $tahun,
+                        'tanggal_surat' => $parsedDate->format('Y-m-d'),
+                        'nomor_urut' => (int) ($seq['next_urut'] ?: 1),
+                        'sub_urut' => 0,
+                        'nomor_lengkap' => $noSuratVal,
+                        'kode_arsip' => $kodeArsip ?: 'VS.330',
+                        'tujuan_penerima' => 'Unit Kerja Petugas (Dispensasi)',
+                        'perihal' => trim((string) $data['perihal']),
+                        'user_id' => Auth::id(),
+                        'tim_kerja_id' => $timId,
+                        'sub_kegiatan_id' => $sub->id,
+                    ]);
+                }
+            }
+
+            return $saved;
+        });
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'ok' => true,
+                'message' => 'Data Surat Dispensasi berhasil disimpan & link share siap digunakan.',
+                'id' => $doc->id,
+                'share_url' => route('dispensasi.public.form', $doc->share_token),
+                'word_url' => route('administrasi.surat.dispensasi.word', $doc),
+                'pdf_url' => route('administrasi.surat.dispensasi.pdf', $doc),
+                'rows' => $doc->rows_json,
+            ]);
+        }
+
+        return back()->with('success', 'Surat Dispensasi berhasil disimpan.');
+    }
+
+    public function exportDispensasiWord(Request $request, DokumenDispensasi $dokumenDispensasi): BinaryFileResponse
+    {
+        $onlyUserId = $request->filled('user_id') ? $request->integer('user_id') : null;
+        return $this->dispensasiExportService->downloadDocx($dokumenDispensasi, $onlyUserId);
+    }
+
+    public function exportDispensasiPdf(Request $request, DokumenDispensasi $dokumenDispensasi): Response
+    {
+        $onlyUserId = $request->filled('user_id') ? $request->integer('user_id') : null;
+        $payload = $this->dispensasiExportService->buildPayload($dokumenDispensasi, $onlyUserId);
+
+        if (empty($payload['officers'])) {
+            abort(422, 'Belum ada petugas yang mengisi Unit Kerja dan Alamat untuk dicetak.');
+        }
+
+        $html = view('administrasi.surat.dispensasi_print', [
+            'doc' => $dokumenDispensasi,
+            'vars' => $payload['vars'],
+            'officers' => $payload['officers'],
+        ])->render();
+
+        $options = new Options();
+        $options->set('isHtml5ParserEnabled', true);
+        $options->set('isRemoteEnabled', true);
+        $options->set('defaultFont', 'Arial');
+
+        $dompdf = new Dompdf($options);
+        $dompdf->loadHtml($html, 'UTF-8');
+        $dompdf->setPaper('A4', 'portrait');
+        $dompdf->render();
+
+        $safeSub = preg_replace('/[^a-zA-Z0-9_-]+/', '_', $dokumenDispensasi->subKegiatan?->nama ?: 'Dispensasi');
+        $filename = ($onlyUserId && count($payload['officers']) === 1)
+            ? 'Surat_Dispensasi_' . preg_replace('/[^a-zA-Z0-9_-]+/', '_', $payload['officers'][0]['nama']) . '.pdf'
+            : "Surat_Dispensasi_{$safeSub}.pdf";
+
+        return response($dompdf->output(), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => "inline; filename=\"{$filename}\"",
+        ]);
+    }
+
+    public function publicDispensasiForm(string $token): View
+    {
+        $doc = DokumenDispensasi::where('share_token', $token)
+            ->with(['subKegiatan.periodeKegiatan.masterKegiatan'])
+            ->firstOrFail();
+
+        $tglMulai = $doc->tgl_mulai ? Carbon::parse($doc->tgl_mulai) : null;
+        $tglSelesai = $doc->tgl_selesai ? Carbon::parse($doc->tgl_selesai) : $tglMulai;
+        $hariTanggal = $tglMulai
+            ? $this->dispensasiExportService->formatHariTanggalRange($tglMulai, $tglSelesai ?? $tglMulai)
+            : '-';
+
+        $officers = is_array($doc->rows_json) ? $doc->rows_json : [];
+        if (empty($officers) && $doc->subKegiatan) {
+            $officers = $this->buildDispensasiOfficersList($doc->subKegiatan);
+        }
+
+        return view('administrasi.surat.dispensasi_public', [
+            'doc' => $doc,
+            'hariTanggal' => $hariTanggal,
+            'officers' => $officers,
+        ]);
+    }
+
+    public function publicDispensasiSubmit(Request $request, string $token): RedirectResponse
+    {
+        $doc = DokumenDispensasi::where('share_token', $token)->firstOrFail();
+
+        $data = $request->validate([
+            'user_id' => ['required', 'integer'],
+            'unit_kerja' => ['required', 'string', 'max:255'],
+            'alamat' => ['required', 'string', 'max:500'],
+        ], [
+            'user_id.required' => 'Silakan pilih nama petugas terlebih dahulu.',
+            'unit_kerja.required' => 'Unit kerja wajib diisi.',
+            'alamat.required' => 'Alamat unit kerja wajib diisi.',
+        ]);
+
+        $rows = is_array($doc->rows_json) ? $doc->rows_json : [];
+        $found = false;
+        $selectedName = '';
+
+        foreach ($rows as $idx => $row) {
+            if ((int) ($row['user_id'] ?? 0) === (int) $data['user_id']) {
+                $rows[$idx]['unit_kerja'] = trim($data['unit_kerja']);
+                $rows[$idx]['alamat'] = trim($data['alamat']);
+                $rows[$idx]['is_filled'] = true;
+                $rows[$idx]['filled_via'] = 'link';
+                $rows[$idx]['filled_at'] = now()->toDateTimeString();
+                $selectedName = (string) ($row['nama'] ?? 'Petugas');
+                $found = true;
+                break;
+            }
+        }
+
+        if (!$found) {
+            return back()->withInput()->with('error', 'Nama petugas tidak ditemukan dalam daftar alokasi kegiatan ini.');
+        }
+
+        $doc->update(['rows_json' => array_values($rows)]);
+
+        return back()->with('success', "Data dispensasi untuk {$selectedName} berhasil disimpan. Terima kasih!");
+    }
+
+    public function destroySk(DokumenSk $dokumenSk): JsonResponse
+    {
+        if ($dokumenSk->no_sk) {
+            NoSurat::where('jenis', NoSurat::JENIS_SK)
+                ->where('nomor_lengkap', $dokumenSk->no_sk)
+                ->update(['is_unused' => true]);
+        }
+        $dokumenSk->delete();
+        return response()->json(['ok' => true, 'message' => 'Dokumen SK berhasil dihapus.']);
+    }
+
+    public function destroySp3(DokumenSp3 $dokumenSp3): JsonResponse
+    {
+        $dokumenSp3->delete();
+        return response()->json(['ok' => true, 'message' => 'Dokumen SP3 berhasil dihapus.']);
+    }
+
+    public function destroyPemberitahuanDesa(DokumenPemberitahuanDesa $dokumenPemberitahuanDesa): JsonResponse
+    {
+        if ($dokumenPemberitahuanDesa->no_surat) {
+            NoSurat::where('jenis', NoSurat::JENIS_SURAT_KELUAR)
+                ->where('nomor_lengkap', $dokumenPemberitahuanDesa->no_surat)
+                ->update(['is_unused' => true]);
+        }
+        $dokumenPemberitahuanDesa->delete();
+        return response()->json(['ok' => true, 'message' => 'Surat Pemberitahuan Desa berhasil dihapus.']);
+    }
+
+    public function destroyDispensasi(DokumenDispensasi $dokumenDispensasi): JsonResponse
+    {
+        if ($dokumenDispensasi->no_surat) {
+            NoSurat::where('jenis', NoSurat::JENIS_SURAT_KELUAR)
+                ->where('nomor_lengkap', $dokumenDispensasi->no_surat)
+                ->update(['is_unused' => true]);
+        }
+        $dokumenDispensasi->delete();
+        return response()->json(['ok' => true, 'message' => 'Surat Dispensasi berhasil dihapus.']);
+    }
+
+    public function destroyNotaDinas(DokumenNotaDinas $dokumenNotaDinas): JsonResponse
+    {
+        $dokumenNotaDinas->delete();
+        return response()->json(['ok' => true, 'message' => 'Dokumen Nota Dinas berhasil dihapus.']);
     }
 }

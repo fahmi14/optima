@@ -269,13 +269,46 @@ class NoSuratController extends Controller
             'perihal' => ['required', 'string', 'max:1000'],
             'tim_kerja_id' => ['nullable', 'exists:tim_kerjas,id'],
             'sub_kegiatan_id' => ['nullable', 'exists:sub_kegiatans,id'],
+            'preview_only' => ['nullable', 'boolean'],
         ]);
 
         $tanggal = Carbon::parse($data['tanggal_surat'])->format('Y-m-d');
         $tahun = Carbon::parse($data['tanggal_surat'])->year;
         $kodeArsip = trim($data['kode_arsip']);
+        $previewOnly = (bool) ($data['preview_only'] ?? false);
 
         $this->ensureDefaultSettings();
+
+        if ($previewOnly) {
+            $setting = NoSuratSetting::where('jenis', NoSurat::JENIS_SURAT_TUGAS)->first();
+            $quota = (int) ($setting?->kuota_per_tanggal ?? 20);
+            $instansi = $setting?->kode_instansi ?? '33070';
+
+            $parsedDate = Carbon::parse($tanggal);
+            $seq = $this->resolveNextSequence(NoSurat::JENIS_SURAT_TUGAS, $parsedDate, $quota, false);
+
+            if ($seq['error']) {
+                return response()->json(['ok' => false, 'message' => $seq['error']], 422);
+            }
+            if (!$seq['next_urut']) {
+                return response()->json(['ok' => false, 'message' => 'Tidak dapat menentukan nomor urut Surat Tugas untuk tanggal tersebut.'], 422);
+            }
+
+            $nomorLengkap = $this->formatNomorLengkap(
+                NoSurat::JENIS_SURAT_TUGAS,
+                (int) $seq['next_urut'],
+                $tahun,
+                $instansi,
+                $kodeArsip
+            );
+
+            return response()->json([
+                'ok' => true,
+                'nomor_lengkap' => $nomorLengkap,
+                'tanggal_surat' => $tanggal,
+                'kode_arsip' => $kodeArsip,
+            ]);
+        }
 
         try {
             $created = null;
@@ -338,6 +371,8 @@ class NoSuratController extends Controller
         abort_unless($user && ($user->hasRole('admin') || (int) $noSurat->user_id === (int) $user->id), 403);
 
         $data = $request->validate([
+            'nomor_lengkap' => ['nullable', 'string', 'max:255'],
+            'tanggal_surat' => ['required', 'date'],
             'tujuan_penerima' => ['nullable', 'string', 'max:255'],
             'perihal' => ['required', 'string', 'max:1000'],
             'no_spd' => ['nullable', 'string', 'max:120'],
@@ -346,6 +381,14 @@ class NoSuratController extends Controller
             'sub_kegiatan_id' => ['nullable', 'exists:sub_kegiatans,id'],
             'keterangan' => ['nullable', 'string', 'max:1000'],
         ]);
+
+        if (empty($data['nomor_lengkap'])) {
+            unset($data['nomor_lengkap']);
+        }
+        $data['tahun'] = Carbon::parse($data['tanggal_surat'])->year;
+        if (!empty($data['sub_kegiatan_id'])) {
+            $data['is_unused'] = false;
+        }
 
         $oldSubId = $noSurat->sub_kegiatan_id ? (int) $noSurat->sub_kegiatan_id : null;
         $noSurat->update($data);
@@ -382,7 +425,7 @@ class NoSuratController extends Controller
         return back()->with('success', 'Kuota nomor surat per tanggal berhasil diperbarui.');
     }
 
-    private function ensureDefaultSettings(): void
+    public function ensureDefaultSettings(): void
     {
         foreach (NoSurat::jenisCatalog() as $jenis => $meta) {
             NoSuratSetting::firstOrCreate(
@@ -403,7 +446,7 @@ class NoSuratController extends Controller
      *
      * @return array{used: int, remaining: int, is_full: bool, next_urut: ?int, range_label: ?string, error: ?string}
      */
-    private function resolveNextSequence(string $jenis, Carbon $date, int $quota, bool $lock = false): array
+    public function resolveNextSequence(string $jenis, Carbon $date, int $quota, bool $lock = false): array
     {
         $tglStr = $date->format('Y-m-d');
         $tahun = $date->year;
@@ -555,7 +598,7 @@ class NoSuratController extends Controller
         return max(0, $workingDayIndex);
     }
 
-    private function formatNomorLengkap(
+    public function formatNomorLengkap(
         string $jenis,
         int $urut,
         int $tahun,

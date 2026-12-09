@@ -69,4 +69,14 @@ class SubKegiatan extends Model
     {
         return $this->hasOne(DokumenSp3::class, 'sub_kegiatan_id');
     }
+
+    public function dokumenPemberitahuanDesa(): HasOne
+    {
+        return $this->hasOne(DokumenPemberitahuanDesa::class, 'sub_kegiatan_id');
+    }
+
+    public function dokumenDispensasi(): HasOne
+    {
+        return $this->hasOne(DokumenDispensasi::class, 'sub_kegiatan_id');
+    }
 }

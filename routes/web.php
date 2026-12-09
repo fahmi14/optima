@@ -43,6 +43,10 @@ Route::middleware('guest')->group(function () {
     Route::post('/reset-password', [ResetPasswordController::class, 'reset'])->name('password.update');
 });
 
+// Public Form Pengisian Surat Dispensasi Petugas (Tanpa Login)
+Route::get('/dispensasi/{token}', [SuratController::class, 'publicDispensasiForm'])->name('dispensasi.public.form');
+Route::post('/dispensasi/{token}', [SuratController::class, 'publicDispensasiSubmit'])->name('dispensasi.public.submit');
+
 // Authenticated Routes
 Route::middleware('auth')->group(function () {
     Route::post('/logout', [LoginController::class, 'logout'])->name('logout');
@@ -222,10 +226,23 @@ Route::middleware('auth')->group(function () {
         Route::post('/surat/sk/{dokumenSk}/sync', [SuratController::class, 'syncSk'])->name('surat.sk.sync');
         Route::get('/surat/sk/{dokumenSk}/word', [SuratController::class, 'exportSkWord'])->name('surat.sk.word');
         Route::get('/surat/sk/{dokumenSk}/pdf', [SuratController::class, 'exportSkPdf'])->name('surat.sk.pdf');
+        Route::delete('/surat/sk/{dokumenSk}', [SuratController::class, 'destroySk'])->name('surat.sk.destroy');
         Route::post('/surat/sp3', [SuratController::class, 'saveSp3'])->name('surat.sp3.save');
         Route::post('/surat/sp3/{dokumenSp3}/sync', [SuratController::class, 'syncSp3'])->name('surat.sp3.sync');
         Route::get('/surat/sp3/{dokumenSp3}/word', [SuratController::class, 'exportSp3Word'])->name('surat.sp3.word');
         Route::get('/surat/sp3/{dokumenSp3}/pdf', [SuratController::class, 'exportSp3Pdf'])->name('surat.sp3.pdf');
+        Route::delete('/surat/sp3/{dokumenSp3}', [SuratController::class, 'destroySp3'])->name('surat.sp3.destroy');
+        Route::post('/surat/pemberitahuan-desa/generate-no', [SuratController::class, 'generateNoPemberitahuanDesa'])->name('surat.pemberitahuan-desa.generate-no');
+        Route::post('/surat/pemberitahuan-desa', [SuratController::class, 'savePemberitahuanDesa'])->name('surat.pemberitahuan-desa.save');
+        Route::post('/surat/pemberitahuan-desa/{dokumenPemberitahuanDesa}/sync', [SuratController::class, 'syncPemberitahuanDesa'])->name('surat.pemberitahuan-desa.sync');
+        Route::get('/surat/pemberitahuan-desa/{dokumenPemberitahuanDesa}/word', [SuratController::class, 'exportPemberitahuanDesaWord'])->name('surat.pemberitahuan-desa.word');
+        Route::get('/surat/pemberitahuan-desa/{dokumenPemberitahuanDesa}/pdf', [SuratController::class, 'exportPemberitahuanDesaPdf'])->name('surat.pemberitahuan-desa.pdf');
+        Route::delete('/surat/pemberitahuan-desa/{dokumenPemberitahuanDesa}', [SuratController::class, 'destroyPemberitahuanDesa'])->name('surat.pemberitahuan-desa.destroy');
+        Route::post('/surat/dispensasi/generate-no', [SuratController::class, 'generateNoDispensasi'])->name('surat.dispensasi.generate-no');
+        Route::post('/surat/dispensasi', [SuratController::class, 'saveDispensasi'])->name('surat.dispensasi.save');
+        Route::get('/surat/dispensasi/{dokumenDispensasi}/word', [SuratController::class, 'exportDispensasiWord'])->name('surat.dispensasi.word');
+        Route::get('/surat/dispensasi/{dokumenDispensasi}/pdf', [SuratController::class, 'exportDispensasiPdf'])->name('surat.dispensasi.pdf');
+        Route::delete('/surat/dispensasi/{dokumenDispensasi}', [SuratController::class, 'destroyDispensasi'])->name('surat.dispensasi.destroy');
 
         // Dokumen Pendukung (KAK, Template Fasih, Nota Dinas, Daftar Hadir)
         Route::get('/pendukung', [SuratController::class, 'pendukung'])->name('pendukung.index');
@@ -234,6 +251,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/pendukung/nota-dinas', [SuratController::class, 'saveNotaDinas'])->name('pendukung.nota-dinas.save');
         Route::get('/pendukung/nota-dinas/{dokumenNotaDinas}/word', [SuratController::class, 'exportNotaDinasWord'])->name('pendukung.nota-dinas.word');
         Route::get('/pendukung/nota-dinas/{dokumenNotaDinas}/pdf', [SuratController::class, 'exportNotaDinasPdf'])->name('pendukung.nota-dinas.pdf');
+        Route::delete('/pendukung/nota-dinas/{dokumenNotaDinas}', [SuratController::class, 'destroyNotaDinas'])->name('pendukung.nota-dinas.destroy');
 
         // POK (Petunjuk Operasional Kegiatan)
         Route::get('/pok', [PokController::class, 'index'])->name('pok.index');
@@ -257,6 +275,7 @@ Route::middleware('auth')->group(function () {
     Route::middleware('role:admin')->group(function () {
         Route::get('/master/hari-libur', [HariLiburController::class, 'index'])->name('hari-libur.index');
         Route::post('/master/hari-libur', [HariLiburController::class, 'store'])->name('hari-libur.store');
+        Route::post('/master/hari-libur/sync', [HariLiburController::class, 'sync'])->name('hari-libur.sync');
         Route::put('/master/hari-libur/{hariLibur}', [HariLiburController::class, 'update'])->name('hari-libur.update');
         Route::delete('/master/hari-libur/{hariLibur}', [HariLiburController::class, 'destroy'])->name('hari-libur.destroy');
     });

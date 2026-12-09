@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Kecamatan;
 use App\Models\MasterKegiatan;
+use App\Models\NoSurat;
 use App\Models\PeriodeKegiatan;
 use App\Models\SubKegiatan;
 use App\Models\TimKerja;
@@ -237,6 +238,10 @@ class KegiatanController extends Controller
 
     public function destroyMaster(MasterKegiatan $master): RedirectResponse
     {
+        $subIds = SubKegiatan::whereHas('periodeKegiatan', fn ($q) => $q->where('master_kegiatan_id', $master->id))->pluck('id');
+        if ($subIds->isNotEmpty()) {
+            NoSurat::whereIn('sub_kegiatan_id', $subIds)->update(['is_unused' => true]);
+        }
         $master->delete();
 
         return back()->with('success', 'Master Kegiatan berhasil dihapus.');
@@ -340,6 +345,10 @@ class KegiatanController extends Controller
 
     public function destroyPeriode(PeriodeKegiatan $periode): RedirectResponse
     {
+        $subIds = $periode->subKegiatans()->pluck('id');
+        if ($subIds->isNotEmpty()) {
+            NoSurat::whereIn('sub_kegiatan_id', $subIds)->update(['is_unused' => true]);
+        }
         $periode->delete();
 
         return redirect()->route('kegiatan.index')->with('success', 'Periode Kegiatan berhasil dihapus.');
@@ -423,7 +432,13 @@ class KegiatanController extends Controller
 
         $sub = $periode->subKegiatans()->create($data);
 
-        \App\Models\NoSurat::syncFromSubKegiatan($sub);
+        \App\Models\NoSurat::syncFromSubKegiatan(
+            $sub,
+            null,
+            null,
+            $request->input('st_tanggal_surat'),
+            $request->input('st_kode_arsip')
+        );
 
         return back()->with('success', 'Sub-Kegiatan / Tahapan berhasil ditambahkan.');
     }
@@ -451,13 +466,24 @@ class KegiatanController extends Controller
         $data['tim_kerja_id'] = $data['tim_kerja_id'] ?? $sub->periodeKegiatan?->masterKegiatan?->tim_kerja_id;
         $sub->update($data);
 
-        \App\Models\NoSurat::syncFromSubKegiatan($sub, $oldNomor, $oldNama);
+        if (!empty($data['level_wilayah'])) {
+            $sub->penugasans()->update(['level_wilayah' => $data['level_wilayah']]);
+        }
+
+        \App\Models\NoSurat::syncFromSubKegiatan(
+            $sub,
+            $oldNomor,
+            $oldNama,
+            $request->input('st_tanggal_surat'),
+            $request->input('st_kode_arsip')
+        );
 
         return back()->with('success', 'Tahapan berhasil diperbarui.');
     }
 
     public function destroySubKegiatan(SubKegiatan $sub): RedirectResponse
     {
+        NoSurat::where('sub_kegiatan_id', $sub->id)->update(['is_unused' => true]);
         $sub->delete();
 
         return back()->with('success', 'Tahapan berhasil dihapus.');

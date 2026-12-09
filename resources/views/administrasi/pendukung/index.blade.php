@@ -38,6 +38,82 @@
     #tbl-administrasi-pendukung tbody tr:hover {
         background-color: #f8fafc !important;
     }
+    .optima-add-pill {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        height: 30px;
+        min-width: 30px;
+        padding: 0 7px;
+        border-radius: 9999px;
+        transition: padding 0.45s cubic-bezier(0.25, 1, 0.5, 1), background-color 0.35s ease, border-color 0.35s ease, box-shadow 0.45s cubic-bezier(0.25, 1, 0.5, 1);
+        overflow: hidden;
+        white-space: nowrap;
+    }
+    .optima-add-pill .optima-add-label {
+        max-width: 0;
+        opacity: 0;
+        margin-left: 0;
+        transform: translateX(-4px);
+        overflow: hidden;
+        transition: max-width 0.45s cubic-bezier(0.25, 1, 0.5, 1), opacity 0.38s ease, transform 0.42s cubic-bezier(0.25, 1, 0.5, 1), margin-left 0.45s cubic-bezier(0.25, 1, 0.5, 1);
+    }
+    .optima-add-pill:hover {
+        padding: 0 12px;
+        box-shadow: 0 4px 12px rgba(99, 102, 241, 0.14);
+    }
+    .optima-add-pill:hover .optima-add-label {
+        max-width: 96px;
+        opacity: 1;
+        margin-left: 5px;
+        transform: translateX(0);
+        transition-delay: 0.04s;
+    }
+    .optima-doc-pill {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        height: 32px;
+        padding: 0 4px;
+        border-radius: 9999px;
+        border: 1px solid #e2e8f0;
+        background: #ffffff;
+        transition: padding 0.48s cubic-bezier(0.25, 1, 0.5, 1), border-color 0.38s ease, box-shadow 0.48s cubic-bezier(0.25, 1, 0.5, 1);
+        overflow: hidden;
+        white-space: nowrap;
+    }
+    .optima-doc-pill .optima-doc-badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 24px;
+        height: 24px;
+        border-radius: 9999px;
+        flex-shrink: 0;
+    }
+    .optima-doc-pill .optima-doc-actions {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        max-width: 0;
+        opacity: 0;
+        margin-left: 0;
+        transform: translateX(-5px);
+        overflow: hidden;
+        transition: max-width 0.5s cubic-bezier(0.25, 1, 0.5, 1), opacity 0.38s ease, transform 0.45s cubic-bezier(0.25, 1, 0.5, 1), margin-left 0.48s cubic-bezier(0.25, 1, 0.5, 1);
+    }
+    .optima-doc-pill:hover {
+        padding: 0 6px;
+        box-shadow: 0 6px 16px rgba(15, 23, 42, 0.08);
+        border-color: #cbd5e1;
+    }
+    .optima-doc-pill:hover .optima-doc-actions {
+        max-width: 200px;
+        opacity: 1;
+        margin-left: 5px;
+        transform: translateX(0);
+        transition-delay: 0.04s;
+    }
 </style>
 @endpush
 
@@ -404,7 +480,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const ndMap = new Map();
 
-    $('#tbl-administrasi-pendukung').DataTable({
+    const pendukungTable = $('#tbl-administrasi-pendukung').DataTable({
         processing: true,
         serverSide: true,
         autoWidth: false,
@@ -460,19 +536,30 @@ document.addEventListener('DOMContentLoaded', function () {
                 render: (nd) => {
                     ndMap.set(Number(nd.sub_kegiatan_id), nd);
                     if (nd.exists) {
-                        return `<div class="inline-flex items-center gap-1 whitespace-nowrap">
-                            <button type="button" data-nd-sub="${nd.sub_kegiatan_id}" title="Edit Nota Dinas" class="btn-open-nd inline-flex items-center justify-center w-7 h-7 rounded-lg bg-violet-50 text-violet-700 border border-violet-200/80 hover:bg-violet-100 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xs cursor-pointer">
-                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path stroke-linecap="round" stroke-linejoin="round" d="M18.5 2.5a2.121 2.121 0 113 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-                            </button>
-                            <a href="${nd.word_url}" title="Download Nota Dinas (Word / DOCX)" class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-sky-50 text-sky-700 border border-sky-200/80 hover:bg-sky-100 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xs">
-                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
-                            </a>
-                            <a href="${nd.pdf_url}" target="_blank" title="Preview / Download Nota Dinas (PDF)" class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-rose-50 text-rose-700 border border-rose-200/80 hover:bg-rose-100 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xs">
-                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 9V2h12v7"/><path stroke-linecap="round" stroke-linejoin="round" d="M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
-                            </a>
+                        return `<div class="optima-doc-pill">
+                            <span class="optima-doc-badge bg-violet-100 text-violet-700" title="Nota Dinas sudah dibuat — arahkan kursor untuk aksi">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                            </span>
+                            <div class="optima-doc-actions">
+                                <button type="button" data-nd-sub="${nd.sub_kegiatan_id}" title="Edit Nota Dinas" class="btn-open-nd inline-flex items-center justify-center w-6 h-6 rounded-full bg-slate-100 text-slate-700 hover:bg-slate-200 transition cursor-pointer">
+                                    <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path stroke-linecap="round" stroke-linejoin="round" d="M18.5 2.5a2.121 2.121 0 113 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                                </button>
+                                <a href="${nd.word_url}" title="Download Nota Dinas (Word / DOCX)" class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-sky-50 text-sky-700 hover:bg-sky-100 transition">
+                                    <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+                                </a>
+                                <a href="${nd.pdf_url}" target="_blank" title="Preview / Download Nota Dinas (PDF)" class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-rose-50 text-rose-700 hover:bg-rose-100 transition">
+                                    <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 9V2h12v7"/><path stroke-linecap="round" stroke-linejoin="round" d="M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+                                </a>
+                                ${nd.delete_url ? `<button type="button" data-delete-url="${nd.delete_url}" data-delete-label="Nota Dinas" title="Hapus Nota Dinas" class="btn-delete-doc inline-flex items-center justify-center w-6 h-6 rounded-full bg-rose-50 text-rose-600 hover:bg-rose-100 transition cursor-pointer">
+                                    <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 6h18M8 6V4h8v2m-9 0l1 14h8l1-14"/></svg>
+                                </button>` : ''}
+                            </div>
                         </div>`;
                     }
-                    return `<button type="button" data-nd-sub="${nd.sub_kegiatan_id}" class="btn-open-nd inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-[11px] font-semibold shadow-2xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-sm whitespace-nowrap cursor-pointer">+ Buat Nota Dinas</button>`;
+                    return `<button type="button" data-nd-sub="${nd.sub_kegiatan_id}" title="Tambah Baru Nota Dinas" class="btn-open-nd optima-add-pill bg-violet-50 hover:bg-violet-100 text-violet-700 border border-violet-200/80 text-[11px] font-semibold cursor-pointer">
+                        <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14M5 12h14"/></svg>
+                        <span class="optima-add-label">Tambah Baru</span>
+                    </button>`;
                 }
             },
             { data: null, orderable: false, searchable: false, className: 'py-3.5 px-3 text-center', render: () => loadingBadge },
@@ -510,6 +597,45 @@ document.addEventListener('DOMContentLoaded', function () {
         if (info) {
             window.dispatchEvent(new CustomEvent('open-nd-modal', { detail: info }));
         }
+    });
+
+    $('#tbl-administrasi-pendukung').on('click', '.btn-delete-doc', function () {
+        const deleteUrl = $(this).data('delete-url');
+        const label = $(this).data('delete-label') || 'dokumen ini';
+        if (!deleteUrl) return;
+        window.dispatchEvent(new CustomEvent('open-confirm', {
+            detail: {
+                alertOnly: false,
+                title: 'Konfirmasi Hapus',
+                message: `Apakah Anda yakin ingin menghapus ${label}? Data yang sudah dibuat akan dihapus permanen.`,
+                type: 'danger',
+                confirmText: 'Ya, Hapus',
+                cancelText: 'Batal',
+                onConfirm: async () => {
+                    try {
+                        const res = await fetch(deleteUrl, {
+                            method: 'DELETE',
+                            headers: {
+                                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '',
+                                'Accept': 'application/json',
+                            },
+                        });
+                        const data = await res.json();
+                        if (!res.ok || !data.ok) {
+                            throw new Error(data.message || 'Gagal menghapus dokumen.');
+                        }
+                        pendukungTable.ajax.reload(null, false);
+                        window.dispatchEvent(new CustomEvent('open-confirm', {
+                            detail: { alertOnly: true, title: 'Berhasil Dihapus', message: data.message || `${label} berhasil dihapus.`, type: 'success' }
+                        }));
+                    } catch (err) {
+                        window.dispatchEvent(new CustomEvent('open-confirm', {
+                            detail: { alertOnly: true, title: 'Gagal Menghapus', message: err.message || 'Terjadi kesalahan saat menghapus dokumen.', type: 'danger' }
+                        }));
+                    }
+                }
+            }
+        }));
     });
 });
 </script>

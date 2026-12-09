@@ -147,6 +147,11 @@
                                         <i data-lucide="link-2" class="w-3 h-3"></i>
                                         <span>{{ $item->subKegiatan->periodeKegiatan?->masterKegiatan?->nama ?? '-' }} &middot; {{ $item->subKegiatan->nama }}</span>
                                     </a>
+                                @elseif($item->is_unused)
+                                    <span class="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200/80">
+                                        <i data-lucide="alert-circle" class="w-3 h-3"></i>
+                                        <span>Tidak Digunakan Lagi (Kegiatan Dihapus)</span>
+                                    </span>
                                 @endif
                                 @if($item->keterangan)
                                     <p class="text-[11px] text-slate-400 mt-0.5">{{ $item->keterangan }}</p>
@@ -384,6 +389,26 @@
             </div>
             <form method="POST" :action="'{{ url('/administrasi/no-surat') }}/' + editItem.id" class="space-y-3 text-xs">
                 @csrf @method('PUT')
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <div class="flex items-center justify-between mb-1">
+                            <label class="font-semibold text-slate-700">Nomor Surat</label>
+                            <button type="button" @click="editItem.canEditNomor = !editItem.canEditNomor"
+                                class="text-[10px] font-bold px-2 py-0.5 rounded-md cursor-pointer transition"
+                                :class="editItem.canEditNomor ? 'bg-amber-50 text-amber-700 border border-amber-200' : 'bg-indigo-50 text-indigo-700 border border-indigo-200'">
+                                <span x-text="editItem.canEditNomor ? 'Kunci' : 'Edit'"></span>
+                            </button>
+                        </div>
+                        <input type="text" name="nomor_lengkap" x-model="editItem.nomor_lengkap" :readonly="!editItem.canEditNomor" required
+                            :class="editItem.canEditNomor ? 'bg-white text-slate-800' : 'bg-slate-100 text-slate-600 cursor-not-allowed'"
+                            class="w-full border border-slate-200 rounded-xl px-3.5 py-2 font-mono font-bold">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Tanggal Surat</label>
+                        <input type="date" name="tanggal_surat" x-model="editItem.tanggal_surat" required
+                            class="w-full border border-slate-200 rounded-xl px-3.5 py-2 bg-white font-semibold">
+                    </div>
+                </div>
                 <div>
                     <label class="block font-semibold text-slate-700 mb-1">Kaitkan ke Tahapan Kegiatan (Opsional)</label>
                     <select name="sub_kegiatan_id" x-model="editItem.sub_kegiatan_id" class="w-full border border-slate-200 rounded-xl px-3.5 py-2 bg-white">
@@ -517,6 +542,8 @@ window.noSuratPage = function () {
             this.editItem = {
                 id: item.id,
                 nomor_lengkap: item.nomor_lengkap,
+                canEditNomor: false,
+                tanggal_surat: item.tanggal_surat ? String(item.tanggal_surat).substring(0, 10) : '',
                 tujuan_penerima: item.tujuan_penerima || '',
                 perihal: item.perihal || '',
                 no_spd: item.no_spd || '',

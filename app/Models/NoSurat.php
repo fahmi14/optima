@@ -30,6 +30,7 @@ class NoSurat extends Model
         'user_id',
         'tim_kerja_id',
         'sub_kegiatan_id',
+        'is_unused',
     ];
 
     protected function casts(): array
@@ -39,6 +40,7 @@ class NoSurat extends Model
             'tanggal_surat' => 'date',
             'nomor_urut' => 'integer',
             'sub_urut' => 'integer',
+            'is_unused' => 'boolean',
         ];
     }
 
@@ -183,7 +185,7 @@ class NoSurat extends Model
     /**
      * Sinkronkan NoSurat ketika Tahapan Kegiatan (SubKegiatan) dibuat atau diperbarui.
      */
-    public static function syncFromSubKegiatan(SubKegiatan $sub, ?string $oldNomor = null, ?string $oldSubNama = null): void
+    public static function syncFromSubKegiatan(SubKegiatan $sub, ?string $oldNomor = null, ?string $oldSubNama = null, ?string $tanggalSurat = null, ?string $kodeArsip = null): void
     {
         if ($oldNomor && $oldNomor !== $sub->no_surat_tugas) {
             self::query()
@@ -215,6 +217,29 @@ class NoSurat extends Model
                     $updates['perihal'] = $newAutoPerihal;
                 }
                 $matched->update($updates);
+            } else {
+                $parsedDate = $tanggalSurat ? \Carbon\Carbon::parse($tanggalSurat) : now();
+                $parsedUrut = 1;
+                $parsedKode = trim((string) ($kodeArsip ?? ''));
+                if (preg_match('/^\s*[A-Z]-(\d+)\/[^\/]+\/([^\/]+)\/(\d{4})/i', $sub->no_surat_tugas, $m)) {
+                    $parsedUrut = (int) $m[1];
+                    if ($parsedKode === '') {
+                        $parsedKode = trim($m[2]);
+                    }
+                }
+                self::create([
+                    'jenis' => self::JENIS_SURAT_TUGAS,
+                    'tahun' => $parsedDate->year,
+                    'tanggal_surat' => $parsedDate->format('Y-m-d'),
+                    'nomor_urut' => $parsedUrut,
+                    'sub_urut' => 0,
+                    'nomor_lengkap' => $sub->no_surat_tugas,
+                    'kode_arsip' => $parsedKode ?: 'KP.200',
+                    'perihal' => $newAutoPerihal,
+                    'user_id' => \Illuminate\Support\Facades\Auth::id(),
+                    'tim_kerja_id' => $sub->tim_kerja_id,
+                    'sub_kegiatan_id' => $sub->id,
+                ]);
             }
         }
 

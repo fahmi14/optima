@@ -364,8 +364,8 @@
                             <span>+ Tambah Wilayah</span>
                         </button>
                     </div>
-                    <div class="space-y-2 max-h-56 overflow-y-auto pr-1">
-                        <template x-for="(wItem, wIdx) in editTask.wilayah_list" :key="wIdx">
+                    <div class="space-y-2">
+                        <template x-for="(wItem, wIdx) in (editTask?.wilayah_list || [])" :key="wIdx">
                             <div class="relative" x-effect="searchQuery = editTask.wilayah_list[wIdx] ?? ''" x-data="{
                                 searchQuery: editTask.wilayah_list[wIdx] ?? '',
                                 suggestions: [],
@@ -563,32 +563,54 @@
                 <div>
                     <div class="flex items-center justify-between mb-1.5">
                         <label class="block font-semibold text-slate-700">Nomor Surat Tugas <span class="text-slate-400 font-normal">(Opsional / Boleh Kosong)</span></label>
-                        <button type="button" @click="openStGenerator('edit')"
-                            class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200/70 text-[11px] font-bold transition cursor-pointer">
-                            <i data-lucide="sparkles" class="w-3 h-3"></i>
-                            <span>Bantu Generate No. ST</span>
-                        </button>
+                        <div class="flex items-center gap-1.5">
+                            <button type="button" x-show="editSub.has_saved_st && !editSub.edit_no_st" @click="editSub.edit_no_st = true"
+                                class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200/80 text-[11px] font-bold transition cursor-pointer">
+                                Edit No. ST
+                            </button>
+                            <button type="button" x-show="!editSub.has_saved_st || editSub.edit_no_st" @click="openStGenerator('edit')"
+                                class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200/70 text-[11px] font-bold transition cursor-pointer">
+                                <i data-lucide="sparkles" class="w-3 h-3"></i>
+                                <span>Bantu Generate No. ST</span>
+                            </button>
+                        </div>
                     </div>
-                    <input type="text" name="no_surat_tugas" x-model="editSub.no_surat_tugas" placeholder="Contoh: B-001/33070/KP.200/2026" class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 bg-white font-mono focus:outline-none focus:ring-1 focus:ring-slate-400">
+                    <input type="hidden" name="st_tanggal_surat" :value="stGen.tanggal">
+                    <input type="hidden" name="st_kode_arsip" :value="stGen.kode_arsip">
+                    <input type="text" name="no_surat_tugas" x-model="editSub.no_surat_tugas"
+                        :readonly="editSub.has_saved_st && !editSub.edit_no_st"
+                        :class="(editSub.has_saved_st && !editSub.edit_no_st) ? 'bg-slate-100 text-slate-600 cursor-not-allowed' : 'bg-white'"
+                        placeholder="Contoh: B-001/33070/KP.200/2026" class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 font-mono focus:outline-none focus:ring-1 focus:ring-slate-400">
                     <div x-show="stGen.open && stGen.mode === 'edit'" x-cloak class="mt-2 p-3 rounded-2xl bg-indigo-50/60 border border-indigo-200/80 space-y-2.5 text-xs">
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                             <div>
                                 <label class="block text-[10px] font-bold text-slate-600 mb-1">Tanggal Surat</label>
                                 <input type="date" x-model="stGen.tanggal" class="w-full border border-slate-200 rounded-xl px-2.5 py-1.5 bg-white text-xs">
                             </div>
-                            <div>
+                            <div class="relative">
                                 <label class="block text-[10px] font-bold text-slate-600 mb-1">Kode Arsip</label>
-                                <div class="flex gap-1.5">
-                                    <button type="button" @click="stGen.kode_arsip = 'KP.200'" :class="stGen.kode_arsip === 'KP.200' ? 'bg-sky-600 text-white border-sky-600' : 'bg-white text-slate-600 border-slate-200'" class="px-2 py-1 rounded-lg border text-[10px] font-bold cursor-pointer">KP.200 (Mitra)</button>
-                                    <button type="button" @click="stGen.kode_arsip = 'KP.650'" :class="stGen.kode_arsip === 'KP.650' ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-600 border-slate-200'" class="px-2 py-1 rounded-lg border text-[10px] font-bold cursor-pointer">KP.650 (Organik)</button>
+                                <input type="text" x-model="stGen.kode_arsip" @input.debounce.250ms="searchStKodeArsip()" @focus="searchStKodeArsip()" @click.outside="stGen.showKodeList = false"
+                                    placeholder="KP.200 / KP.650" class="w-full border border-slate-200 rounded-xl px-2.5 py-1.5 bg-white text-xs font-mono">
+                                <div x-show="stGen.showKodeList && stGen.kodeResults.length > 0" x-cloak class="absolute z-50 left-0 right-0 mt-1 max-h-40 overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-lg divide-y divide-slate-100 text-[11px]">
+                                    <template x-for="item in stGen.kodeResults" :key="item.kode">
+                                        <button type="button" @mousedown.prevent="stGen.kode_arsip = item.kode; stGen.showKodeList = false;" class="w-full text-left px-2.5 py-1.5 hover:bg-indigo-50 flex items-center justify-between gap-2 cursor-pointer">
+                                            <span class="font-mono font-bold text-indigo-700" x-text="item.kode"></span>
+                                            <span class="text-slate-500 truncate" x-text="item.uraian"></span>
+                                        </button>
+                                    </template>
+                                </div>
+                                <div class="flex gap-1.5 mt-1">
+                                    <button type="button" @click="stGen.kode_arsip = 'KP.200'" :class="stGen.kode_arsip === 'KP.200' ? 'bg-sky-600 text-white border-sky-600' : 'bg-white text-slate-600 border-slate-200'" class="px-2 py-0.5 rounded-lg border text-[10px] font-bold cursor-pointer">KP.200 (Mitra)</button>
+                                    <button type="button" @click="stGen.kode_arsip = 'KP.650'" :class="stGen.kode_arsip === 'KP.650' ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-600 border-slate-200'" class="px-2 py-0.5 rounded-lg border text-[10px] font-bold cursor-pointer">KP.650 (Organik)</button>
                                 </div>
                             </div>
                         </div>
+                        <p class="text-[10px] text-slate-500">Nomor baru dicatat ke menu No Surat setelah Anda klik Simpan Perubahan.</p>
                         <p x-show="stGen.error" x-cloak class="text-[11px] font-semibold text-rose-600" x-text="stGen.error"></p>
                         <div class="flex items-center justify-end gap-2">
                             <button type="button" @click="stGen.open = false" class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-slate-600 text-[11px] font-semibold cursor-pointer">Tutup</button>
                             <button type="button" @click="generateNoSuratTugas('edit')" :disabled="stGen.loading" class="px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold cursor-pointer">
-                                <span x-text="stGen.loading ? 'Memproses...' : 'Generate & Pakai'"></span>
+                                <span x-text="stGen.loading ? 'Memproses...' : 'Generate Preview'"></span>
                             </button>
                         </div>
                     </div>
@@ -687,6 +709,8 @@
                             <span>Bantu Generate No. ST</span>
                         </button>
                     </div>
+                    <input type="hidden" name="st_tanggal_surat" :value="stGen.tanggal">
+                    <input type="hidden" name="st_kode_arsip" :value="stGen.kode_arsip">
                     <input type="text" name="no_surat_tugas" x-model="newSubNoSurat" placeholder="Contoh: B-001/33070/KP.200/2026" class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 bg-slate-50/60 focus:bg-white focus:outline-none focus:ring-1 focus:ring-slate-400 font-mono">
                     <div x-show="stGen.open && stGen.mode === 'create'" x-cloak class="mt-2 p-3 rounded-2xl bg-indigo-50/60 border border-indigo-200/80 space-y-2.5 text-xs">
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -694,19 +718,30 @@
                                 <label class="block text-[10px] font-bold text-slate-600 mb-1">Tanggal Surat</label>
                                 <input type="date" x-model="stGen.tanggal" class="w-full border border-slate-200 rounded-xl px-2.5 py-1.5 bg-white text-xs">
                             </div>
-                            <div>
+                            <div class="relative">
                                 <label class="block text-[10px] font-bold text-slate-600 mb-1">Kode Arsip</label>
-                                <div class="flex gap-1.5">
-                                    <button type="button" @click="stGen.kode_arsip = 'KP.200'" :class="stGen.kode_arsip === 'KP.200' ? 'bg-sky-600 text-white border-sky-600' : 'bg-white text-slate-600 border-slate-200'" class="px-2 py-1 rounded-lg border text-[10px] font-bold cursor-pointer">KP.200 (Mitra)</button>
-                                    <button type="button" @click="stGen.kode_arsip = 'KP.650'" :class="stGen.kode_arsip === 'KP.650' ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-600 border-slate-200'" class="px-2 py-1 rounded-lg border text-[10px] font-bold cursor-pointer">KP.650 (Organik)</button>
+                                <input type="text" x-model="stGen.kode_arsip" @input.debounce.250ms="searchStKodeArsip()" @focus="searchStKodeArsip()" @click.outside="stGen.showKodeList = false"
+                                    placeholder="KP.200 / KP.650" class="w-full border border-slate-200 rounded-xl px-2.5 py-1.5 bg-white text-xs font-mono">
+                                <div x-show="stGen.showKodeList && stGen.kodeResults.length > 0" x-cloak class="absolute z-50 left-0 right-0 mt-1 max-h-40 overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-lg divide-y divide-slate-100 text-[11px]">
+                                    <template x-for="item in stGen.kodeResults" :key="item.kode">
+                                        <button type="button" @mousedown.prevent="stGen.kode_arsip = item.kode; stGen.showKodeList = false;" class="w-full text-left px-2.5 py-1.5 hover:bg-indigo-50 flex items-center justify-between gap-2 cursor-pointer">
+                                            <span class="font-mono font-bold text-indigo-700" x-text="item.kode"></span>
+                                            <span class="text-slate-500 truncate" x-text="item.uraian"></span>
+                                        </button>
+                                    </template>
+                                </div>
+                                <div class="flex gap-1.5 mt-1">
+                                    <button type="button" @click="stGen.kode_arsip = 'KP.200'" :class="stGen.kode_arsip === 'KP.200' ? 'bg-sky-600 text-white border-sky-600' : 'bg-white text-slate-600 border-slate-200'" class="px-2 py-0.5 rounded-lg border text-[10px] font-bold cursor-pointer">KP.200 (Mitra)</button>
+                                    <button type="button" @click="stGen.kode_arsip = 'KP.650'" :class="stGen.kode_arsip === 'KP.650' ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-600 border-slate-200'" class="px-2 py-0.5 rounded-lg border text-[10px] font-bold cursor-pointer">KP.650 (Organik)</button>
                                 </div>
                             </div>
                         </div>
+                        <p class="text-[10px] text-slate-500">Nomor baru dicatat ke menu No Surat setelah Anda klik Tambah Tahapan.</p>
                         <p x-show="stGen.error" x-cloak class="text-[11px] font-semibold text-rose-600" x-text="stGen.error"></p>
                         <div class="flex items-center justify-end gap-2">
                             <button type="button" @click="stGen.open = false" class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-slate-600 text-[11px] font-semibold cursor-pointer">Tutup</button>
                             <button type="button" @click="generateNoSuratTugas('create')" :disabled="stGen.loading" class="px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold cursor-pointer">
-                                <span x-text="stGen.loading ? 'Memproses...' : 'Generate & Pakai'"></span>
+                                <span x-text="stGen.loading ? 'Memproses...' : 'Generate Preview'"></span>
                             </button>
                         </div>
                     </div>
@@ -1031,8 +1066,24 @@ window.periodePage = function () {
             mode: 'edit',
             tanggal: @js($periode->tgl_mulai?->format('Y-m-d') ?? now()->format('Y-m-d')),
             kode_arsip: 'KP.200',
+            showKodeList: false,
+            kodeResults: [],
             loading: false,
             error: '',
+        },
+
+        async searchStKodeArsip() {
+            const q = String(this.stGen.kode_arsip || '').trim();
+            try {
+                const res = await fetch(@json(route('administrasi.no-surat.kode-arsip')) + '?q=' + encodeURIComponent(q), {
+                    headers: { 'Accept': 'application/json' }
+                });
+                const json = await res.json();
+                this.stGen.kodeResults = Array.isArray(json) ? json : (json.items || []);
+                this.stGen.showKodeList = this.stGen.kodeResults.length > 0;
+            } catch (e) {
+                this.stGen.kodeResults = [];
+            }
         },
 
         openStGenerator(mode) {
@@ -1056,6 +1107,7 @@ window.periodePage = function () {
                 perihal: `${masterNama} - ${subNama}`.trim(),
                 tim_kerja_id: mode === 'edit' ? (this.editSub?.tim_kerja_id || @js($periode->masterKegiatan->tim_kerja_id)) : @js($periode->masterKegiatan->tim_kerja_id),
                 sub_kegiatan_id: mode === 'edit' ? (this.editSub?.id || null) : null,
+                preview_only: true,
             };
 
             try {
@@ -1092,6 +1144,8 @@ window.periodePage = function () {
                 tim_kerja_id: sub.tim_kerja_id || @js($periode->masterKegiatan->tim_kerja_id),
                 nama: sub.nama || '',
                 no_surat_tugas: sub.no_surat_tugas || '',
+                has_saved_st: Boolean(sub.no_surat_tugas && String(sub.no_surat_tugas).trim() !== ''),
+                edit_no_st: false,
                 jenis_tahapan: sub.jenis_tahapan || 'Lapangan',
                 kategori_sbml: sub.kategori_sbml || 'pendataan',
                 level_wilayah: sub.level_wilayah || 'kecamatan',
@@ -1129,7 +1183,7 @@ window.periodePage = function () {
             this.editTask = {
                 id: task.id,
                 user_name: task.user ? task.user.name : '-',
-                level_wilayah: task.level_wilayah || subLevel || 'kecamatan',
+                level_wilayah: subLevel || task.level_wilayah || 'kecamatan',
                 kecamatan_id: task.kecamatan_id ? String(task.kecamatan_id) : '',
                 target_volume: task.target_volume || 1,
                 satuan_volume: task.satuan_volume || 'Dokumen',

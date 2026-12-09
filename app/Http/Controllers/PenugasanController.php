@@ -126,7 +126,7 @@ class PenugasanController extends Controller
             $cleanedWilayah = array_values(array_filter(array_map('trim', preg_split('/,\s*(?![^()]*\))/', (string) $data['wilayah_tugas']) ?: [])));
         }
 
-        $levelWilayah = $penugasan->level_wilayah ?: ($sub?->level_wilayah ?: 'kecamatan');
+        $levelWilayah = $sub?->level_wilayah ?: ($penugasan->level_wilayah ?: 'kecamatan');
         if (!empty($cleanedWilayah)) {
             $validSet = $this->buildValidWilayahSet($levelWilayah);
             foreach ($cleanedWilayah as $wVal) {
@@ -137,9 +137,10 @@ class PenugasanController extends Controller
         }
 
         try {
-            DB::transaction(function () use ($request, $penugasan, $sub, $data, $targetVol, $jamTotal, $honorSatuan, $honorTotal, $cleanedWilayah) {
+            DB::transaction(function () use ($request, $penugasan, $sub, $data, $targetVol, $jamTotal, $honorSatuan, $honorTotal, $cleanedWilayah, $levelWilayah) {
                 $penugasan->update([
                     'kecamatan_id' => $data['kecamatan_id'] ?? null,
+                    'level_wilayah' => $levelWilayah,
                     'target_volume' => $targetVol,
                     'satuan_volume' => $data['satuan_volume'],
                     'deadline_tugas' => $data['deadline_tugas'] ?? $penugasan->deadline_tugas,
