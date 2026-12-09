@@ -74,11 +74,152 @@
         .reveal-fade-only.is-visible {
             opacity: 1;
         }
+
+        /* =====================================================================
+         * OPTIMA Global Motion & UI/UX Design System (9 Principles, 60fps GPU)
+         * ===================================================================== */
+        :root {
+            --ease-organic: cubic-bezier(0.22, 1, 0.36, 1);
+            --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        /* 2. Fitts's Law: Accessible touch/click targets & tactile press */
+        .optima-cta-primary,
+        button[type="submit"]:not(.w-6):not(.w-7):not(.w-8):not(.p-1):not(.p-1\.5):not(.p-2) {
+            min-height: 40px;
+            transition: transform 0.18s var(--ease-organic), background-color 0.2s ease, box-shadow 0.22s var(--ease-organic);
+        }
+        .optima-cta-primary:active,
+        button:active:not(:disabled),
+        a.inline-flex:active {
+            transform: scale(0.975);
+        }
+
+        /* 3. Doherty Threshold (<400ms): Instant shimmer skeleton & optimistic feedback */
+        @keyframes optimaShimmer {
+            0% { transform: translateX(-100%); }
+            100% { transform: translateX(100%); }
+        }
+        .optima-skeleton {
+            position: relative;
+            overflow: hidden;
+            background-color: #f1f5f9;
+            border-radius: 0.75rem;
+        }
+        .optima-skeleton::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.75), transparent);
+            animation: optimaShimmer 1.2s var(--ease-organic) infinite;
+        }
+
+        /* 4. Stage the Focus: Staggered entrance (35ms steps) */
+        @keyframes optimaStageIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px) scale(0.988);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+        .optima-stagger > * {
+            animation: optimaStageIn 0.38s var(--ease-organic) both;
+        }
+        .optima-stagger > *:nth-child(1) { animation-delay: 0ms; }
+        .optima-stagger > *:nth-child(2) { animation-delay: 35ms; }
+        .optima-stagger > *:nth-child(3) { animation-delay: 70ms; }
+        .optima-stagger > *:nth-child(4) { animation-delay: 105ms; }
+        .optima-stagger > *:nth-child(5) { animation-delay: 140ms; }
+        .optima-stagger > *:nth-child(6) { animation-delay: 175ms; }
+        .optima-stagger > *:nth-child(n+7) { animation-delay: 210ms; }
+
+        /* 5. Expand the Same Element: Spatial modal morphing */
+        @keyframes optimaModalMorph {
+            from {
+                opacity: 0;
+                transform: scale(0.94) translateY(10px);
+                filter: blur(2px);
+            }
+            to {
+                opacity: 1;
+                transform: scale(1) translateY(0);
+                filter: blur(0);
+            }
+        }
+        div.fixed.inset-0 > div.bg-white.rounded-3xl,
+        div.fixed.inset-0 > div.bg-white.rounded-2xl {
+            animation: optimaModalMorph 0.32s var(--ease-organic) both;
+            will-change: transform, opacity, filter;
+        }
+
+        /* 6. Reveal with Masks: Clip-path curtain reveal */
+        @keyframes optimaMaskReveal {
+            from {
+                opacity: 0;
+                clip-path: inset(0 0 100% 0);
+                transform: translateY(8px);
+            }
+            to {
+                opacity: 1;
+                clip-path: inset(0 0 0% 0);
+                transform: translateY(0);
+            }
+        }
+        .optima-mask-reveal {
+            animation: optimaMaskReveal 0.42s var(--ease-organic) both;
+            will-change: clip-path, transform, opacity;
+        }
+
+        /* 7. Crossfade Icons with Blur */
+        .optima-icon-blur-enter {
+            transition: opacity 0.22s var(--ease-organic), transform 0.26s var(--ease-spring), filter 0.22s var(--ease-organic);
+        }
+        .optima-icon-blur-hidden {
+            opacity: 0;
+            transform: scale(0.78);
+            filter: blur(4px);
+            pointer-events: none;
+        }
+        .optima-icon-blur-visible {
+            opacity: 1;
+            transform: scale(1);
+            filter: blur(0);
+        }
+
+        /* 8. Pulse to Confirm: Tactile scale-pulse + subtle ring */
+        @keyframes optimaPulseConfirm {
+            0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.35); }
+            45% { transform: scale(1.045); box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); }
+            100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+        }
+        .is-pulse-confirm {
+            animation: optimaPulseConfirm 0.42s var(--ease-spring);
+        }
+
+        /* 9. Rubber Band Past the Edge: Spring overscroll physics */
+        .optima-spring-scroll {
+            overscroll-behavior-y: contain;
+            transition: transform 0.38s var(--ease-spring);
+            will-change: transform;
+        }
+
         @media (prefers-reduced-motion: reduce) {
-            .reveal-on-scroll, .reveal-fade-only {
+            *, *::before, *::after {
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: 0.01ms !important;
+                scroll-behavior: auto !important;
+            }
+            .reveal-on-scroll, .reveal-fade-only, .optima-mask-reveal, .optima-stagger > * {
                 opacity: 1 !important;
                 transform: none !important;
+                clip-path: none !important;
+                filter: none !important;
                 transition: none !important;
+                animation: none !important;
             }
         }
         /* Tema Pastel Kalem & Lega untuk Semua Datepicker (Flatpickr) */
@@ -275,7 +416,7 @@
         </div>
 
         <!-- Nav -->
-        <nav class="flex-1 overflow-y-auto px-4 py-6 space-y-6">
+        <nav class="flex-1 overflow-y-auto px-4 py-6 space-y-6 optima-spring-scroll">
             <div>
                 <p class="px-3 text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2.5">Utama</p>
                 <div class="space-y-1">
@@ -436,8 +577,13 @@
         <!-- Topbar -->
         <header class="min-h-[76px] py-4 bg-white border-b border-slate-200/70 flex items-center justify-between px-6 sm:px-10 shrink-0">
             <div class="flex items-center gap-3">
-                <button @click="sidebarOpen = true" class="lg:hidden p-2 -ml-2 text-slate-500 hover:text-slate-800 rounded-xl hover:bg-slate-100">
-                    <i data-lucide="menu" class="w-5 h-5"></i>
+                <button @click="sidebarOpen = !sidebarOpen" aria-label="Toggle Menu" class="lg:hidden relative w-11 h-11 -ml-2 flex items-center justify-center text-slate-500 hover:text-slate-800 rounded-xl hover:bg-slate-100 transition-colors cursor-pointer">
+                    <span class="absolute inset-0 flex items-center justify-center optima-icon-blur-enter" :class="sidebarOpen ? 'optima-icon-blur-hidden' : 'optima-icon-blur-visible'">
+                        <i data-lucide="menu" class="w-5 h-5"></i>
+                    </span>
+                    <span class="absolute inset-0 flex items-center justify-center optima-icon-blur-enter" :class="sidebarOpen ? 'optima-icon-blur-visible' : 'optima-icon-blur-hidden'">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </span>
                 </button>
                 <div class="flex items-center gap-2.5 text-xs text-slate-500">
                     <span class="hidden sm:inline hover:text-slate-700 font-medium">OPTIMA 3307</span>
@@ -455,10 +601,10 @@
         </header>
 
         <!-- Content -->
-        <main class="flex-1 overflow-y-auto p-6 sm:p-8 lg:p-10">
-            <div class="max-w-7xl mx-auto space-y-7">
+        <main class="flex-1 overflow-y-auto p-6 sm:p-8 lg:p-10 optima-spring-scroll">
+            <div class="max-w-7xl mx-auto space-y-7 optima-stagger">
                 @if(session('success'))
-                    <div class="flex items-center justify-between px-5 py-3.5 text-xs bg-emerald-50/80 border border-emerald-200 text-emerald-800 rounded-2xl shadow-2xs">
+                    <div class="optima-mask-reveal flex items-center justify-between px-5 py-3.5 text-xs bg-emerald-50/80 border border-emerald-200 text-emerald-800 rounded-2xl shadow-2xs">
                         <div class="flex items-center gap-2.5">
                             <i data-lucide="check-circle" class="w-4 h-4 text-emerald-600 shrink-0"></i>
                             <span class="font-semibold">{{ session('success') }}</span>
@@ -858,15 +1004,46 @@
             targets.forEach(el => observer.observe(el));
         }
 
+        window.optimaPulseConfirm = function (el) {
+            if (!el || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+            el.classList.remove('is-pulse-confirm');
+            void el.offsetWidth;
+            el.classList.add('is-pulse-confirm');
+        };
+
+        function initRubberBandScroll(container) {
+            if (!container || container.dataset.rbBound || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+            container.dataset.rbBound = '1';
+            let rbTimer = null;
+            container.addEventListener('wheel', (e) => {
+                const atTop = container.scrollTop <= 0 && e.deltaY < 0;
+                const atBottom = (container.scrollTop + container.clientHeight >= container.scrollHeight - 1) && e.deltaY > 0;
+                if (!atTop && !atBottom) return;
+                const shift = atTop ? Math.min(10, Math.abs(e.deltaY) * 0.12) : -Math.min(10, Math.abs(e.deltaY) * 0.12);
+                container.style.transform = `translateY(${shift}px)`;
+                clearTimeout(rbTimer);
+                rbTimer = setTimeout(() => {
+                    container.style.transform = 'translateY(0)';
+                }, 130);
+            }, { passive: true });
+        }
+
         document.addEventListener('DOMContentLoaded', () => {
             lucide.createIcons();
             scanPastelDatepickers();
             scanPastelDropdowns();
             initScrollReveals();
+            document.querySelectorAll('.optima-spring-scroll').forEach(initRubberBandScroll);
             const mainScroll = document.querySelector('main');
             if (mainScroll) {
                 mainScroll.addEventListener('scroll', closeActiveOptimaDropdown, { passive: true });
             }
+            document.addEventListener('click', (e) => {
+                const btn = e.target.closest('button, [data-pulse-confirm]');
+                if (btn && (btn.type === 'submit' || btn.hasAttribute('data-pulse-confirm'))) {
+                    window.optimaPulseConfirm(btn);
+                }
+            }, { passive: true });
             const domObs = new MutationObserver((mutations) => {
                 for (const m of mutations) {
                     m.addedNodes.forEach(node => {

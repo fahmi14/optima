@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Desa;
+use App\Models\DokumenDaftarHadir;
 use App\Models\DokumenDispensasi;
 use App\Models\DokumenNotaDinas;
 use App\Models\DokumenPemberitahuanDesa;
@@ -18,6 +19,7 @@ use App\Models\Sls;
 use App\Models\SubKegiatan;
 use App\Models\SubSls;
 use App\Models\User;
+use App\Services\DaftarHadirExportService;
 use App\Services\DispensasiExportService;
 use App\Services\NotaDinasExportService;
 use App\Services\PemberitahuanDesaExportService;
@@ -49,7 +51,8 @@ class SuratController extends Controller
         private readonly NotaDinasExportService $notaDinasExportService,
         private readonly Sp3ExportService $sp3ExportService,
         private readonly PemberitahuanDesaExportService $pemberitahuanDesaExportService,
-        private readonly DispensasiExportService $dispensasiExportService
+        private readonly DispensasiExportService $dispensasiExportService,
+        private readonly DaftarHadirExportService $daftarHadirExportService
     ) {}
 
     public function index(Request $request): View
@@ -1041,9 +1044,13 @@ class SuratController extends Controller
         $pesertaCandidates = User::query()
             ->with(['kecamatan:id,nama', 'masterMitra:id,user_id,alamat_kecamatan'])
             ->orderBy('name')
-            ->get(['id', 'name', 'tipe', 'kecamatan_id'])
+            ->get(['id', 'name', 'nip', 'jabatan', 'golongan', 'tipe', 'role', 'kecamatan_id'])
             ->map(fn (User $u) => [
+                'id' => $u->id,
                 'nama' => $u->name,
+                'nip' => $u->nip ?? '',
+                'jabatan' => $u->jabatan ?? '',
+                'golongan' => $u->golongan ?? '',
                 'kecamatan' => $u->kecamatanAsalNama('Wonosobo'),
                 'tipe' => $u->tipe ?? ($u->role === 'mitra' ? 'mitra' : 'organik'),
             ])
@@ -1070,8 +1077,10 @@ class SuratController extends Controller
                 'periodeKegiatan.pokItem',
                 'periodeKegiatan.subKegiatans.penugasans.user.kecamatan:id,nama',
                 'periodeKegiatan.subKegiatans.penugasans.user.masterMitra:id,user_id,alamat_kecamatan',
-                'penugasans:id,sub_kegiatan_id,wilayah_tugas',
+                'penugasans.user.kecamatan:id,nama',
+                'penugasans.user.masterMitra:id,user_id,alamat_kecamatan',
                 'dokumenNotaDinas',
+                'dokumenDaftarHadir',
             ])
             ->where('master_kegiatans.tahun', $tahun);
 
@@ -1085,7 +1094,7 @@ class SuratController extends Controller
 
         $kepalaUser = User::where('role', 'pimpinan')
             ->orWhere('jabatan', 'like', '%Kepala BPS%')
-            ->first(['id', 'name', 'kecamatan_id']);
+            ->first(['id', 'name', 'nip', 'jabatan', 'kecamatan_id']);
 
         return DataTables::eloquent($query)
             ->orderColumn('nama_kegiatan', 'master_kegiatans.nama $1, periode_kegiatans.nama_periode $1, sub_kegiatans.id asc')
@@ -1227,7 +1236,74 @@ class SuratController extends Controller
                     'delete_url' => $nd ? route('administrasi.pendukung.nota-dinas.destroy', $nd) : null,
                 ];
             })
-            ->only(['id', 'nama_kegiatan', 'nama_tahapan', 'periode_label', 'fasih_info', 'nota_dinas_info'])
+            ->addColumn('daftar_hadir_info', function (SubKegiatan $s) use ($kepalaUser) {
+                $dh = $s->dokumenDaftarHadir;
+                $periode = $s->periodeKegiatan;
+                $master = $periode?->masterKegiatan;
+                $defaultKegiatan = trim(implode(' ', array_filter([
+                    trim((string) ($master?->nama_lengkap ?: $master?->nama ?: '')),
+                    trim((string) ($periode?->nama_periode ?? '')),
+                ])));
+
+                $sourceTasks = $s->penugasans->isNotEmpty()
+                    ? $s->penugasans
+                    : ($periode?->subKegiatans?->flatMap->penugasans ?? collect());
+
+                $seen = [];
+                $autoRows = [];
+                foreach ($sourceTasks as $t) {
+                    $u = $t->user;
+                    if (!$u || isset($seen[$u->id])) {
+                        continue;
+                    }
+                    $seen[$u->id] = true;
+                    $tipe = $u->tipe ?? ($u->role === 'mitra' ? 'mitra' : 'organik');
+                    $roleKeg = $t->role_di_kegiatan ?: ($s->kategori_sbml === 'pengawasan' ? 'PML' : 'PPL');
+                    $jabatan = trim((string) ($u->jabatan ?: ($tipe === 'organik' ? 'Pegawai Organik' : $roleKeg)));
+                    $asal = $u->kecamatanAsalNama('Wonosobo');
+                    $autoRows[] = [
+                        'user_id' => $u->id,
+                        'nama' => $u->name,
+                        'tipe' => $tipe,
+                        'jabatan' => $jabatan,
+                        'role_di_kegiatan' => $roleKeg,
+                        'golongan' => $u->golongan ?? '',
+                        'asal' => $asal,
+                        'custom' => [
+                            'jabatan' => $tipe === 'organik' ? $jabatan : $roleKeg,
+                            'asal' => $asal,
+                        ],
+                    ];
+                }
+                usort($autoRows, fn ($a, $b) => strcmp((string) $a['nama'], (string) $b['nama']));
+
+                $defaultCols = [['key' => 'jabatan', 'label' => 'JABATAN']];
+                $savedCols = is_array($dh?->columns_json) && !empty($dh->columns_json) ? $dh->columns_json : $defaultCols;
+                $savedRows = is_array($dh?->rows_json) && !empty($dh->rows_json) ? $dh->rows_json : $autoRows;
+
+                return [
+                    'exists' => (bool) $dh,
+                    'id' => $dh?->id,
+                    'sub_kegiatan_id' => $s->id,
+                    'kegiatan_label' => $defaultKegiatan,
+                    'tanggal' => $dh?->tanggal?->format('Y-m-d') ?? ($s->tgl_mulai_tahapan?->format('Y-m-d') ?? now()->format('Y-m-d')),
+                    'tempat' => $dh?->tempat ?? 'BPS Kabupaten Wonosobo',
+                    'pukul' => $dh?->pukul ?? '08.30 - selesai',
+                    'acara' => $dh?->acara ?? trim("{$s->nama} {$defaultKegiatan}"),
+                    'columns' => $savedCols,
+                    'organik_jabatan_source' => $dh?->organik_jabatan_source ?? 'jabatan',
+                    'mitra_jabatan_source' => $dh?->mitra_jabatan_source ?? 'role',
+                    'rows' => $savedRows,
+                    'auto_rows' => $autoRows,
+                    'ttd_jabatan' => $dh?->ttd_jabatan ?? "Kepala Badan Pusat Statistik\nKabupaten Wonosobo",
+                    'ttd_nama' => $dh?->ttd_nama ?? ($kepalaUser?->name ?? ''),
+                    'ttd_nip' => $dh?->ttd_nip ?? ($kepalaUser?->nip ?? ''),
+                    'excel_url' => $dh ? route('administrasi.pendukung.daftar-hadir.excel', $dh) : null,
+                    'pdf_url' => $dh ? route('administrasi.pendukung.daftar-hadir.pdf', $dh) : null,
+                    'delete_url' => $dh ? route('administrasi.pendukung.daftar-hadir.destroy', $dh) : null,
+                ];
+            })
+            ->only(['id', 'nama_kegiatan', 'nama_tahapan', 'periode_label', 'fasih_info', 'nota_dinas_info', 'daftar_hadir_info'])
             ->toJson();
     }
 
@@ -1816,5 +1892,99 @@ class SuratController extends Controller
     {
         $dokumenNotaDinas->delete();
         return response()->json(['ok' => true, 'message' => 'Dokumen Nota Dinas berhasil dihapus.']);
+    }
+
+    public function saveDaftarHadir(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'sub_kegiatan_id' => ['required', 'exists:sub_kegiatans,id'],
+            'tanggal' => ['required', 'date'],
+            'tempat' => ['required', 'string', 'max:255'],
+            'pukul' => ['required', 'string', 'max:100'],
+            'acara' => ['required', 'string', 'max:1000'],
+            'organik_jabatan_source' => ['required', 'in:jabatan,role,golongan,organik'],
+            'mitra_jabatan_source' => ['required', 'in:role,mitra,jabatan'],
+            'columns_json' => ['required', 'string'],
+            'rows_json' => ['required', 'string'],
+            'ttd_jabatan' => ['required', 'string', 'max:255'],
+            'ttd_nama' => ['required', 'string', 'max:255'],
+            'ttd_nip' => ['nullable', 'string', 'max:50'],
+        ]);
+
+        $columns = json_decode($data['columns_json'], true);
+        if (!is_array($columns) || empty($columns)) {
+            $columns = [['key' => 'jabatan', 'label' => 'JABATAN']];
+        }
+        $cleanColumns = collect($columns)->map(function ($c, $idx) {
+            $label = trim((string) ($c['label'] ?? 'KETERANGAN'));
+            $key = trim((string) ($c['key'] ?? ''));
+            if ($key === '') {
+                $key = 'col_' . ($idx + 1);
+            }
+            return ['key' => $key, 'label' => $label ?: 'KETERANGAN'];
+        })->values()->all();
+
+        $rows = json_decode($data['rows_json'], true);
+        $cleanRows = is_array($rows) ? array_values($rows) : [];
+
+        DokumenDaftarHadir::updateOrCreate(
+            ['sub_kegiatan_id' => $data['sub_kegiatan_id']],
+            [
+                'tanggal' => $data['tanggal'],
+                'tempat' => trim($data['tempat']),
+                'pukul' => trim($data['pukul']),
+                'acara' => trim($data['acara']),
+                'columns_json' => $cleanColumns,
+                'organik_jabatan_source' => $data['organik_jabatan_source'],
+                'mitra_jabatan_source' => $data['mitra_jabatan_source'],
+                'rows_json' => $cleanRows,
+                'ttd_jabatan' => trim($data['ttd_jabatan']),
+                'ttd_nama' => trim($data['ttd_nama']),
+                'ttd_nip' => trim((string) ($data['ttd_nip'] ?? '')),
+                'created_by' => Auth::id(),
+            ]
+        );
+
+        return back()->with('success', 'Daftar Hadir berhasil disimpan.');
+    }
+
+    public function exportDaftarHadirExcel(DokumenDaftarHadir $dokumenDaftarHadir): StreamedResponse
+    {
+        return $this->daftarHadirExportService->downloadExcel($dokumenDaftarHadir);
+    }
+
+    public function exportDaftarHadirPdf(DokumenDaftarHadir $dokumenDaftarHadir): Response
+    {
+        $payload = $this->daftarHadirExportService->buildPayload($dokumenDaftarHadir);
+        $html = view('administrasi.pendukung.daftar_hadir_print', [
+            'doc' => $dokumenDaftarHadir,
+            'vars' => $payload['vars'],
+            'columns' => $payload['columns'],
+            'rows' => $payload['rows'],
+        ])->render();
+
+        $options = new Options();
+        $options->set('isHtml5ParserEnabled', true);
+        $options->set('isRemoteEnabled', true);
+        $options->set('defaultFont', 'Arial');
+
+        $dompdf = new Dompdf($options);
+        $dompdf->loadHtml($html, 'UTF-8');
+        $dompdf->setPaper('A4', 'portrait');
+        $dompdf->render();
+
+        $safeName = preg_replace('/[^a-zA-Z0-9_-]+/', '_', $dokumenDaftarHadir->subKegiatan?->nama ?: 'Daftar_Hadir');
+        $filename = "Daftar_Hadir_{$safeName}.pdf";
+
+        return response($dompdf->output(), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => "inline; filename=\"{$filename}\"",
+        ]);
+    }
+
+    public function destroyDaftarHadir(DokumenDaftarHadir $dokumenDaftarHadir): JsonResponse
+    {
+        $dokumenDaftarHadir->delete();
+        return response()->json(['ok' => true, 'message' => 'Daftar Hadir berhasil dihapus.']);
     }
 }

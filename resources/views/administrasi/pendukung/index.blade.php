@@ -118,7 +118,7 @@
 @endpush
 
 @section('content')
-<div x-data="pendukungPage()" @open-nd-modal.window="openNdModal($event.detail)" class="max-w-full mx-auto space-y-5">
+<div x-data="pendukungPage()" @open-nd-modal.window="openNdModal($event.detail)" @open-dh-modal.window="openDhModal($event.detail)" class="max-w-full mx-auto space-y-5">
     {{-- Header --}}
     <div class="reveal-on-scroll bg-white rounded-3xl border border-slate-200/80 shadow-2xs p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div class="flex items-start sm:items-center gap-3.5">
@@ -375,6 +375,213 @@
         </div>
         </template>
     </div>
+
+    <!-- MODAL DAFTAR HADIR (EXCEL & PDF) -->
+    <div x-show="dhModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4 sm:p-6">
+        <template x-if="dhModal">
+            <div class="bg-white rounded-3xl max-w-4xl w-full p-6 sm:p-7 space-y-5 shadow-2xl border border-slate-100 max-h-[92vh] overflow-y-auto">
+                <div class="flex items-start justify-between gap-3 pb-3 border-b border-slate-100">
+                    <div>
+                        <span class="inline-block px-3 py-1 text-[10px] font-bold rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-100">Daftar Hadir Kegiatan</span>
+                        <h3 class="text-lg font-bold text-slate-800 tracking-tight mt-1" x-text="dhModal.kegiatan_label || 'Daftar Hadir'"></h3>
+                    </div>
+                    <button type="button" @click="dhModal = null" class="text-slate-400 hover:text-slate-600 p-2 rounded-xl hover:bg-slate-100 cursor-pointer">✕</button>
+                </div>
+
+                <form method="POST" action="{{ route('administrasi.pendukung.daftar-hadir.save') }}" class="space-y-4 text-xs">
+                    @csrf
+                    <input type="hidden" name="sub_kegiatan_id" :value="dhModal.sub_kegiatan_id">
+                    <input type="hidden" name="columns_json" :value="JSON.stringify(dhModal.columns || [])">
+                    <input type="hidden" name="rows_json" :value="JSON.stringify(dhModal.rows || [])">
+
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div>
+                            <label class="block font-semibold text-slate-700 mb-1">Tanggal (Hari menyesuaikan)</label>
+                            <input type="date" name="tanggal" x-model="dhModal.tanggal" required class="w-full border border-slate-200 rounded-xl px-3 py-2 bg-white">
+                        </div>
+                        <div>
+                            <label class="block font-semibold text-slate-700 mb-1">Pukul</label>
+                            <input type="text" name="pukul" x-model="dhModal.pukul" required placeholder="08.30 - selesai" class="w-full border border-slate-200 rounded-xl px-3 py-2 bg-white">
+                        </div>
+                        <div>
+                            <label class="block font-semibold text-slate-700 mb-1">Tempat</label>
+                            <input type="text" name="tempat" x-model="dhModal.tempat" required class="w-full border border-slate-200 rounded-xl px-3 py-2 bg-white">
+                            <div class="flex flex-wrap gap-1 mt-1">
+                                <button type="button" @click="dhModal.tempat = 'BPS Kabupaten Wonosobo'" class="px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-[10px] font-semibold cursor-pointer">Kantor BPS</button>
+                                <button type="button" @click="dhModal.tempat = 'Aula BPS Kabupaten Wonosobo'" class="px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-[10px] font-semibold cursor-pointer">Aula</button>
+                                <button type="button" @click="dhModal.tempat = 'Ruang Kepala'" class="px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-[10px] font-semibold cursor-pointer">R. Kepala</button>
+                                <button type="button" @click="dhModal.tempat = 'Ruang PST'" class="px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-[10px] font-semibold cursor-pointer">R. PST</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Acara</label>
+                        <input type="text" name="acara" x-model="dhModal.acara" required class="w-full border border-slate-200 rounded-xl px-3 py-2 bg-white font-semibold">
+                    </div>
+
+                    {{-- Pengaturan Kolom Custom & Otomatisasi Jabatan / Asal --}}
+                    <div class="p-3.5 rounded-2xl bg-slate-50/80 border border-slate-200/80 space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="font-bold text-slate-700">Pengaturan Kolom Setelah NAMA &amp; Sumber Otomatis</span>
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <button type="button" @click="addDhColumn('JABATAN', 'jabatan')" class="px-2 py-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-[11px] font-semibold cursor-pointer">+ Jabatan</button>
+                                <button type="button" @click="addDhColumn('ASAL', 'asal')" class="px-2 py-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-[11px] font-semibold cursor-pointer">+ Asal</button>
+                                <button type="button" @click="addDhColumn('INSTANSI', 'instansi')" class="px-2 py-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-[11px] font-semibold cursor-pointer">+ Instansi</button>
+                            </div>
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-2">
+                            <template x-for="(col, cIdx) in dhModal.columns" :key="col.key + '-' + cIdx">
+                                <div class="inline-flex items-center gap-1 bg-white border border-slate-200 rounded-xl px-2.5 py-1">
+                                    <input type="text" x-model="col.label" class="w-24 text-[11px] font-bold uppercase text-slate-700 focus:outline-none">
+                                    <button type="button" x-show="dhModal.columns.length > 1" @click="removeDhColumn(cIdx)" class="text-rose-500 font-bold cursor-pointer">&times;</button>
+                                </div>
+                            </template>
+                            <div class="inline-flex items-center gap-1">
+                                <input type="text" x-model="dhNewColLabel" placeholder="Kolom custom..." class="w-28 border border-slate-200 rounded-xl px-2.5 py-1 bg-white text-[11px]">
+                                <button type="button" @click="if(dhNewColLabel.trim()){ addDhColumn(dhNewColLabel.trim().toUpperCase(), null); dhNewColLabel=''; }" class="px-2.5 py-1 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200 font-bold text-[11px] cursor-pointer">+ Tambah</button>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
+                            <div>
+                                <label class="block text-[10px] font-bold text-slate-500 mb-1">Jabatan Organik (Otomatis)</label>
+                                <select name="organik_jabatan_source" x-model="dhModal.organik_jabatan_source" @change="applyDhAutoColumns()" class="w-full border border-slate-200 rounded-xl px-2.5 py-1.5 bg-white">
+                                    <option value="jabatan">Kolom Jabatan (Master Pegawai)</option>
+                                    <option value="role">Peran di Kegiatan</option>
+                                    <option value="golongan">Golongan</option>
+                                    <option value="organik">Teks: Pegawai Organik</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-bold text-slate-500 mb-1">Jabatan Mitra (Otomatis)</label>
+                                <select name="mitra_jabatan_source" x-model="dhModal.mitra_jabatan_source" @change="applyDhAutoColumns()" class="w-full border border-slate-200 rounded-xl px-2.5 py-1.5 bg-white">
+                                    <option value="role">Peran di Kegiatan (PPL / PML)</option>
+                                    <option value="mitra">Teks: Mitra Statistik</option>
+                                    <option value="jabatan">Kolom Jabatan</option>
+                                </select>
+                            </div>
+                            <div class="flex items-end">
+                                <button type="button" @click="applyDhAutoColumns()" class="w-full px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold cursor-pointer">Terapkan Otomatis ke Baris</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    {{-- Tambah Peserta (Autocomplete) & Tabel Peserta --}}
+                    <div class="space-y-2.5">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <label class="font-bold text-slate-700">Daftar Peserta (<span x-text="(dhModal.rows || []).length"></span> orang)</label>
+                            <button type="button" @click="syncDhAutoRows()" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold cursor-pointer">Sync Ulang Petugas Teralokasi</button>
+                        </div>
+
+                        <div class="relative flex gap-2">
+                            <div class="relative flex-1">
+                                <input type="text" x-model="dhSearchNama"
+                                    @focus="dhShowNamaList = true"
+                                    @input="dhShowNamaList = true"
+                                    @click.away="dhShowNamaList = false"
+                                    placeholder="Ketik nama pegawai/mitra untuk ditambahkan (autocomplete)..."
+                                    autocomplete="off"
+                                    class="w-full border border-slate-200 rounded-xl px-3 py-2 bg-white">
+                                <div x-show="dhShowNamaList && filterPesertaCandidates(dhSearchNama).length > 0" x-cloak
+                                    class="absolute left-0 right-0 top-full mt-1 z-50 bg-white border border-slate-200 rounded-xl shadow-lg max-h-48 overflow-y-auto divide-y divide-slate-100">
+                                    <template x-for="(cand, cIdx) in filterPesertaCandidates(dhSearchNama)" :key="'dh-cand-' + cIdx">
+                                        <button type="button" @mousedown.prevent="addDhPesertaFromCand(cand)"
+                                            class="w-full text-left px-3 py-2 hover:bg-emerald-50 flex items-center justify-between gap-2 cursor-pointer">
+                                            <div>
+                                                <span class="font-semibold text-slate-800" x-text="cand.nama"></span>
+                                                <span class="text-[10px] text-slate-500 ml-1" x-text="cand.jabatan || (cand.tipe === 'mitra' ? 'Mitra' : 'Organik')"></span>
+                                            </div>
+                                            <span class="text-[10px] text-slate-400 shrink-0" x-text="cand.kecamatan"></span>
+                                        </button>
+                                    </template>
+                                </div>
+                            </div>
+                            <button type="button" @click="addDhPesertaManual()" class="px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-bold whitespace-nowrap cursor-pointer">+ Tambah Manual</button>
+                        </div>
+
+                        <div class="border border-slate-200 rounded-2xl overflow-x-auto max-h-64 overflow-y-auto">
+                            <table class="w-full text-left border-collapse">
+                                <thead class="bg-slate-50 text-slate-600 border-b border-slate-200 sticky top-0 z-10">
+                                    <tr>
+                                        <th class="p-2 w-10 text-center">No</th>
+                                        <th class="p-2">Nama</th>
+                                        <template x-for="col in dhModal.columns" :key="'th-' + col.key">
+                                            <th class="p-2" x-text="col.label"></th>
+                                        </template>
+                                        <th class="p-2 w-10"></th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100">
+                                    <template x-for="(row, rIdx) in dhModal.rows" :key="'dh-row-' + rIdx">
+                                        <tr>
+                                            <td class="p-2 text-center font-bold text-slate-400" x-text="rIdx + 1"></td>
+                                            <td class="p-1.5"><input type="text" x-model="row.nama" class="w-full border border-slate-200 rounded-lg px-2 py-1 bg-white"></td>
+                                            <template x-for="col in dhModal.columns" :key="'td-' + rIdx + '-' + col.key">
+                                                <td class="p-1.5"><input type="text" x-model="row.custom[col.key]" class="w-full border border-slate-200 rounded-lg px-2 py-1 bg-white"></td>
+                                            </template>
+                                            <td class="p-1.5 text-center"><button type="button" @click="dhModal.rows.splice(rIdx, 1)" class="text-rose-500 font-bold cursor-pointer">&times;</button></td>
+                                        </tr>
+                                    </template>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    {{-- Penandatangan (TTD Bawah) dengan Autocomplete --}}
+                    <div class="p-3.5 rounded-2xl bg-slate-50/80 border border-slate-200/80 space-y-3">
+                        <label class="block font-bold text-slate-700">Penandatangan (Bagian Bawah Kanan)</label>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <div>
+                                <label class="block font-semibold text-slate-600 mb-1">Jabatan Penandatangan</label>
+                                <textarea name="ttd_jabatan" x-model="dhModal.ttd_jabatan" rows="2" required class="w-full border border-slate-200 rounded-xl px-3 py-1.5 bg-white"></textarea>
+                            </div>
+                            <div class="relative">
+                                <label class="block font-semibold text-slate-600 mb-1">Nama Penandatangan (Autocomplete)</label>
+                                <input type="text" name="ttd_nama" x-model="dhModal.ttd_nama"
+                                    @focus="dhShowTtdList = true"
+                                    @input="dhShowTtdList = true"
+                                    @click.away="dhShowTtdList = false"
+                                    required autocomplete="off"
+                                    placeholder="Ketik nama Kepala BPS / Ketua Tim..."
+                                    class="w-full border border-slate-200 rounded-xl px-3 py-2 bg-white font-semibold">
+                                <div x-show="dhShowTtdList && filterDhTtdCandidates(dhModal.ttd_nama).length > 0" x-cloak
+                                    class="absolute left-0 right-0 top-full mt-1 z-50 bg-white border border-slate-200 rounded-xl shadow-lg max-h-44 overflow-y-auto divide-y divide-slate-100">
+                                    <template x-for="(cand, cIdx) in filterDhTtdCandidates(dhModal.ttd_nama)" :key="'ttd-' + cIdx">
+                                        <button type="button" @mousedown.prevent="selectDhTtdCandidate(cand)"
+                                            class="w-full text-left px-3 py-1.5 hover:bg-indigo-50 cursor-pointer">
+                                            <div class="font-semibold text-slate-800" x-text="cand.nama"></div>
+                                            <div class="text-[10px] text-slate-500" x-text="(cand.jabatan || 'Organik') + (cand.nip ? ' • NIP ' + cand.nip : '')"></div>
+                                        </button>
+                                    </template>
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block font-semibold text-slate-600 mb-1">NIP Penandatangan</label>
+                                <input type="text" name="ttd_nip" x-model="dhModal.ttd_nip" placeholder="Opsional" class="w-full border border-slate-200 rounded-xl px-3 py-2 bg-white font-mono">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="pt-3 flex flex-wrap items-center justify-between gap-2.5 border-t border-slate-100">
+                        <div class="flex items-center gap-2">
+                            <template x-if="dhModal.exists && dhModal.excel_url">
+                                <div class="flex items-center gap-2">
+                                    <a :href="dhModal.excel_url" class="px-3 py-2 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 font-bold">Export Excel (.xlsx)</a>
+                                    <a :href="dhModal.pdf_url" target="_blank" class="px-3 py-2 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 font-bold">Preview PDF</a>
+                                </div>
+                            </template>
+                        </div>
+                        <div class="flex items-center gap-2.5">
+                            <button type="button" @click="dhModal = null" class="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-600 font-semibold cursor-pointer">Batal</button>
+                            <button type="submit" class="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-semibold cursor-pointer">Simpan Daftar Hadir</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </template>
+    </div>
 </div>
 @endsection
 
@@ -391,6 +598,11 @@ window.pendukungPage = function () {
         pokLoading: false,
         pesertaCandidates: @json($pesertaCandidates ?? []),
         activePesertaIdx: null,
+        dhModal: null,
+        dhSearchNama: '',
+        dhShowNamaList: false,
+        dhShowTtdList: false,
+        dhNewColLabel: '',
 
         openNdModal(info) {
             this.ndModal = JSON.parse(JSON.stringify(info));
@@ -471,6 +683,138 @@ window.pendukungPage = function () {
                 (item.akun_kode || '-') + ' : ' + (item.akun_nama || '-')
             ].join('\n');
             this.showPokPicker = false;
+        },
+
+        openDhModal(info) {
+            this.dhModal = JSON.parse(JSON.stringify(info));
+            this.dhSearchNama = '';
+            this.dhShowNamaList = false;
+            this.dhShowTtdList = false;
+            this.dhNewColLabel = '';
+            if (!Array.isArray(this.dhModal.columns) || this.dhModal.columns.length === 0) {
+                this.dhModal.columns = [{ key: 'jabatan', label: 'JABATAN' }];
+            }
+            (this.dhModal.rows || []).forEach(r => {
+                if (!r.custom || typeof r.custom !== 'object') r.custom = {};
+            });
+            this.$nextTick(() => {
+                document.querySelectorAll('.flatpickr-input, input[type="date"]').forEach((el) => {
+                    if (el._flatpickr && el.tagName === 'INPUT' && !el.classList.contains('optima-date-alt')) {
+                        el._flatpickr.setDate(el.value || null, false);
+                    }
+                });
+            });
+        },
+
+        resolveRowAutoJabatan(row) {
+            const orgSrc = this.dhModal?.organik_jabatan_source || 'jabatan';
+            const mitSrc = this.dhModal?.mitra_jabatan_source || 'role';
+            if ((row.tipe || 'organik') === 'mitra') {
+                if (mitSrc === 'mitra') return 'Mitra Statistik';
+                if (mitSrc === 'jabatan') return row.jabatan || row.role_di_kegiatan || 'Mitra';
+                return row.role_di_kegiatan || 'PPL';
+            }
+            if (orgSrc === 'role') return row.role_di_kegiatan || row.jabatan || 'Organik';
+            if (orgSrc === 'golongan') return row.golongan || row.jabatan || '-';
+            if (orgSrc === 'organik') return 'Pegawai Organik';
+            return row.jabatan || row.role_di_kegiatan || 'Pegawai Organik';
+        },
+
+        applyDhAutoColumns() {
+            if (!this.dhModal) return;
+            (this.dhModal.rows || []).forEach(r => {
+                if (!r.custom) r.custom = {};
+                r.custom.jabatan = this.resolveRowAutoJabatan(r);
+                if (r.asal && !r.custom.asal) {
+                    r.custom.asal = r.asal;
+                }
+            });
+        },
+
+        addDhColumn(label, presetKey = null) {
+            if (!this.dhModal) return;
+            const key = presetKey || label.toLowerCase().replace(/[^a-z0-9]+/g, '_');
+            if ((this.dhModal.columns || []).some(c => c.key === key)) return;
+            this.dhModal.columns.push({ key, label });
+            (this.dhModal.rows || []).forEach(r => {
+                if (!r.custom) r.custom = {};
+                if (r.custom[key] === undefined) {
+                    if (key === 'jabatan') r.custom[key] = this.resolveRowAutoJabatan(r);
+                    else if (key === 'asal') r.custom[key] = r.asal || 'Wonosobo';
+                    else if (key === 'instansi') r.custom[key] = (r.tipe === 'mitra') ? 'Mitra BPS' : 'BPS Kabupaten Wonosobo';
+                    else r.custom[key] = '';
+                }
+            });
+        },
+
+        removeDhColumn(idx) {
+            if (!this.dhModal || this.dhModal.columns.length <= 1) return;
+            this.dhModal.columns.splice(idx, 1);
+        },
+
+        addDhPesertaFromCand(cand) {
+            if (!this.dhModal) return;
+            const row = {
+                user_id: cand.id || null,
+                nama: cand.nama,
+                tipe: cand.tipe || 'organik',
+                jabatan: cand.jabatan || '',
+                role_di_kegiatan: cand.tipe === 'mitra' ? 'Petugas' : (cand.jabatan || 'Organik'),
+                golongan: cand.golongan || '',
+                asal: cand.kecamatan || 'Wonosobo',
+                custom: {},
+            };
+            (this.dhModal.columns || []).forEach(col => {
+                if (col.key === 'jabatan') row.custom.jabatan = this.resolveRowAutoJabatan(row);
+                else if (col.key === 'asal') row.custom.asal = row.asal;
+                else if (col.key === 'instansi') row.custom.instansi = row.tipe === 'mitra' ? 'Mitra BPS' : 'BPS Kabupaten Wonosobo';
+                else row.custom[col.key] = '';
+            });
+            this.dhModal.rows.push(row);
+            this.dhSearchNama = '';
+            this.dhShowNamaList = false;
+        },
+
+        addDhPesertaManual() {
+            if (!this.dhModal) return;
+            const nama = String(this.dhSearchNama || '').trim();
+            const custom = {};
+            (this.dhModal.columns || []).forEach(col => { custom[col.key] = ''; });
+            this.dhModal.rows.push({
+                user_id: null,
+                nama: nama || '',
+                tipe: 'organik',
+                jabatan: '',
+                role_di_kegiatan: '',
+                golongan: '',
+                asal: '',
+                custom,
+            });
+            this.dhSearchNama = '';
+            this.dhShowNamaList = false;
+        },
+
+        syncDhAutoRows() {
+            if (!this.dhModal) return;
+            this.dhModal.rows = JSON.parse(JSON.stringify(this.dhModal.auto_rows || []));
+            this.applyDhAutoColumns();
+        },
+
+        filterDhTtdCandidates(query) {
+            const q = String(query || '').trim().toLowerCase();
+            const organik = this.pesertaCandidates.filter(c => c.tipe !== 'mitra');
+            if (!q) return organik.slice(0, 12);
+            return organik.filter(c => String(c.nama || '').toLowerCase().includes(q)).slice(0, 12);
+        },
+
+        selectDhTtdCandidate(cand) {
+            if (!this.dhModal) return;
+            this.dhModal.ttd_nama = cand.nama;
+            this.dhModal.ttd_nip = cand.nip || '';
+            if (cand.jabatan) {
+                this.dhModal.ttd_jabatan = cand.jabatan;
+            }
+            this.dhShowTtdList = false;
         }
     };
 };
@@ -479,6 +823,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const loadingBadge = `<span class="inline-flex items-center justify-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-semibold bg-slate-100/90 text-slate-500 border border-slate-200/70 whitespace-nowrap" title="Fitur sedang disiapkan"><svg class="w-3 h-3 animate-spin text-slate-400" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path></svg><span>Segera</span></span>`;
 
     const ndMap = new Map();
+    const dhMap = new Map();
 
     const pendukungTable = $('#tbl-administrasi-pendukung').DataTable({
         processing: true,
@@ -562,7 +907,40 @@ document.addEventListener('DOMContentLoaded', function () {
                     </button>`;
                 }
             },
-            { data: null, orderable: false, searchable: false, className: 'py-3.5 px-3 text-center', render: () => loadingBadge },
+            {
+                data: 'daftar_hadir_info',
+                orderable: false,
+                searchable: false,
+                className: 'py-3.5 px-3 text-center',
+                render: (dh) => {
+                    dhMap.set(Number(dh.sub_kegiatan_id), dh);
+                    if (dh.exists) {
+                        return `<div class="optima-doc-pill">
+                            <span class="optima-doc-badge bg-emerald-100 text-emerald-700" title="Daftar Hadir sudah dibuat — arahkan kursor untuk aksi">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                            </span>
+                            <div class="optima-doc-actions">
+                                <button type="button" data-dh-sub="${dh.sub_kegiatan_id}" title="Edit Daftar Hadir" class="btn-open-dh inline-flex items-center justify-center w-6 h-6 rounded-full bg-slate-100 text-slate-700 hover:bg-slate-200 transition cursor-pointer">
+                                    <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path stroke-linecap="round" stroke-linejoin="round" d="M18.5 2.5a2.121 2.121 0 113 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                                </button>
+                                <a href="${dh.excel_url}" title="Download Daftar Hadir (Excel / XLSX)" class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition">
+                                    <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><path stroke-linecap="round" stroke-linejoin="round" d="M9 13l6 4m0-4l-6 4"/></svg>
+                                </a>
+                                <a href="${dh.pdf_url}" target="_blank" title="Preview / Download Daftar Hadir (PDF)" class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-rose-50 text-rose-700 hover:bg-rose-100 transition">
+                                    <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 9V2h12v7"/><path stroke-linecap="round" stroke-linejoin="round" d="M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+                                </a>
+                                ${dh.delete_url ? `<button type="button" data-delete-url="${dh.delete_url}" data-delete-label="Daftar Hadir" title="Hapus Daftar Hadir" class="btn-delete-doc inline-flex items-center justify-center w-6 h-6 rounded-full bg-rose-50 text-rose-600 hover:bg-rose-100 transition cursor-pointer">
+                                    <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 6h18M8 6V4h8v2m-9 0l1 14h8l1-14"/></svg>
+                                </button>` : ''}
+                            </div>
+                        </div>`;
+                    }
+                    return `<button type="button" data-dh-sub="${dh.sub_kegiatan_id}" title="Tambah Baru Daftar Hadir" class="btn-open-dh optima-add-pill bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200/80 text-[11px] font-semibold cursor-pointer">
+                        <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14M5 12h14"/></svg>
+                        <span class="optima-add-label">Tambah Baru</span>
+                    </button>`;
+                }
+            },
         ],
         language: {
             processing: 'Memuat daftar dokumen pendukung...',
@@ -596,6 +974,14 @@ document.addEventListener('DOMContentLoaded', function () {
         const info = ndMap.get(id);
         if (info) {
             window.dispatchEvent(new CustomEvent('open-nd-modal', { detail: info }));
+        }
+    });
+
+    $('#tbl-administrasi-pendukung').on('click', '.btn-open-dh', function () {
+        const id = Number($(this).data('dh-sub'));
+        const info = dhMap.get(id);
+        if (info) {
+            window.dispatchEvent(new CustomEvent('open-dh-modal', { detail: info }));
         }
     });
 

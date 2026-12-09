@@ -252,6 +252,10 @@ Route::middleware('auth')->group(function () {
         Route::get('/pendukung/nota-dinas/{dokumenNotaDinas}/word', [SuratController::class, 'exportNotaDinasWord'])->name('pendukung.nota-dinas.word');
         Route::get('/pendukung/nota-dinas/{dokumenNotaDinas}/pdf', [SuratController::class, 'exportNotaDinasPdf'])->name('pendukung.nota-dinas.pdf');
         Route::delete('/pendukung/nota-dinas/{dokumenNotaDinas}', [SuratController::class, 'destroyNotaDinas'])->name('pendukung.nota-dinas.destroy');
+        Route::post('/pendukung/daftar-hadir', [SuratController::class, 'saveDaftarHadir'])->name('pendukung.daftar-hadir.save');
+        Route::get('/pendukung/daftar-hadir/{dokumenDaftarHadir}/excel', [SuratController::class, 'exportDaftarHadirExcel'])->name('pendukung.daftar-hadir.excel');
+        Route::get('/pendukung/daftar-hadir/{dokumenDaftarHadir}/pdf', [SuratController::class, 'exportDaftarHadirPdf'])->name('pendukung.daftar-hadir.pdf');
+        Route::delete('/pendukung/daftar-hadir/{dokumenDaftarHadir}', [SuratController::class, 'destroyDaftarHadir'])->name('pendukung.daftar-hadir.destroy');
 
         // POK (Petunjuk Operasional Kegiatan)
         Route::get('/pok', [PokController::class, 'index'])->name('pok.index');

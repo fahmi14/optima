@@ -804,7 +804,9 @@
                     <template x-if="dispModal.share_url">
                         <div class="flex items-center gap-2 pt-1">
                             <input type="text" :value="dispModal.share_url" readonly class="flex-1 border border-emerald-200 rounded-xl px-3 py-2 bg-white text-slate-700 font-mono text-[11px]">
-                            <button type="button" @click="copyDispShareLink()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold cursor-pointer whitespace-nowrap" x-text="dispCopied ? 'Tersalin!' : 'Copy Link'"></button>
+                            <button type="button" data-pulse-confirm @click="copyDispShareLink()" class="px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200/80 font-bold cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 transition-all">
+                                <span class="optima-icon-blur-enter" x-text="dispCopied ? '✓ Tersalin!' : 'Copy Link'"></span>
+                            </button>
                             <a :href="dispModal.share_url" target="_blank" class="px-3 py-2 rounded-xl bg-white border border-emerald-200 text-emerald-700 hover:bg-emerald-100 font-bold whitespace-nowrap">Buka</a>
                         </div>
                     </template>

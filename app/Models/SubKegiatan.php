@@ -79,4 +79,9 @@ class SubKegiatan extends Model
     {
         return $this->hasOne(DokumenDispensasi::class, 'sub_kegiatan_id');
     }
+
+    public function dokumenDaftarHadir(): HasOne
+    {
+        return $this->hasOne(DokumenDaftarHadir::class, 'sub_kegiatan_id');
+    }
 }
