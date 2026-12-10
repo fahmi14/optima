@@ -79,49 +79,122 @@
                     'deskripsi' => $master->deskripsi,
                 ];
 
-                // Kelompokkan Serapan Honor berdasarkan sumber POK (pok_item_id), bisa > 1 jika beda sumber POK
-                $honorGroups = $master->periodes
-                    ->groupBy(fn ($p) => $p->pok_item_id ? 'pok_' . $p->pok_item_id : 'manual')
-                    ->map(function ($group) use ($periodeStats) {
-                        $first = $group->first();
-                        $pok = $first?->pokItem;
-                        $terpakai = (float) $group->sum(fn ($p) => (float) ($periodeStats[$p->id]['total_honor'] ?? 0));
-                        $pagu = $pok ? (float) ($pok->jumlah ?: $group->max('pagu_honor')) : (float) $group->sum('pagu_honor');
-                        $persen = $pagu > 0 ? round(($terpakai / $pagu) * 100, 1) : ($terpakai > 0 ? 100 : 0);
-                        return [
-                            'label' => $pok ? $pok->uraian : 'Honor (Manual / Non-POK)',
-                            'sublabel' => $pok ? trim(($pok->akun_kode ?: '') . ($pok->ro_kode ? ' • ' . $pok->ro_kode : '')) : ($group->count() . ' periode'),
-                            'is_pok' => (bool) $pok,
-                            'pagu' => $pagu,
-                            'terpakai' => $terpakai,
-                            'sisa' => max(0, $pagu - $terpakai),
-                            'persen' => $persen,
-                        ];
-                    })
-                    ->filter(fn ($g) => $g['pagu'] > 0 || $g['terpakai'] > 0 || $g['is_pok'])
-                    ->values();
+                // Kumpulkan semua sumber POK Honor dari seluruh periode & tahapan di master ini
+                $allHonorPokIds = collect();
+                $allTranslokPokIds = collect();
+                foreach ($master->periodes as $per) {
+                    $hIds = is_array($per->honor_pok_item_ids) && !empty($per->honor_pok_item_ids)
+                        ? $per->honor_pok_item_ids
+                        : ($per->pok_item_id ? [$per->pok_item_id] : []);
+                    $allHonorPokIds = $allHonorPokIds->merge($hIds);
+                    foreach ($per->subKegiatans as $subKeg) {
+                        if ($subKeg->pok_item_id) {
+                            $allHonorPokIds->push($subKeg->pok_item_id);
+                        }
+                        if ($subKeg->pok_transport_item_id) {
+                            $allTranslokPokIds->push($subKeg->pok_transport_item_id);
+                        }
+                    }
+                    $tIds = is_array($per->translok_pok_item_ids) && !empty($per->translok_pok_item_ids)
+                        ? $per->translok_pok_item_ids
+                        : ($per->pok_transport_item_id ? [$per->pok_transport_item_id] : []);
+                    $allTranslokPokIds = $allTranslokPokIds->merge($tIds);
+                }
+                $allHonorPokIds = $allHonorPokIds->map(fn ($id) => (int) $id)->filter()->unique()->values();
+                $allTranslokPokIds = $allTranslokPokIds->map(fn ($id) => (int) $id)->filter()->unique()->values();
+                $pokItemsMap = \App\Models\PokItem::whereIn('id', $allHonorPokIds->merge($allTranslokPokIds)->unique()->all())->get()->keyBy('id');
 
-                // Kelompokkan Serapan Translok berdasarkan sumber POK (pok_transport_item_id), bisa > 1 jika beda sumber POK
-                $translokGroups = $master->periodes
-                    ->groupBy(fn ($p) => $p->pok_transport_item_id ? 'pok_' . $p->pok_transport_item_id : 'manual')
-                    ->map(function ($group) use ($periodeStats) {
-                        $first = $group->first();
-                        $pok = $first?->pokTransportItem;
-                        $terpakai = (float) $group->sum(fn ($p) => (float) ($periodeStats[$p->id]['total_transport'] ?? 0));
-                        $pagu = $pok ? (float) ($pok->jumlah ?: $group->max('pagu_transport')) : (float) $group->sum('pagu_transport');
-                        $persen = $pagu > 0 ? round(($terpakai / $pagu) * 100, 1) : ($terpakai > 0 ? 100 : 0);
-                        return [
-                            'label' => $pok ? $pok->uraian : 'Translok (Manual / Non-POK)',
-                            'sublabel' => $pok ? trim(($pok->akun_kode ?: '') . ($pok->ro_kode ? ' • ' . $pok->ro_kode : '')) : ($group->count() . ' periode'),
-                            'is_pok' => (bool) $pok,
-                            'pagu' => $pagu,
-                            'terpakai' => $terpakai,
-                            'sisa' => max(0, $pagu - $terpakai),
-                            'persen' => $persen,
-                        ];
-                    })
-                    ->filter(fn ($g) => $g['pagu'] > 0 || $g['terpakai'] > 0 || $g['is_pok'])
-                    ->values();
+                $honorUsageByPok = [];
+                $manualHonorTerpakai = 0.0;
+                $manualHonorPagu = 0.0;
+                foreach ($master->periodes as $per) {
+                    $perHasHonorPok = !empty($per->pok_item_id) || !empty($per->honor_pok_item_ids);
+                    if (!$perHasHonorPok) {
+                        $manualHonorPagu += (float) ($per->pagu_honor ?? 0);
+                    }
+                    foreach ($per->subKegiatans as $subKeg) {
+                        $subHonorSum = (float) $subKeg->penugasans->sum('honor_total');
+                        $targetPokId = $subKeg->pok_item_id ?: $per->pok_item_id;
+                        if ($targetPokId) {
+                            $honorUsageByPok[$targetPokId] = ($honorUsageByPok[$targetPokId] ?? 0) + $subHonorSum;
+                        } else {
+                            $manualHonorTerpakai += $subHonorSum;
+                        }
+                    }
+                }
+
+                $honorGroups = $allHonorPokIds->map(function ($pokId) use ($pokItemsMap, $honorUsageByPok) {
+                    $pok = $pokItemsMap->get($pokId);
+                    if (!$pok) return null;
+                    $terpakai = (float) ($honorUsageByPok[$pokId] ?? 0);
+                    $pagu = (float) ($pok->jumlah ?? 0);
+                    $persen = $pagu > 0 ? round(($terpakai / $pagu) * 100, 1) : ($terpakai > 0 ? 100 : 0);
+                    return [
+                        'label' => $pok->uraian,
+                        'sublabel' => trim(($pok->akun_kode ?: '') . ($pok->ro_kode ? ' • ' . $pok->ro_kode : '')),
+                        'is_pok' => true,
+                        'pagu' => $pagu,
+                        'terpakai' => $terpakai,
+                        'sisa' => max(0, $pagu - $terpakai),
+                        'persen' => $persen,
+                    ];
+                })->filter()->values();
+
+                if ($manualHonorPagu > 0 || $manualHonorTerpakai > 0) {
+                    $persenManual = $manualHonorPagu > 0 ? round(($manualHonorTerpakai / $manualHonorPagu) * 100, 1) : 100;
+                    $honorGroups->push([
+                        'label' => 'Honor (Manual / Non-POK)',
+                        'sublabel' => 'Manual',
+                        'is_pok' => false,
+                        'pagu' => $manualHonorPagu,
+                        'terpakai' => $manualHonorTerpakai,
+                        'sisa' => max(0, $manualHonorPagu - $manualHonorTerpakai),
+                        'persen' => $persenManual,
+                    ]);
+                }
+
+                $translokUsageByPok = [];
+                $manualTranslokTerpakai = 0.0;
+                $manualTranslokPagu = 0.0;
+                foreach ($master->periodes as $per) {
+                    $perTranslokSum = (float) ($periodeStats[$per->id]['total_transport'] ?? 0);
+                    if ($per->pok_transport_item_id) {
+                        $translokUsageByPok[$per->pok_transport_item_id] = ($translokUsageByPok[$per->pok_transport_item_id] ?? 0) + $perTranslokSum;
+                    } else {
+                        $manualTranslokPagu += (float) ($per->pagu_transport ?? 0);
+                        $manualTranslokTerpakai += $perTranslokSum;
+                    }
+                }
+
+                $translokGroups = $allTranslokPokIds->map(function ($pokId) use ($pokItemsMap, $translokUsageByPok) {
+                    $pok = $pokItemsMap->get($pokId);
+                    if (!$pok) return null;
+                    $terpakai = (float) ($translokUsageByPok[$pokId] ?? 0);
+                    $pagu = (float) ($pok->jumlah ?? 0);
+                    $persen = $pagu > 0 ? round(($terpakai / $pagu) * 100, 1) : ($terpakai > 0 ? 100 : 0);
+                    return [
+                        'label' => $pok->uraian,
+                        'sublabel' => trim(($pok->akun_kode ?: '') . ($pok->ro_kode ? ' • ' . $pok->ro_kode : '')),
+                        'is_pok' => true,
+                        'pagu' => $pagu,
+                        'terpakai' => $terpakai,
+                        'sisa' => max(0, $pagu - $terpakai),
+                        'persen' => $persen,
+                    ];
+                })->filter()->values();
+
+                if ($manualTranslokPagu > 0 || $manualTranslokTerpakai > 0) {
+                    $persenTManual = $manualTranslokPagu > 0 ? round(($manualTranslokTerpakai / $manualTranslokPagu) * 100, 1) : 100;
+                    $translokGroups->push([
+                        'label' => 'Translok (Manual / Non-POK)',
+                        'sublabel' => 'Manual',
+                        'is_pok' => false,
+                        'pagu' => $manualTranslokPagu,
+                        'terpakai' => $manualTranslokTerpakai,
+                        'sisa' => max(0, $manualTranslokPagu - $manualTranslokTerpakai),
+                        'persen' => $persenTManual,
+                    ]);
+                }
             @endphp
 
             <div x-data="{ open: true }" data-reveal-delay="{{ ($loop->index % 6) * 45 }}"
@@ -182,52 +255,54 @@
                     </div>
 
                     @if($honorGroups->isNotEmpty() || $translokGroups->isNotEmpty())
-                        <div class="mt-4 pl-0 sm:pl-10 grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                            @foreach($honorGroups as $hg)
-                                <div class="p-3.5 rounded-2xl bg-white/90 border border-emerald-200/70 space-y-2 shadow-2xs">
-                                    <div class="flex items-start justify-between gap-2 text-xs">
-                                        <div class="min-w-0">
-                                            <span class="font-bold text-emerald-800 block truncate" title="{{ $hg['label'] }}">
-                                                Serapan Honor ({{ $hg['persen'] }}%) &bull; {{ \Illuminate\Support\Str::limit($hg['label'], 42) }}
-                                            </span>
-                                            @if($hg['sublabel'])
-                                                <span class="text-[10px] text-slate-400 font-medium">{{ $hg['sublabel'] }}</span>
-                                            @endif
+                        <div @click.stop class="mt-4 pl-0 sm:pl-10">
+                            <div class="optima-hscroll-cards flex flex-nowrap gap-3.5 overflow-x-auto pb-2 px-1 snap-x scroll-smooth">
+                                @foreach($honorGroups as $hg)
+                                    <div class="optima-hscroll-card w-[310px] sm:w-[345px] shrink-0 snap-start p-3.5 rounded-2xl bg-white/95 border border-emerald-200/70 space-y-2 shadow-2xs transition-transform duration-150 ease-out will-change-transform">
+                                        <div class="flex items-start justify-between gap-2 text-xs">
+                                            <div class="min-w-0">
+                                                <span class="font-bold text-emerald-800 block truncate" title="{{ $hg['label'] }}">
+                                                    Serapan Honor ({{ $hg['persen'] }}%) &bull; {{ \Illuminate\Support\Str::limit($hg['label'], 36) }}
+                                                </span>
+                                                @if($hg['sublabel'])
+                                                    <span class="text-[10px] text-slate-400 font-medium">{{ $hg['sublabel'] }}</span>
+                                                @endif
+                                            </div>
+                                            <span class="font-bold text-emerald-700 shrink-0">Sisa: Rp {{ number_format($hg['sisa'], 0, ',', '.') }}</span>
                                         </div>
-                                        <span class="font-bold text-emerald-700 shrink-0">Sisa: Rp {{ number_format($hg['sisa'], 0, ',', '.') }}</span>
+                                        <div class="w-full h-2 bg-emerald-100/70 rounded-full overflow-hidden">
+                                            <div class="h-full rounded-full transition-all duration-300 {{ $hg['pagu'] > 0 && $hg['terpakai'] > $hg['pagu'] ? 'bg-rose-500' : 'bg-emerald-500' }}"
+                                                 style="width: {{ min(100, $hg['persen']) }}%"></div>
+                                        </div>
+                                        <p class="text-[11px] text-slate-500">
+                                            Terpakai <strong class="text-slate-700">Rp {{ number_format($hg['terpakai'], 0, ',', '.') }}</strong> dari pagu <strong class="text-slate-700">Rp {{ number_format($hg['pagu'], 0, ',', '.') }}</strong>
+                                        </p>
                                     </div>
-                                    <div class="w-full h-2 bg-emerald-100/70 rounded-full overflow-hidden">
-                                        <div class="h-full rounded-full transition-all duration-300 {{ $hg['pagu'] > 0 && $hg['terpakai'] > $hg['pagu'] ? 'bg-rose-500' : 'bg-emerald-500' }}"
-                                             style="width: {{ min(100, $hg['persen']) }}%"></div>
-                                    </div>
-                                    <p class="text-[11px] text-slate-500">
-                                        Terpakai <strong class="text-slate-700">Rp {{ number_format($hg['terpakai'], 0, ',', '.') }}</strong> dari pagu <strong class="text-slate-700">Rp {{ number_format($hg['pagu'], 0, ',', '.') }}</strong>
-                                    </p>
-                                </div>
-                            @endforeach
+                                @endforeach
 
-                            @foreach($translokGroups as $tg)
-                                <div class="p-3.5 rounded-2xl bg-white/90 border border-sky-200/70 space-y-2 shadow-2xs">
-                                    <div class="flex items-start justify-between gap-2 text-xs">
-                                        <div class="min-w-0">
-                                            <span class="font-bold text-sky-800 block truncate" title="{{ $tg['label'] }}">
-                                                Serapan Translok ({{ $tg['persen'] }}%) &bull; {{ \Illuminate\Support\Str::limit($tg['label'], 42) }}
-                                            </span>
-                                            @if($tg['sublabel'])
-                                                <span class="text-[10px] text-slate-400 font-medium">{{ $tg['sublabel'] }}</span>
-                                            @endif
+                                @foreach($translokGroups as $tg)
+                                    <div class="optima-hscroll-card w-[310px] sm:w-[345px] shrink-0 snap-start p-3.5 rounded-2xl bg-white/95 border border-sky-200/70 space-y-2 shadow-2xs transition-transform duration-150 ease-out will-change-transform">
+                                        <div class="flex items-start justify-between gap-2 text-xs">
+                                            <div class="min-w-0">
+                                                <span class="font-bold text-sky-800 block truncate" title="{{ $tg['label'] }}">
+                                                    Serapan Translok ({{ $tg['persen'] }}%) &bull; {{ \Illuminate\Support\Str::limit($tg['label'], 36) }}
+                                                </span>
+                                                @if($tg['sublabel'])
+                                                    <span class="text-[10px] text-slate-400 font-medium">{{ $tg['sublabel'] }}</span>
+                                                @endif
+                                            </div>
+                                            <span class="font-bold text-sky-700 shrink-0">Sisa: Rp {{ number_format($tg['sisa'], 0, ',', '.') }}</span>
                                         </div>
-                                        <span class="font-bold text-sky-700 shrink-0">Sisa: Rp {{ number_format($tg['sisa'], 0, ',', '.') }}</span>
+                                        <div class="w-full h-2 bg-sky-100/70 rounded-full overflow-hidden">
+                                            <div class="h-full rounded-full transition-all duration-300 {{ $tg['pagu'] > 0 && $tg['terpakai'] > $tg['pagu'] ? 'bg-rose-500' : 'bg-sky-500' }}"
+                                                 style="width: {{ min(100, $tg['persen']) }}%"></div>
+                                        </div>
+                                        <p class="text-[11px] text-slate-500">
+                                            Terpakai <strong class="text-slate-700">Rp {{ number_format($tg['terpakai'], 0, ',', '.') }}</strong> dari pagu <strong class="text-slate-700">Rp {{ number_format($tg['pagu'], 0, ',', '.') }}</strong>
+                                        </p>
                                     </div>
-                                    <div class="w-full h-2 bg-sky-100/70 rounded-full overflow-hidden">
-                                        <div class="h-full rounded-full transition-all duration-300 {{ $tg['pagu'] > 0 && $tg['terpakai'] > $tg['pagu'] ? 'bg-rose-500' : 'bg-sky-500' }}"
-                                             style="width: {{ min(100, $tg['persen']) }}%"></div>
-                                    </div>
-                                    <p class="text-[11px] text-slate-500">
-                                        Terpakai <strong class="text-slate-700">Rp {{ number_format($tg['terpakai'], 0, ',', '.') }}</strong> dari pagu <strong class="text-slate-700">Rp {{ number_format($tg['pagu'], 0, ',', '.') }}</strong>
-                                    </p>
-                                </div>
-                            @endforeach
+                                @endforeach
+                            </div>
                         </div>
                     @endif
                 </div>
@@ -1267,5 +1342,34 @@ window.kegiatanPage = function () {
         }
     };
 };
+
+document.addEventListener('DOMContentLoaded', () => {
+    const updateHscrollCards = (container) => {
+        const rect = container.getBoundingClientRect();
+        const cards = container.querySelectorAll('.optima-hscroll-card');
+        cards.forEach((card) => {
+            const cRect = card.getBoundingClientRect();
+            const cardW = Math.max(1, cRect.width);
+            // Visible ratio from left & right edges
+            const leftOverflow = Math.max(0, rect.left - cRect.left);
+            const rightOverflow = Math.max(0, cRect.right - rect.right);
+            const edgeFactor = Math.max(0, Math.min(1, 1 - (Math.max(leftOverflow, rightOverflow) / (cardW * 0.85))));
+            const scale = 0.86 + (0.14 * edgeFactor);
+            const opacity = 0.25 + (0.75 * edgeFactor);
+            card.style.transform = `scale(${scale.toFixed(3)})`;
+            card.style.opacity = opacity.toFixed(3);
+        });
+    };
+
+    document.querySelectorAll('.optima-hscroll-cards').forEach((container) => {
+        updateHscrollCards(container);
+        let rafId = null;
+        container.addEventListener('scroll', () => {
+            if (rafId) cancelAnimationFrame(rafId);
+            rafId = requestAnimationFrame(() => updateHscrollCards(container));
+        }, { passive: true });
+        window.addEventListener('resize', () => updateHscrollCards(container), { passive: true });
+    });
+});
 </script>
 @endsection

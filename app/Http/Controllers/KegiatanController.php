@@ -511,12 +511,32 @@ class KegiatanController extends Controller
 
         $oldNomor = $sub->no_surat_tugas;
         $oldNama = $sub->nama;
+        $oldDeadline = $sub->deadline_tahapan?->format('Y-m-d');
 
         $data['tim_kerja_id'] = $data['tim_kerja_id'] ?? $sub->periodeKegiatan?->masterKegiatan?->tim_kerja_id;
         $sub->update($data);
 
-        if (!empty($data['level_wilayah'])) {
-            $sub->penugasans()->update(['level_wilayah' => $data['level_wilayah']]);
+        $jamPerSatuan = (float) ($sub->estimasi_jam_per_satuan ?: 1);
+        $honorSatuan = (float) ($sub->honor_per_satuan ?: 0);
+        $newDeadline = $sub->deadline_tahapan?->format('Y-m-d');
+
+        foreach ($sub->penugasans()->get() as $tugas) {
+            $vol = (float) ($tugas->target_volume ?: 0);
+            $jamTotal = round($vol * $jamPerSatuan, 2);
+            $honorTotal = round($vol * $honorSatuan, 2);
+            $updates = [
+                'estimasi_jam_total' => $jamTotal,
+                'bobot_poin' => (int) round($jamTotal),
+                'honor_satuan' => $honorSatuan,
+                'honor_total' => $honorTotal,
+            ];
+            if (!empty($data['level_wilayah'])) {
+                $updates['level_wilayah'] = $data['level_wilayah'];
+            }
+            if ($newDeadline && (!$tugas->deadline_tugas || $tugas->deadline_tugas->format('Y-m-d') === $oldDeadline)) {
+                $updates['deadline_tugas'] = $newDeadline;
+            }
+            $tugas->update($updates);
         }
 
         \App\Models\NoSurat::syncFromSubKegiatan(
