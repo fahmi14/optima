@@ -155,18 +155,18 @@
                             <form method="POST" action="{{ route('kegiatan.master.sync-rencana', $master) }}" class="inline">
                                 @csrf
                                 <button type="submit" title="Sync kegiatan & petugas ini ke Rencana Kegiatan"
-                                        class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-sky-50 text-sky-700 border border-sky-200/80 hover:bg-sky-100 rounded-xl cursor-pointer transition">
+                                        class="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 text-xs font-semibold bg-sky-50/80 text-sky-700 border border-sky-200/70 hover:bg-sky-100 rounded-xl cursor-pointer transition whitespace-nowrap">
                                     <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
                                     <span>Sync</span>
                                 </button>
                             </form>
                             <button type="button" @click="openAddPeriode(@js($masterPayload))"
-                                    class="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl cursor-pointer transition shadow-2xs">
-                                <i data-lucide="plus" class="w-3.5 h-3.5 text-emerald-600"></i>
+                                    class="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 text-xs font-semibold bg-emerald-50/70 text-emerald-700 border border-emerald-200/70 hover:bg-emerald-100 rounded-xl cursor-pointer transition whitespace-nowrap">
+                                <i data-lucide="plus" class="w-3.5 h-3.5"></i>
                                 <span>Tambah Periode</span>
                             </button>
                             <button type="button" @click="openEditMaster(@js($masterPayload))" title="Edit Master Kegiatan"
-                                    class="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200/70 hover:bg-indigo-100 rounded-xl cursor-pointer transition">
+                                    class="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 text-xs font-semibold bg-indigo-50/80 text-indigo-700 border border-indigo-200/70 hover:bg-indigo-100 rounded-xl cursor-pointer transition whitespace-nowrap">
                                 <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
                                 <span>Edit</span>
                             </button>
@@ -174,7 +174,7 @@
                                   onsubmit="return optimaConfirm(event, 'Hapus Master Kegiatan {{ $master->nama }} beserta seluruh periode dan penugasannya?', 'Hapus Master Kegiatan')">
                                 @csrf @method('DELETE')
                                 <button type="submit" title="Hapus Master Kegiatan"
-                                        class="inline-flex items-center p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl cursor-pointer transition">
+                                        class="inline-flex items-center justify-center w-9 h-9 bg-rose-50/70 text-rose-500 border border-rose-200/60 hover:text-rose-700 hover:bg-rose-100 rounded-xl cursor-pointer transition">
                                     <i data-lucide="trash-2" class="w-4 h-4"></i>
                                 </button>
                             </form>
@@ -342,7 +342,7 @@
                             </div>
 
                             <!-- Tombol Aksi Periode -->
-                            <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                            <div class="flex flex-wrap items-center gap-2 shrink-0">
                                 @if(!empty($missingFields))
                                     <button type="button"
                                         @click="incompleteWarning = {
@@ -352,31 +352,31 @@
                                             kelolaUrl: @js(route('kegiatan.periode.show', $per)),
                                             missing: @js($missingFields)
                                         }"
-                                        class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-amber-500 text-white hover:bg-amber-600 rounded-xl transition cursor-pointer shadow-2xs">
+                                        class="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200/80 hover:bg-amber-100 rounded-xl transition cursor-pointer whitespace-nowrap">
                                         <span>Kelola Tahapan &amp; Tugas</span>
                                         <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
                                     </button>
                                 @else
                                     <a href="{{ route('kegiatan.periode.show', $per) }}"
-                                       class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-slate-800 text-white hover:bg-slate-900 rounded-xl transition shadow-2xs">
+                                       class="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 text-xs font-semibold bg-slate-700 text-white border border-slate-700 hover:bg-slate-800 rounded-xl transition whitespace-nowrap">
                                         <span>Kelola Tahapan &amp; Tugas</span>
                                         <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
                                     </a>
                                 @endif
                                 <button type="button" @click="openCopyPeriode(@js($perPayload), @js($master->nama))" title="Copy Periode"
-                                        class="inline-flex items-center gap-1 px-3 py-2 text-xs font-semibold text-sky-700 bg-sky-50 hover:bg-sky-100 border border-sky-200/80 rounded-xl cursor-pointer transition">
+                                        class="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 text-xs font-semibold text-sky-700 bg-sky-50/80 hover:bg-sky-100 border border-sky-200/70 rounded-xl cursor-pointer transition whitespace-nowrap">
                                     <i data-lucide="copy" class="w-3.5 h-3.5"></i>
                                     <span>Copy</span>
                                 </button>
                                 <button type="button" @click="openEditPeriode(@js($perPayload), @js($master->nama), {{ (int) $master->tahun }})" title="Edit Periode"
-                                        class="inline-flex items-center p-2 text-indigo-600 bg-indigo-50/70 hover:bg-indigo-100 border border-indigo-200/60 rounded-xl cursor-pointer transition">
+                                        class="inline-flex items-center justify-center w-9 h-9 text-indigo-600 bg-indigo-50/80 hover:bg-indigo-100 border border-indigo-200/70 rounded-xl cursor-pointer transition">
                                     <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
                                 </button>
                                 <form method="POST" action="{{ route('kegiatan.periode.destroy', $per) }}" class="inline"
                                       onsubmit="return optimaConfirm(event, 'Hapus periode {{ $per->nama_periode }} beserta seluruh tahapan di dalamnya?', 'Hapus Periode')">
                                     @csrf @method('DELETE')
                                     <button type="submit" title="Hapus Periode"
-                                            class="inline-flex items-center p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl cursor-pointer transition">
+                                            class="inline-flex items-center justify-center w-9 h-9 bg-rose-50/70 text-rose-500 border border-rose-200/60 hover:text-rose-700 hover:bg-rose-100 rounded-xl cursor-pointer transition">
                                         <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
                                     </button>
                                 </form>
@@ -580,7 +580,7 @@
                                         <p class="text-[10px] text-slate-500" x-text="item.komponen + ' • ' + item.akun + ' • Satuan: ' + (item.satuan || '-') + ' (@ Rp ' + new Intl.NumberFormat('id-ID').format(item.harga_satuan) + ')'"></p>
                                     </button>
                                 </template>
-                                <p x-show="!pokHonorLoading && pokHonorResults.length === 0" class="text-[11px] text-slate-400 text-center py-3">Tidak ada rincian honor ditemukan.</p>
+                                <p x-show="!pokHonorLoading && pokHonorQuery.trim() !== '' && pokHonorResults.length === 0" class="text-[11px] text-slate-400 text-center py-3">Tidak ada rincian honor ditemukan.</p>
                             </div>
                         </div>
                     </div>
@@ -632,7 +632,7 @@
                                         <p class="text-[10px] text-slate-500" x-text="item.komponen + ' • ' + item.akun + ' • Satuan: ' + (item.satuan || '-') + ' (@ Rp ' + new Intl.NumberFormat('id-ID').format(item.harga_satuan) + ')'"></p>
                                     </button>
                                 </template>
-                                <p x-show="!pokTranslokLoading && pokTranslokResults.length === 0" class="text-[11px] text-slate-400 text-center py-3">Tidak ada rincian translok (O-K) ditemukan.</p>
+                                <p x-show="!pokTranslokLoading && pokTranslokQuery.trim() !== '' && pokTranslokResults.length === 0" class="text-[11px] text-slate-400 text-center py-3">Tidak ada rincian translok (O-K) ditemukan.</p>
                             </div>
                         </div>
                     </div>
@@ -747,7 +747,7 @@
                                         <p class="text-[10px] text-slate-500" x-text="item.komponen + ' • ' + item.akun + ' • Satuan: ' + (item.satuan || '-') + ' (@ Rp ' + new Intl.NumberFormat('id-ID').format(item.harga_satuan) + ')'"></p>
                                     </button>
                                 </template>
-                                <p x-show="!pokHonorLoading && pokHonorResults.length === 0" class="text-[11px] text-slate-400 text-center py-3">Tidak ada rincian honor ditemukan.</p>
+                                <p x-show="!pokHonorLoading && pokHonorQuery.trim() !== '' && pokHonorResults.length === 0" class="text-[11px] text-slate-400 text-center py-3">Tidak ada rincian honor ditemukan.</p>
                             </div>
                         </div>
                     </div>
@@ -799,7 +799,7 @@
                                         <p class="text-[10px] text-slate-500" x-text="item.komponen + ' • ' + item.akun + ' • Satuan: ' + (item.satuan || '-') + ' (@ Rp ' + new Intl.NumberFormat('id-ID').format(item.harga_satuan) + ')'"></p>
                                     </button>
                                 </template>
-                                <p x-show="!pokTranslokLoading && pokTranslokResults.length === 0" class="text-[11px] text-slate-400 text-center py-3">Tidak ada rincian translok (O-K) ditemukan.</p>
+                                <p x-show="!pokTranslokLoading && pokTranslokQuery.trim() !== '' && pokTranslokResults.length === 0" class="text-[11px] text-slate-400 text-center py-3">Tidak ada rincian translok (O-K) ditemukan.</p>
                             </div>
                         </div>
                     </div>
@@ -1192,7 +1192,7 @@ window.kegiatanPage = function () {
             const idKey = kind === 'honor' ? 'pok_item_id' : 'pok_transport_item_id';
             const paguKey = kind === 'honor' ? 'pagu_honor' : 'pagu_transport';
             target[idKey] = list[0]?.id || null;
-            target[paguKey] = Math.round(Number(target[paguKey] || 0)) + Math.round(Number(item.jumlah || 0));
+            target[paguKey] = list.reduce((sum, x) => sum + Math.round(Number(x.jumlah || 0)), 0);
         },
 
         removePokItem(mode, kind, idx) {
@@ -1201,15 +1201,11 @@ window.kegiatanPage = function () {
             const list = mode === 'add'
                 ? (kind === 'honor' ? target.selectedHonors : target.selectedTransloks)
                 : (kind === 'honor' ? target.selected_honors : target.selected_transloks);
-            const removed = list.splice(idx, 1)[0];
+            list.splice(idx, 1);
             const idKey = kind === 'honor' ? 'pok_item_id' : 'pok_transport_item_id';
             const paguKey = kind === 'honor' ? 'pagu_honor' : 'pagu_transport';
             target[idKey] = list[0]?.id || null;
-            if (list.length === 0) {
-                target[paguKey] = 0;
-            } else if (removed) {
-                target[paguKey] = Math.max(0, Math.round(Number(target[paguKey] || 0)) - Math.round(Number(removed.jumlah || 0)));
-            }
+            target[paguKey] = list.reduce((sum, x) => sum + Math.round(Number(x.jumlah || 0)), 0);
         },
 
         openAddPeriode(master) {

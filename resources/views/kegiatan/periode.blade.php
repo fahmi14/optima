@@ -25,46 +25,91 @@
         </div>
         <div class="flex flex-wrap items-center gap-2">
             @if($otherPeriodes->isNotEmpty())
-            <button @click="openClone = true" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 rounded-xl cursor-pointer shadow-2xs">
-                <i data-lucide="copy" class="w-3.5 h-3.5 text-amber-600"></i>
+            <button @click="openClone = true" class="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 text-xs font-semibold bg-amber-50/70 border border-amber-200/70 text-amber-800 hover:bg-amber-100 rounded-xl cursor-pointer transition whitespace-nowrap">
+                <i data-lucide="copy" class="w-3.5 h-3.5"></i>
                 <span>Salin Tahapan Periode Lain</span>
             </button>
             @endif
             @if($periode->subKegiatans->isNotEmpty())
-                <button @click="openImportTugas = true" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 rounded-xl cursor-pointer shadow-2xs">
-                    <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5 text-emerald-600"></i>
+                <button @click="openImportTugas = true" class="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 text-xs font-semibold bg-emerald-50/70 border border-emerald-200/70 text-emerald-700 hover:bg-emerald-100 rounded-xl cursor-pointer transition whitespace-nowrap">
+                    <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
                     <span>Import Penugasan Massal</span>
                 </button>
             @else
-                <button type="button" disabled title="Input tahapan kegiatan terlebih dahulu sebelum melakukan distribusi petugas" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-slate-100 border border-slate-200 text-slate-400 rounded-xl cursor-not-allowed">
+                <button type="button" disabled title="Input tahapan kegiatan terlebih dahulu sebelum melakukan distribusi petugas" class="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 text-xs font-semibold bg-slate-100 border border-slate-200 text-slate-400 rounded-xl cursor-not-allowed whitespace-nowrap">
                     <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5 text-slate-400"></i>
                     <span>Import Penugasan Massal</span>
                 </button>
             @endif
-            <button @click="openSub = true" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-slate-800 text-white hover:bg-slate-900 rounded-xl cursor-pointer shadow-2xs">
+            <button @click="openSub = true" class="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 text-xs font-semibold bg-slate-700 text-white border border-slate-700 hover:bg-slate-800 rounded-xl cursor-pointer transition whitespace-nowrap">
                 <i data-lucide="plus" class="w-3.5 h-3.5"></i>
                 <span>Tambah Tahapan</span>
             </button>
         </div>
     </div>
 
-    <!-- Pagu Transport & Honor Summary -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-        <div data-reveal-delay="0" class="reveal-on-scroll bg-white border border-slate-200/80 rounded-2xl p-4 shadow-2xs">
-            <span class="text-[11px] font-medium text-slate-400">Pagu Transport Periode</span>
-            <p class="text-lg font-bold text-slate-800 mt-1">Rp {{ number_format($periode->pagu_transport, 0, ',', '.') }}</p>
+    <!-- Pagu & Serapan Honor + Translok Summary -->
+    @php
+        $paguTransport = (float) ($periode->pagu_transport ?? 0);
+        $sisaTransport = (float) $sisaPagu;
+        $persenTransport = $paguTransport > 0 ? round(($terpakaiTransport / $paguTransport) * 100, 1) : 0;
+        $barTransport = min(100, max(0, $persenTransport));
+
+        $paguHonor = (float) ($periode->pagu_honor ?? 0);
+        $terpakaiHonor = (float) $periode->subKegiatans->sum(fn ($s) => $s->penugasans->sum('honor_total'));
+        $sisaHonor = $paguHonor - $terpakaiHonor;
+        $persenHonor = $paguHonor > 0 ? round(($terpakaiHonor / $paguHonor) * 100, 1) : 0;
+        $barHonor = min(100, max(0, $persenHonor));
+
+        $totalPaguPeriode = $paguHonor + $paguTransport;
+        $propHonor = $totalPaguPeriode > 0 ? round(($paguHonor / $totalPaguPeriode) * 100, 1) : 0;
+        $propTransport = $totalPaguPeriode > 0 ? round(($paguTransport / $totalPaguPeriode) * 100, 1) : 0;
+    @endphp
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6">
+        {{-- Card Serapan Honor --}}
+        <div data-reveal-delay="0" class="reveal-on-scroll bg-white border border-indigo-100 rounded-2xl p-5 shadow-2xs space-y-3">
+            <div class="flex items-center justify-between gap-2">
+                <div>
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-600">Serapan Pagu Honor</span>
+                    <p class="text-lg font-extrabold text-slate-800 mt-0.5">Rp {{ number_format($terpakaiHonor, 0, ',', '.') }} <span class="text-xs font-semibold text-slate-400">/ Rp {{ number_format($paguHonor, 0, ',', '.') }}</span></p>
+                </div>
+                <div class="text-right">
+                    <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-extrabold {{ $persenHonor > 100 ? 'bg-rose-50 text-rose-700 border border-rose-200' : 'bg-indigo-50 text-indigo-700 border border-indigo-200' }}">
+                        {{ $persenHonor }}% Terserap
+                    </span>
+                    <p class="text-[10px] text-slate-400 mt-1">Proporsi Pagu: <strong class="text-slate-600">{{ $propHonor }}%</strong></p>
+                </div>
+            </div>
+            <div class="w-full h-2.5 rounded-full bg-slate-100 overflow-hidden">
+                <div class="h-full rounded-full transition-all duration-500 {{ $persenHonor > 100 ? 'bg-rose-500' : 'bg-indigo-500' }}" style="width: {{ $barHonor }}%"></div>
+            </div>
+            <div class="flex items-center justify-between text-[11px]">
+                <span class="text-slate-500">Sisa Pagu Honor:</span>
+                <span class="font-bold {{ $sisaHonor < 0 ? 'text-rose-600' : 'text-emerald-600' }}">Rp {{ number_format($sisaHonor, 0, ',', '.') }}</span>
+            </div>
         </div>
-        <div data-reveal-delay="60" class="reveal-on-scroll bg-white border border-slate-200/80 rounded-2xl p-4 shadow-2xs">
-            <span class="text-[11px] font-medium text-slate-400">Alokasi Transport Terpakai</span>
-            <p class="text-lg font-bold text-amber-600 mt-1">Rp {{ number_format($terpakaiTransport, 0, ',', '.') }}</p>
-        </div>
-        <div data-reveal-delay="120" class="reveal-on-scroll bg-white border border-slate-200/80 rounded-2xl p-4 shadow-2xs">
-            <span class="text-[11px] font-medium text-slate-400">Sisa Pagu Transport</span>
-            <p class="text-lg font-bold text-emerald-600 mt-1">Rp {{ number_format($sisaPagu, 0, ',', '.') }}</p>
-        </div>
-        <div data-reveal-delay="180" class="reveal-on-scroll bg-indigo-50/50 border border-indigo-100 rounded-2xl p-4 shadow-2xs">
-            <span class="text-[11px] font-medium text-indigo-600">Pagu Honor Periode</span>
-            <p class="text-lg font-bold text-indigo-800 mt-1">Rp {{ number_format($periode->pagu_honor ?? 0, 0, ',', '.') }}</p>
+
+        {{-- Card Serapan Translok --}}
+        <div data-reveal-delay="60" class="reveal-on-scroll bg-white border border-amber-100 rounded-2xl p-5 shadow-2xs space-y-3">
+            <div class="flex items-center justify-between gap-2">
+                <div>
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-amber-600">Serapan Pagu Translok</span>
+                    <p class="text-lg font-extrabold text-slate-800 mt-0.5">Rp {{ number_format($terpakaiTransport, 0, ',', '.') }} <span class="text-xs font-semibold text-slate-400">/ Rp {{ number_format($paguTransport, 0, ',', '.') }}</span></p>
+                </div>
+                <div class="text-right">
+                    <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-extrabold {{ $persenTransport > 100 ? 'bg-rose-50 text-rose-700 border border-rose-200' : 'bg-amber-50 text-amber-700 border border-amber-200' }}">
+                        {{ $persenTransport }}% Terserap
+                    </span>
+                    <p class="text-[10px] text-slate-400 mt-1">Proporsi Pagu: <strong class="text-slate-600">{{ $propTransport }}%</strong></p>
+                </div>
+            </div>
+            <div class="w-full h-2.5 rounded-full bg-slate-100 overflow-hidden">
+                <div class="h-full rounded-full transition-all duration-500 {{ $persenTransport > 100 ? 'bg-rose-500' : 'bg-amber-500' }}" style="width: {{ $barTransport }}%"></div>
+            </div>
+            <div class="flex items-center justify-between text-[11px]">
+                <span class="text-slate-500">Sisa Pagu Translok:</span>
+                <span class="font-bold {{ $sisaTransport < 0 ? 'text-rose-600' : 'text-emerald-600' }}">Rp {{ number_format($sisaTransport, 0, ',', '.') }}</span>
+            </div>
         </div>
     </div>
 
@@ -102,19 +147,25 @@
                      x-transition:enter-end="opacity-100 translate-y-0"
                      class="space-y-5">
                     @foreach($items as $sub)
-                        <div data-reveal-delay="{{ ($loop->index % 5) * 60 }}" class="reveal-on-scroll bg-white border border-slate-200/80 rounded-3xl shadow-2xs overflow-hidden transition-all duration-200 hover:shadow-sm hover:border-slate-300/80">
-                    <div class="p-5 sm:p-6 bg-gradient-to-r from-slate-50/80 via-white to-sky-50/30 border-b border-slate-100 space-y-3.5">
+                        <div x-data="{ expanded: {{ $items->count() === 1 ? 'true' : 'false' }} }" data-reveal-delay="{{ ($loop->index % 5) * 60 }}" class="reveal-on-scroll bg-white border border-slate-200/80 rounded-3xl shadow-2xs overflow-hidden transition-all duration-200 hover:shadow-sm hover:border-slate-300/80">
+                    <div @click="expanded = !expanded" class="p-5 sm:p-6 bg-gradient-to-r from-slate-50/80 via-white to-sky-50/30 border-b border-slate-100 space-y-3.5 cursor-pointer select-none">
                         {{-- Baris 1: Nama Tahapan & Tombol Aksi --}}
                         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                             <div class="min-w-0 space-y-1">
                                 <div class="flex flex-wrap items-center gap-2.5">
+                                    <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-slate-100 text-slate-500 transition-transform duration-300" :class="expanded ? 'rotate-180 bg-indigo-50 text-indigo-600' : ''">
+                                        <i data-lucide="chevron-down" class="w-3.5 h-3.5"></i>
+                                    </span>
                                     <h3 class="text-base font-bold text-slate-800 tracking-tight">{{ $sub->nama }}</h3>
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-sky-50 text-sky-700 border border-sky-200/70">
+                                        {{ $sub->penugasans->count() }} petugas
+                                    </span>
                                     @if($sub->no_surat_tugas)
                                         <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-200/70 font-mono">
                                             ST: {{ $sub->no_surat_tugas }}
                                         </span>
                                     @else
-                                        <button type="button" @click="openEditSubModal({{ $sub->toJson() }}, true)"
+                                        <button type="button" @click.stop="openEditSubModal({{ $sub->toJson() }}, true)"
                                             class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200/70 hover:bg-indigo-100 transition cursor-pointer">
                                             <i data-lucide="sparkles" class="w-3 h-3"></i>
                                             <span>Generate No. ST</span>
@@ -123,21 +174,21 @@
                                 </div>
                             </div>
 
-                            <div class="flex items-center gap-2 shrink-0">
+                            <div @click.stop class="flex items-center gap-2 shrink-0">
                                 <a href="{{ route('penugasan.wizard', $sub) }}"
-                                   class="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-slate-800 text-white hover:bg-slate-900 rounded-xl shadow-2xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md whitespace-nowrap cursor-pointer">
+                                   class="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 text-xs font-semibold bg-slate-700 text-white border border-slate-700 hover:bg-slate-800 rounded-xl transition whitespace-nowrap cursor-pointer">
                                     <i data-lucide="user-plus" class="w-3.5 h-3.5"></i>
                                     <span>Tambah Petugas</span>
                                 </a>
                                 <button type="button" @click="openEditSubModal({{ $sub->toJson() }})"
-                                    class="inline-flex items-center gap-1 px-3 py-2 text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-100 hover:bg-indigo-100 rounded-xl transition-all duration-200 hover:-translate-y-0.5 whitespace-nowrap cursor-pointer"
+                                    class="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 text-xs font-semibold bg-indigo-50/80 text-indigo-700 border border-indigo-200/70 hover:bg-indigo-100 rounded-xl transition whitespace-nowrap cursor-pointer"
                                     title="Edit tahapan ini">
                                     <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
                                     <span>Edit</span>
                                 </button>
-                                <form method="POST" action="{{ route('kegiatan.sub.destroy', $sub) }}" onsubmit="return optimaConfirm(event, 'Tahapan {{ $sub->nama }} beserta seluruh penugasan di dalamnya akan dihapus permanen. Lanjutkan?', 'Hapus Tahapan Kegiatan')">
+                                <form method="POST" action="{{ route('kegiatan.sub.destroy', $sub) }}" class="inline" onsubmit="return optimaConfirm(event, 'Tahapan {{ $sub->nama }} beserta seluruh penugasan di dalamnya akan dihapus permanen. Lanjutkan?', 'Hapus Tahapan Kegiatan')">
                                     @csrf @method('DELETE')
-                                    <button type="submit" class="p-2 text-slate-400 hover:text-rose-600 rounded-xl hover:bg-rose-50 transition cursor-pointer" title="Hapus tahapan ini">
+                                    <button type="submit" class="inline-flex items-center justify-center w-9 h-9 bg-rose-50/70 text-rose-500 border border-rose-200/60 hover:text-rose-700 hover:bg-rose-100 rounded-xl transition cursor-pointer" title="Hapus tahapan ini">
                                         <i data-lucide="trash-2" class="w-4 h-4"></i>
                                     </button>
                                 </form>
@@ -179,7 +230,15 @@
                         </div>
                     </div>
 
-                    <div class="overflow-x-auto">
+                    <div x-show="expanded"
+                         x-cloak
+                         x-transition:enter="transition ease-out duration-300"
+                         x-transition:enter-start="opacity-0 -translate-y-2"
+                         x-transition:enter-end="opacity-100 translate-y-0"
+                         x-transition:leave="transition ease-in duration-200"
+                         x-transition:leave-start="opacity-100 translate-y-0"
+                         x-transition:leave-end="opacity-0 -translate-y-2"
+                         class="overflow-x-auto">
                         <table class="w-full text-left border-collapse text-xs">
                             <thead>
                                 <tr class="border-b border-slate-100 text-[11px] font-semibold text-slate-400 uppercase bg-slate-50/40">

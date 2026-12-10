@@ -150,8 +150,7 @@
         }
         div.fixed.inset-0 > div.bg-white.rounded-3xl,
         div.fixed.inset-0 > div.bg-white.rounded-2xl {
-            animation: optimaModalMorph 0.32s var(--ease-organic) both;
-            will-change: transform, opacity, filter;
+            animation: optimaModalMorph 0.28s var(--ease-organic) backwards;
         }
 
         /* 6. Reveal with Masks: Clip-path curtain reveal */
@@ -606,7 +605,7 @@
 
         <!-- Content -->
         <main class="flex-1 overflow-y-auto p-6 sm:p-8 lg:p-10 optima-spring-scroll">
-            <div class="max-w-7xl mx-auto space-y-7 optima-stagger">
+            <div class="max-w-7xl mx-auto space-y-7">
                 @if(session('success'))
                     <div class="optima-mask-reveal flex items-center justify-between px-5 py-3.5 text-xs bg-emerald-50/80 border border-emerald-200 text-emerald-800 rounded-2xl shadow-2xs">
                         <div class="flex items-center gap-2.5">
@@ -778,6 +777,34 @@
             const fp = flatpickr(el, options);
             if (fp.altInput) {
                 fp.altInput.placeholder = el.getAttribute('placeholder') || (isMonth ? 'Pilih bulan...' : 'Pilih tanggal...');
+            }
+
+            // Sinkronisasi otomatis saat Alpine x-model / JS mengubah el.value secara programatis
+            const nativeValueDesc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+            if (nativeValueDesc && nativeValueDesc.set && nativeValueDesc.get) {
+                let isSyncingFp = false;
+                Object.defineProperty(el, 'value', {
+                    configurable: true,
+                    get() {
+                        return nativeValueDesc.get.call(el);
+                    },
+                    set(val) {
+                        nativeValueDesc.set.call(el, val);
+                        if (isSyncingFp) return;
+                        const nextStr = val == null ? '' : String(val).trim();
+                        const cur = fp.selectedDates[0]
+                            ? fp.formatDate(fp.selectedDates[0], isMonth ? 'Y-m' : 'Y-m-d')
+                            : '';
+                        if (nextStr !== cur) {
+                            isSyncingFp = true;
+                            try {
+                                fp.setDate(nextStr || null, false);
+                            } finally {
+                                isSyncingFp = false;
+                            }
+                        }
+                    }
+                });
             }
 
             if (!isMonth) {
@@ -1016,20 +1043,8 @@
         };
 
         function initRubberBandScroll(container) {
-            if (!container || container.dataset.rbBound || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-            container.dataset.rbBound = '1';
-            let rbTimer = null;
-            container.addEventListener('wheel', (e) => {
-                const atTop = container.scrollTop <= 0 && e.deltaY < 0;
-                const atBottom = (container.scrollTop + container.clientHeight >= container.scrollHeight - 1) && e.deltaY > 0;
-                if (!atTop && !atBottom) return;
-                const shift = atTop ? Math.min(10, Math.abs(e.deltaY) * 0.12) : -Math.min(10, Math.abs(e.deltaY) * 0.12);
-                container.style.transform = `translateY(${shift}px)`;
-                clearTimeout(rbTimer);
-                rbTimer = setTimeout(() => {
-                    container.style.transform = '';
-                }, 130);
-            }, { passive: true });
+            if (!container) return;
+            container.style.overscrollBehaviorY = 'contain';
         }
 
         document.addEventListener('DOMContentLoaded', () => {
