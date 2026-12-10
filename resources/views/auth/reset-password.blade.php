@@ -24,9 +24,10 @@
                     name="email"
                     value="{{ old('email', $email) }}"
                     required
+                    readonly
                     autocomplete="email"
                     placeholder="nama@bps.go.id"
-                    class="w-full pl-9 pr-3.5 py-2.5 text-xs bg-slate-50/70 border border-slate-200 rounded-xl text-slate-800 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-sage-500 focus:ring-2 focus:ring-sage-500/15 transition"
+                    class="w-full pl-9 pr-3.5 py-2.5 text-xs bg-slate-100 border border-slate-200 rounded-xl text-slate-600 cursor-not-allowed"
                 >
             </div>
         </div>
