@@ -60,11 +60,10 @@
             opacity: 0;
             transform: translateY(18px);
             transition: opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1), transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
-            will-change: opacity, transform;
         }
         .reveal-on-scroll.is-visible {
             opacity: 1;
-            transform: translateY(0);
+            transform: none;
         }
         .reveal-fade-only {
             opacity: 0;
@@ -126,7 +125,7 @@
             }
         }
         .optima-stagger > * {
-            animation: optimaStageIn 0.38s var(--ease-organic) both;
+            animation: optimaStageIn 0.38s var(--ease-organic) backwards;
         }
         .optima-stagger > *:nth-child(1) { animation-delay: 0ms; }
         .optima-stagger > *:nth-child(2) { animation-delay: 35ms; }
@@ -203,7 +202,6 @@
         .optima-spring-scroll {
             overscroll-behavior-y: contain;
             transition: transform 0.38s var(--ease-spring);
-            will-change: transform;
         }
 
         @media (prefers-reduced-motion: reduce) {
@@ -515,7 +513,7 @@
             </div>
             @endif
 
-            @if(auth()->user()->hasRole('admin'))
+            @if(auth()->user()->hasAnyRole(['admin', 'katim', 'organik']))
             <div>
                 <p class="px-3 text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2.5">Master Data &amp; Konfigurasi</p>
                 <div class="space-y-1">
@@ -593,6 +591,12 @@
             </div>
 
             <div class="flex items-center gap-3">
+                @if(!auth()->user()->isAdmin() && request()->routeIs('pegawai.*', 'mitra.*', 'tim.*', 'master.wilayah.*', 'master.transport.*', 'pengaturan.*', 'hari-libur.*'))
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200/70">
+                        <i data-lucide="eye" class="w-3.5 h-3.5 text-amber-600"></i>
+                        Mode Lihat Saja
+                    </span>
+                @endif
                 <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200/70">
                     <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
                     {{ auth()->user()->roleLabel() }}
@@ -1023,7 +1027,7 @@
                 container.style.transform = `translateY(${shift}px)`;
                 clearTimeout(rbTimer);
                 rbTimer = setTimeout(() => {
-                    container.style.transform = 'translateY(0)';
+                    container.style.transform = '';
                 }, 130);
             }, { passive: true });
         }
@@ -1066,5 +1070,31 @@
         });
     </script>
     @stack('scripts')
+    @if(!auth()->user()->isAdmin() && request()->routeIs('pegawai.*', 'mitra.*', 'tim.*', 'master.wilayah.*', 'master.transport.*', 'pengaturan.*', 'hari-libur.*'))
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const mainEl = document.querySelector('main');
+            if (!mainEl) return;
+            mainEl.querySelectorAll('form').forEach(form => {
+                const method = (form.getAttribute('method') || 'GET').toUpperCase();
+                if (method !== 'GET') {
+                    form.querySelectorAll('button[type="submit"], input[type="submit"]').forEach(btn => btn.classList.add('hidden'));
+                    form.addEventListener('submit', e => e.preventDefault());
+                    if (form.classList.contains('inline')) {
+                        form.classList.add('hidden');
+                    }
+                }
+            });
+            mainEl.querySelectorAll('button, a').forEach(el => {
+                const txt = (el.textContent || '').trim().toLowerCase();
+                const isWriteAction = /^(tambah|import|edit|hapus|simpan|sync|\+\s*tambah)/.test(txt)
+                    || el.hasAttribute('@click') && /openadd|openimport|edit|hapus|delete|sync/i.test(el.getAttribute('@click') || '');
+                if (isWriteAction) {
+                    el.classList.add('hidden');
+                }
+            });
+        });
+    </script>
+    @endif
 </body>
 </html>

@@ -107,8 +107,14 @@ class User extends Authenticatable
         return $this->hasOne(MasterMitra::class, 'user_id');
     }
 
+    protected ?bool $cachedIsKatimIt = null;
+
     public function roleLabel(): string
     {
+        if ($this->isKatimIt()) {
+            return 'Ketua Tim IT (Admin)';
+        }
+
         return match ($this->role) {
             'admin' => 'Admin (IPDS)',
             'pimpinan' => 'Pimpinan (Kepala BPS)',
@@ -120,18 +126,52 @@ class User extends Authenticatable
         };
     }
 
+    public function isKatimIt(): bool
+    {
+        if ($this->cachedIsKatimIt !== null) {
+            return $this->cachedIsKatimIt;
+        }
+        if ($this->role !== 'katim') {
+            return $this->cachedIsKatimIt = false;
+        }
+
+        $tims = collect();
+        if ($this->timKerja) {
+            $tims->push($this->timKerja);
+        }
+        $managedIds = $this->managedTimKerjaIds();
+        if (!empty($managedIds)) {
+            $tims = $tims->merge(TimKerja::whereIn('id', $managedIds)->get(['id', 'nama', 'inisial']));
+        }
+
+        foreach ($tims as $tim) {
+            $haystack = trim((string) ($tim->nama ?? '') . ' ' . (string) ($tim->inisial ?? ''));
+            if ($haystack !== '' && preg_match('/\b(IT|IPDS)\b/i', $haystack)) {
+                return $this->cachedIsKatimIt = true;
+            }
+        }
+
+        return $this->cachedIsKatimIt = false;
+    }
+
     public function isAdmin(): bool
     {
-        return $this->role === 'admin';
+        return $this->role === 'admin' || $this->isKatimIt();
     }
 
     public function hasRole(string $role): bool
     {
+        if ($role === 'admin') {
+            return $this->isAdmin();
+        }
         return $this->role === $role;
     }
 
     public function hasAnyRole(array $roles): bool
     {
+        if (in_array('admin', $roles, true) && $this->isAdmin()) {
+            return true;
+        }
         return in_array($this->role, $roles, true);
     }
 

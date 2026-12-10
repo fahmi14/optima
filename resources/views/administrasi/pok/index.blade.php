@@ -128,6 +128,16 @@
                             <th class="py-3 px-3 text-right">Harga Satuan</th>
                             <th class="py-3 px-3 text-right">Jumlah</th>
                         </tr>
+                        <tr class="bg-white border-b border-slate-200/80">
+                            <th class="p-2"><input type="text" id="pok-col-kegiatan" placeholder="Cari Kegiatan..." class="w-full border border-slate-200 rounded-lg px-2.5 py-1.5 text-[11px] font-normal text-slate-700 bg-slate-50/70 focus:bg-white focus:outline-none focus:ring-1 focus:ring-indigo-300"></th>
+                            <th class="p-2"><input type="text" id="pok-col-output" placeholder="Cari Output (RO)..." class="w-full border border-slate-200 rounded-lg px-2.5 py-1.5 text-[11px] font-normal text-slate-700 bg-slate-50/70 focus:bg-white focus:outline-none focus:ring-1 focus:ring-indigo-300"></th>
+                            <th class="p-2"><input type="text" id="pok-col-komponen" placeholder="Cari Komponen..." class="w-full border border-slate-200 rounded-lg px-2.5 py-1.5 text-[11px] font-normal text-slate-700 bg-slate-50/70 focus:bg-white focus:outline-none focus:ring-1 focus:ring-indigo-300"></th>
+                            <th class="p-2"></th>
+                            <th class="p-2"><input type="text" id="pok-col-uraian" placeholder="Cari Uraian Rincian..." class="w-full border border-slate-200 rounded-lg px-2.5 py-1.5 text-[11px] font-normal text-slate-700 bg-slate-50/70 focus:bg-white focus:outline-none focus:ring-1 focus:ring-indigo-300"></th>
+                            <th class="p-2"></th>
+                            <th class="p-2"></th>
+                            <th class="p-2"></th>
+                        </tr>
                     </thead>
                     <tbody></tbody>
                 </table>
@@ -188,13 +198,20 @@
 <script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
-    $('#tbl-administrasi-pok').DataTable({
+    const pokTable = $('#tbl-administrasi-pok').DataTable({
         processing: true,
         serverSide: true,
         autoWidth: false,
+        orderCellsTop: true,
         ajax: {
             url: @json(route('administrasi.pok.data')),
-            data: (d) => Object.assign(d, { version_id: @json($selectedVersion->id) }),
+            data: (d) => Object.assign(d, {
+                version_id: @json($selectedVersion->id),
+                search_kegiatan: $('#pok-col-kegiatan').val() || '',
+                search_output: $('#pok-col-output').val() || '',
+                search_komponen: $('#pok-col-komponen').val() || '',
+                search_uraian: $('#pok-col-uraian').val() || '',
+            }),
         },
         pageLength: 25,
         columns: [
@@ -214,6 +231,12 @@ document.addEventListener('DOMContentLoaded', function () {
             info: 'Menampilkan _START_ - _END_ dari _TOTAL_ rincian',
             zeroRecords: 'Tidak ada rincian POK yang cocok',
         },
+    });
+
+    let pokColTimer = null;
+    $('#pok-col-kegiatan, #pok-col-output, #pok-col-komponen, #pok-col-uraian').on('input', function () {
+        clearTimeout(pokColTimer);
+        pokColTimer = setTimeout(() => pokTable.ajax.reload(), 250);
     });
 });
 </script>

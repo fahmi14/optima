@@ -79,13 +79,21 @@ Route::middleware('auth')->group(function () {
     Route::get('/daftar-pekerjaan', [DaftarPekerjaanController::class, 'index'])->name('daftar-pekerjaan.index');
     Route::get('/daftar-pekerjaan/data', [DaftarPekerjaanController::class, 'data'])->name('daftar-pekerjaan.data');
 
-    // Master Data (Khusus Admin IPDS)
-    Route::middleware('role:admin')->group(function () {
-        // Redirect /user lama ke /pegawai
+    // Master Data (View-Only untuk Ketua Tim & Organik non-IT)
+    Route::middleware('role:admin,katim,organik')->group(function () {
         Route::redirect('/user', '/pegawai');
-
-        // Master Data Pegawai Organik
         Route::get('/pegawai', [PegawaiController::class, 'index'])->name('pegawai.index');
+        Route::get('/mitra', [MitraController::class, 'index'])->name('mitra.index');
+        Route::get('/master/tim', [TimKerjaController::class, 'index'])->name('tim.index');
+        Route::get('/master/wilayah', [MasterWilayahController::class, 'index'])->name('master.wilayah.index');
+        Route::redirect('/master/kecamatan', '/master/wilayah')->name('kecamatan.index');
+        Route::get('/pengaturan', [PengaturanController::class, 'index'])->name('pengaturan.index');
+        Route::get('/master/transport', [MasterTransportController::class, 'index'])->name('master.transport.index');
+    });
+
+    // Master Data Write (Khusus Admin IPDS & Ketua Tim IT)
+    Route::middleware('role:admin')->group(function () {
+        // Master Data Pegawai Organik
         Route::post('/pegawai', [PegawaiController::class, 'store'])->name('pegawai.store');
         Route::put('/pegawai/{pegawai}', [PegawaiController::class, 'update'])->name('pegawai.update');
         Route::delete('/pegawai/{pegawai}', [PegawaiController::class, 'destroy'])->name('pegawai.destroy');
@@ -93,7 +101,6 @@ Route::middleware('auth')->group(function () {
         Route::post('/pegawai/import', [PegawaiController::class, 'import'])->name('pegawai.import');
 
         // Master Data Mitra Statistik (KEPKA Tahunan)
-        Route::get('/mitra', [MitraController::class, 'index'])->name('mitra.index');
         Route::post('/mitra', [MitraController::class, 'store'])->name('mitra.store');
         Route::put('/mitra/{mitra}', [MitraController::class, 'update'])->name('mitra.update');
         Route::delete('/mitra/{mitra}', [MitraController::class, 'destroy'])->name('mitra.destroy');
@@ -101,28 +108,21 @@ Route::middleware('auth')->group(function () {
         Route::post('/mitra/import', [MitraController::class, 'import'])->name('mitra.import');
 
         // Master Tim Kerja
-        Route::get('/master/tim', [TimKerjaController::class, 'index'])->name('tim.index');
         Route::post('/master/tim', [TimKerjaController::class, 'store'])->name('tim.store');
         Route::put('/master/tim/{tim}', [TimKerjaController::class, 'update'])->name('tim.update');
         Route::delete('/master/tim/{tim}', [TimKerjaController::class, 'destroy'])->name('tim.destroy');
 
         // Master Wilayah (5 Level: Kecamatan, Desa, SLS, Sub-SLS, NKS)
-        Route::get('/master/wilayah', [MasterWilayahController::class, 'index'])->name('master.wilayah.index');
         Route::post('/master/wilayah', [MasterWilayahController::class, 'store'])->name('master.wilayah.store');
         Route::put('/master/wilayah/{id}', [MasterWilayahController::class, 'update'])->name('master.wilayah.update');
         Route::delete('/master/wilayah/{id}', [MasterWilayahController::class, 'destroy'])->name('master.wilayah.destroy');
         Route::get('/master/wilayah/template/{tab}', [MasterWilayahController::class, 'downloadTemplate'])->name('master.wilayah.template');
         Route::post('/master/wilayah/import', [MasterWilayahController::class, 'import'])->name('master.wilayah.import');
 
-        // Master Kecamatan (Legacy redirect to Master Wilayah)
-        Route::redirect('/master/kecamatan', '/master/wilayah')->name('kecamatan.index');
-
         // Pengaturan SBML & Jam Kerja
-        Route::get('/pengaturan', [PengaturanController::class, 'index'])->name('pengaturan.index');
         Route::put('/pengaturan', [PengaturanController::class, 'update'])->name('pengaturan.update');
 
         // Master Transport (Tarif Per Kecamatan, Luar Kab & Batas Maksimal)
-        Route::get('/master/transport', [MasterTransportController::class, 'index'])->name('master.transport.index');
         Route::post('/master/transport', [MasterTransportController::class, 'store'])->name('master.transport.store');
         Route::put('/master/transport/{masterTransport}', [MasterTransportController::class, 'update'])->name('master.transport.update');
         Route::delete('/master/transport/{masterTransport}', [MasterTransportController::class, 'destroy'])->name('master.transport.destroy');
@@ -279,9 +279,11 @@ Route::middleware('auth')->group(function () {
         Route::get('/kintra/officer/{user}', [IntegrasiKintraController::class, 'officerDetail'])->name('kintra.officer');
     });
 
-    // Master Hari Libur & Tanggal Merah (Admin)
+    // Master Hari Libur & Tanggal Merah (View-Only untuk Katim & Organik; Write khusus Admin & Katim IT)
+    Route::get('/master/hari-libur', [HariLiburController::class, 'index'])
+        ->middleware('role:admin,katim,organik')
+        ->name('hari-libur.index');
     Route::middleware('role:admin')->group(function () {
-        Route::get('/master/hari-libur', [HariLiburController::class, 'index'])->name('hari-libur.index');
         Route::post('/master/hari-libur', [HariLiburController::class, 'store'])->name('hari-libur.store');
         Route::post('/master/hari-libur/sync', [HariLiburController::class, 'sync'])->name('hari-libur.sync');
         Route::put('/master/hari-libur/{hariLibur}', [HariLiburController::class, 'update'])->name('hari-libur.update');

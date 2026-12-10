@@ -64,6 +64,18 @@ class PokController extends Controller
         if ($request->filled('akun')) {
             $query->where('akun_kode', $request->input('akun'));
         }
+        if ($keg = trim((string) $request->input('search_kegiatan', ''))) {
+            $query->where(fn ($sq) => $sq->where('kegiatan_nama', 'like', "%{$keg}%")->orWhere('kegiatan_kode', 'like', "%{$keg}%"));
+        }
+        if ($ro = trim((string) $request->input('search_output', ''))) {
+            $query->where(fn ($sq) => $sq->where('ro_nama', 'like', "%{$ro}%")->orWhere('ro_kode', 'like', "%{$ro}%")->orWhere('kro_nama', 'like', "%{$ro}%"));
+        }
+        if ($komp = trim((string) $request->input('search_komponen', ''))) {
+            $query->where(fn ($sq) => $sq->where('komponen_nama', 'like', "%{$komp}%")->orWhere('komponen_kode', 'like', "%{$komp}%"));
+        }
+        if ($uraian = trim((string) $request->input('search_uraian', ''))) {
+            $query->where('uraian', 'like', "%{$uraian}%");
+        }
 
         return DataTables::eloquent($query)
             ->filter(function ($q) use ($request) {
@@ -286,9 +298,9 @@ class PokController extends Controller
         $query = PokItem::where('pok_version_id', $versionId);
 
         if ($category === 'translok') {
-            $query->whereRaw("UPPER(REPLACE(COALESCE(satuan, ''), ' ', '')) LIKE '%O-K%'");
+            $query->whereRaw("UPPER(REPLACE(REPLACE(TRIM(COALESCE(satuan, '')), ' ', ''), '-', '')) = 'OK'");
         } elseif ($category === 'honor') {
-            $query->whereRaw("UPPER(REPLACE(COALESCE(satuan, ''), ' ', '')) NOT LIKE '%O-K%'");
+            $query->whereRaw("UPPER(REPLACE(REPLACE(TRIM(COALESCE(satuan, '')), ' ', ''), '-', '')) != 'OK'");
         }
 
         if ($q !== '') {

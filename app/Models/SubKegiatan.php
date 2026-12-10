@@ -26,6 +26,8 @@ class SubKegiatan extends Model
         'urutan',
         'estimasi_jam_per_satuan',
         'honor_per_satuan',
+        'pok_item_id',
+        'pok_transport_item_id',
     ];
 
     protected function casts(): array
@@ -88,5 +90,15 @@ class SubKegiatan extends Model
     public function dokumenKak(): HasOne
     {
         return $this->hasOne(DokumenKak::class, 'sub_kegiatan_id');
+    }
+
+    public function pokItem(): BelongsTo
+    {
+        return $this->belongsTo(PokItem::class, 'pok_item_id');
+    }
+
+    public function pokTransportItem(): BelongsTo
+    {
+        return $this->belongsTo(PokItem::class, 'pok_transport_item_id');
     }
 }

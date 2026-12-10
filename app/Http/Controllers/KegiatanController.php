@@ -257,11 +257,18 @@ class KegiatanController extends Controller
             'pagu_honor' => ['nullable', 'numeric', 'min:0'],
             'pok_item_id' => ['nullable', 'exists:pok_items,id'],
             'pok_transport_item_id' => ['nullable', 'exists:pok_items,id'],
+            'honor_pok_item_ids' => ['nullable'],
+            'translok_pok_item_ids' => ['nullable'],
         ]);
 
+        $honorIds = $this->parsePokIds($request->input('honor_pok_item_ids'), $data['pok_item_id'] ?? null);
+        $translokIds = $this->parsePokIds($request->input('translok_pok_item_ids'), $data['pok_transport_item_id'] ?? null);
+
         $data['pagu_honor'] = $data['pagu_honor'] ?? 0;
-        $data['pok_item_id'] = $data['pok_item_id'] ?: null;
-        $data['pok_transport_item_id'] = $data['pok_transport_item_id'] ?: null;
+        $data['honor_pok_item_ids'] = $honorIds;
+        $data['translok_pok_item_ids'] = $translokIds;
+        $data['pok_item_id'] = $honorIds[0] ?? null;
+        $data['pok_transport_item_id'] = $translokIds[0] ?? null;
 
         $master->periodes()->create($data);
 
@@ -278,14 +285,36 @@ class KegiatanController extends Controller
             'pagu_honor' => ['nullable', 'numeric', 'min:0'],
             'pok_item_id' => ['nullable', 'exists:pok_items,id'],
             'pok_transport_item_id' => ['nullable', 'exists:pok_items,id'],
+            'honor_pok_item_ids' => ['nullable'],
+            'translok_pok_item_ids' => ['nullable'],
         ]);
 
+        $honorIds = $this->parsePokIds($request->input('honor_pok_item_ids'), $data['pok_item_id'] ?? null);
+        $translokIds = $this->parsePokIds($request->input('translok_pok_item_ids'), $data['pok_transport_item_id'] ?? null);
+
         $data['pagu_honor'] = $data['pagu_honor'] ?? 0;
-        $data['pok_item_id'] = $data['pok_item_id'] ?: null;
-        $data['pok_transport_item_id'] = $data['pok_transport_item_id'] ?: null;
+        $data['honor_pok_item_ids'] = $honorIds;
+        $data['translok_pok_item_ids'] = $translokIds;
+        $data['pok_item_id'] = $honorIds[0] ?? null;
+        $data['pok_transport_item_id'] = $translokIds[0] ?? null;
         $periode->update($data);
 
         return back()->with('success', 'Periode Kegiatan berhasil diperbarui.');
+    }
+
+    private function parsePokIds($raw, $fallbackId): array
+    {
+        $arr = is_string($raw) ? json_decode($raw, true) : (is_array($raw) ? $raw : []);
+        $ids = collect(is_array($arr) ? $arr : [])
+            ->map(fn ($v) => (int) $v)
+            ->filter(fn ($v) => $v > 0)
+            ->unique()
+            ->values()
+            ->all();
+        if (empty($ids) && !empty($fallbackId)) {
+            $ids = [(int) $fallbackId];
+        }
+        return $ids;
     }
 
     public function copyPeriode(Request $request, PeriodeKegiatan $periode): RedirectResponse
@@ -397,6 +426,20 @@ class KegiatanController extends Controller
         $terpakaiTransport = $periode->totalTerpakaiTransport();
         $sisaPagu = $periode->sisaPaguTransport();
 
+        $honorPokIds = is_array($periode->honor_pok_item_ids) && !empty($periode->honor_pok_item_ids)
+            ? $periode->honor_pok_item_ids
+            : ($periode->pok_item_id ? [$periode->pok_item_id] : []);
+        $translokPokIds = is_array($periode->translok_pok_item_ids) && !empty($periode->translok_pok_item_ids)
+            ? $periode->translok_pok_item_ids
+            : ($periode->pok_transport_item_id ? [$periode->pok_transport_item_id] : []);
+
+        $periodeHonorPokItems = !empty($honorPokIds)
+            ? \App\Models\PokItem::whereIn('id', $honorPokIds)->get()
+            : collect();
+        $periodeTranslokPokItems = !empty($translokPokIds)
+            ? \App\Models\PokItem::whereIn('id', $translokPokIds)->get()
+            : collect();
+
         return view('kegiatan.periode', compact(
             'periode',
             'otherPeriodes',
@@ -404,7 +447,9 @@ class KegiatanController extends Controller
             'kecamatans',
             'timKerjas',
             'terpakaiTransport',
-            'sisaPagu'
+            'sisaPagu',
+            'periodeHonorPokItems',
+            'periodeTranslokPokItems'
         ));
     }
 
@@ -421,6 +466,8 @@ class KegiatanController extends Controller
             'deadline_tahapan' => ['nullable', 'date', 'after_or_equal:tgl_mulai_tahapan'],
             'estimasi_jam_per_satuan' => ['nullable', 'numeric', 'gt:0'],
             'honor_per_satuan' => ['nullable', 'numeric', 'min:0'],
+            'pok_item_id' => ['nullable', 'exists:pok_items,id'],
+            'pok_transport_item_id' => ['nullable', 'exists:pok_items,id'],
         ], [
             'deadline_tahapan.after_or_equal' => 'Tanggal selesai tahapan tidak boleh lebih awal dari tanggal mulai.',
         ]);
@@ -456,6 +503,8 @@ class KegiatanController extends Controller
             'deadline_tahapan' => ['nullable', 'date', 'after_or_equal:tgl_mulai_tahapan'],
             'estimasi_jam_per_satuan' => ['nullable', 'numeric', 'gt:0'],
             'honor_per_satuan' => ['nullable', 'numeric', 'min:0'],
+            'pok_item_id' => ['nullable', 'exists:pok_items,id'],
+            'pok_transport_item_id' => ['nullable', 'exists:pok_items,id'],
         ], [
             'deadline_tahapan.after_or_equal' => 'Tanggal selesai tahapan tidak boleh lebih awal dari tanggal mulai.',
         ]);

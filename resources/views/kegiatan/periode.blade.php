@@ -542,7 +542,7 @@
 
     <!-- Modal Edit Tahapan (Sub-Kegiatan) -->
     <div x-show="editSub" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4 sm:p-6 transition-all">
-        <div class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 space-y-6 shadow-2xl border border-slate-100" x-if="editSub">
+        <div class="bg-white rounded-3xl max-w-xl w-full p-6 sm:p-8 space-y-5 shadow-2xl border border-slate-100 max-h-[90vh] overflow-y-auto" x-if="editSub">
             <div class="flex items-start justify-between gap-3 pb-3 border-b border-slate-100">
                 <div>
                     <span class="inline-block px-3 py-1 text-[10px] font-bold rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-100">Edit Tahapan</span>
@@ -663,6 +663,32 @@
                         <input type="number" name="honor_per_satuan" x-model.number="editSub.honor_per_satuan" min="0" class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 bg-white font-bold">
                     </div>
                 </div>
+                @if($periodeHonorPokItems->isNotEmpty() || $periodeTranslokPokItems->isNotEmpty())
+                <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    @if($periodeHonorPokItems->isNotEmpty())
+                    <div>
+                        <label class="block text-[11px] font-bold text-emerald-800 mb-1">Sumber POK Honor (dari Periode)</label>
+                        <select name="pok_item_id" x-model="editSub.pok_item_id" @change="onSelectEditSubPokHonor()" data-native-select class="w-full border border-emerald-200 rounded-xl px-3 py-2 bg-white text-xs font-semibold">
+                            <option value="">-- Pilih POK Honor --</option>
+                            @foreach($periodeHonorPokItems as $hPok)
+                                <option value="{{ $hPok->id }}" data-harga="{{ (int) round((float) $hPok->harga_satuan) }}">{{ $hPok->uraian }} (Rp {{ number_format((float) $hPok->harga_satuan, 0, ',', '.') }}/{{ $hPok->satuan }})</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    @endif
+                    @if($periodeTranslokPokItems->isNotEmpty())
+                    <div>
+                        <label class="block text-[11px] font-bold text-amber-800 mb-1">Sumber POK Translok (dari Periode)</label>
+                        <select name="pok_transport_item_id" x-model="editSub.pok_transport_item_id" data-native-select class="w-full border border-amber-200 rounded-xl px-3 py-2 bg-white text-xs font-semibold">
+                            <option value="">-- Pilih POK Translok --</option>
+                            @foreach($periodeTranslokPokItems as $tPok)
+                                <option value="{{ $tPok->id }}">{{ $tPok->uraian }} (Pagu Rp {{ number_format((float) $tPok->jumlah, 0, ',', '.') }})</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    @endif
+                </div>
+                @endif
                 <div class="grid grid-cols-2 gap-4">
                     <div>
                         <label class="block font-semibold text-slate-700 mb-1.5">Tanggal Mulai Tahapan</label>
@@ -683,7 +709,7 @@
 
     <!-- Modal Tambah Sub-Kegiatan -->
     <div x-show="openSub" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4 sm:p-6 transition-all">
-        <div class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 space-y-6 shadow-2xl border border-slate-100">
+        <div class="bg-white rounded-3xl max-w-xl w-full p-6 sm:p-8 space-y-5 shadow-2xl border border-slate-100 max-h-[90vh] overflow-y-auto">
             <div class="flex items-start justify-between gap-3 pb-3 border-b border-slate-100">
                 <div>
                     <span class="inline-block px-3 py-1 text-[10px] font-bold rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-100">Tahapan Baru</span>
@@ -791,9 +817,35 @@
                     </div>
                     <div>
                         <label class="block font-semibold text-slate-700 mb-1.5">Honor / Satuan (Rp)</label>
-                        <input type="number" name="honor_per_satuan" value="{{ (int) round((float) ($periode->pokItem?->harga_satuan ?? 0)) }}" min="0" class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 bg-slate-50/60 focus:bg-white focus:outline-none focus:ring-1 focus:ring-slate-400">
+                        <input type="number" name="honor_per_satuan" x-model.number="newSubHonorPerSatuan" min="0" class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 bg-slate-50/60 focus:bg-white focus:outline-none focus:ring-1 focus:ring-slate-400">
                     </div>
                 </div>
+                @if($periodeHonorPokItems->isNotEmpty() || $periodeTranslokPokItems->isNotEmpty())
+                <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    @if($periodeHonorPokItems->isNotEmpty())
+                    <div>
+                        <label class="block text-[11px] font-bold text-emerald-800 mb-1">Sumber POK Honor (dari Periode)</label>
+                        <select name="pok_item_id" x-model="newSubPokHonorId" @change="onSelectNewSubPokHonor()" data-native-select class="w-full border border-emerald-200 rounded-xl px-3 py-2 bg-white text-xs font-semibold">
+                            <option value="">-- Pilih POK Honor --</option>
+                            @foreach($periodeHonorPokItems as $hPok)
+                                <option value="{{ $hPok->id }}" data-harga="{{ (int) round((float) $hPok->harga_satuan) }}">{{ $hPok->uraian }} (Rp {{ number_format((float) $hPok->harga_satuan, 0, ',', '.') }}/{{ $hPok->satuan }})</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    @endif
+                    @if($periodeTranslokPokItems->isNotEmpty())
+                    <div>
+                        <label class="block text-[11px] font-bold text-amber-800 mb-1">Sumber POK Translok (dari Periode)</label>
+                        <select name="pok_transport_item_id" x-model="newSubPokTranslokId" data-native-select class="w-full border border-amber-200 rounded-xl px-3 py-2 bg-white text-xs font-semibold">
+                            <option value="">-- Pilih POK Translok --</option>
+                            @foreach($periodeTranslokPokItems as $tPok)
+                                <option value="{{ $tPok->id }}">{{ $tPok->uraian }} (Pagu Rp {{ number_format((float) $tPok->jumlah, 0, ',', '.') }})</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    @endif
+                </div>
+                @endif
                 <div class="grid grid-cols-2 gap-4">
                     <div>
                         <label class="block font-semibold text-slate-700 mb-1.5">Tanggal Mulai Tahapan</label>
@@ -1061,6 +1113,10 @@ window.periodePage = function () {
         subLevelMap: @json($periode->subKegiatans->pluck('level_wilayah', 'id')),
         newSubNama: '',
         newSubNoSurat: '',
+        newSubHonorPerSatuan: {{ (int) round((float) ($periode->pokItem?->harga_satuan ?? 0)) }},
+        newSubPokHonorId: '{{ $periodeHonorPokItems->first()?->id ?? '' }}',
+        newSubPokTranslokId: '{{ $periodeTranslokPokItems->first()?->id ?? '' }}',
+        periodeHonorPokMap: @js($periodeHonorPokItems->mapWithKeys(fn ($p) => [$p->id => (int) round((float) $p->harga_satuan)])),
         stGen: {
             open: false,
             mode: 'edit',
@@ -1138,6 +1194,19 @@ window.periodePage = function () {
             }
         },
 
+        onSelectNewSubPokHonor() {
+            const id = String(this.newSubPokHonorId || '');
+            if (id && this.periodeHonorPokMap[id] !== undefined) {
+                this.newSubHonorPerSatuan = Number(this.periodeHonorPokMap[id]);
+            }
+        },
+        onSelectEditSubPokHonor() {
+            if (!this.editSub) return;
+            const id = String(this.editSub.pok_item_id || '');
+            if (id && this.periodeHonorPokMap[id] !== undefined) {
+                this.editSub.honor_per_satuan = Number(this.periodeHonorPokMap[id]);
+            }
+        },
         openEditSubModal(sub, autoOpenStGen = false) {
             this.editSub = {
                 id: sub.id,
@@ -1151,6 +1220,8 @@ window.periodePage = function () {
                 level_wilayah: sub.level_wilayah || 'kecamatan',
                 estimasi_jam_per_satuan: Number(sub.estimasi_jam_per_satuan || 1),
                 honor_per_satuan: Number(sub.honor_per_satuan || 0),
+                pok_item_id: sub.pok_item_id ? String(sub.pok_item_id) : '',
+                pok_transport_item_id: sub.pok_transport_item_id ? String(sub.pok_transport_item_id) : '',
                 tgl_mulai_tahapan: sub.tgl_mulai_tahapan ? String(sub.tgl_mulai_tahapan).substring(0, 10) : '',
                 deadline_tahapan: sub.deadline_tahapan ? String(sub.deadline_tahapan).substring(0, 10) : ''
             };

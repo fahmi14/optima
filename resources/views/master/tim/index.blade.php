@@ -23,30 +23,36 @@
             <h1 class="text-lg font-bold text-slate-800">Master Tim Kerja BPS Wonosobo</h1>
             <p class="text-xs text-slate-500">Daftar tim kerja teknis dan subbagian.</p>
         </div>
+        @if(auth()->user()->isAdmin())
         <button @click="openAdd = true" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-slate-800 text-white rounded-xl hover:bg-slate-900 cursor-pointer">
             <i data-lucide="plus" class="w-3.5 h-3.5"></i>
             <span>Tambah Tim</span>
         </button>
+        @endif
     </div>
 
     <div class="bg-white border border-slate-200/80 rounded-2xl shadow-xs overflow-hidden">
         <table class="w-full text-left border-collapse text-xs">
             <thead>
                 <tr class="bg-slate-50/70 border-b border-slate-100 text-[11px] font-semibold text-slate-500 uppercase">
-                    <th class="py-3 px-4">Kode</th>
-                    <th class="py-3 px-4">Nama Tim Kerja</th>
+                    <th class="py-3 px-4">Nama Tim Kerja &amp; Inisial</th>
                     <th class="py-3 px-4">Ketua Tim</th>
                     <th class="py-3 px-4">Anggota / Kegiatan</th>
+                    @if(auth()->user()->isAdmin())
                     <th class="py-3 px-4 text-right">Aksi</th>
+                    @endif
                 </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
                 @foreach($timKerjas as $tim)
                 <tr class="hover:bg-slate-50/50">
-                    <td class="py-3 px-4 font-bold text-slate-700">{{ $tim->kode }}</td>
-                    <td class="py-3 px-4 font-semibold text-slate-800">{{ $tim->nama }}</td>
+                    <td class="py-3 px-4 font-semibold text-slate-800">
+                        <span>{{ $tim->nama }}</span>
+                        <span class="ml-1.5 inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200/70">{{ $tim->kode }}</span>
+                    </td>
                     <td class="py-3 px-4 text-slate-600">{{ $tim->ketua_tim ?? '-' }}</td>
                     <td class="py-3 px-4 text-slate-500">{{ $tim->users_count }} personil &middot; {{ $tim->master_kegiatans_count }} kegiatan</td>
+                    @if(auth()->user()->isAdmin())
                     <td class="py-3 px-4 text-right space-x-1">
                         <button @click="editTim = {{ $tim->toJson() }}" class="px-2.5 py-1 text-[11px] font-semibold bg-slate-100 text-slate-700 rounded-lg cursor-pointer">Edit</button>
                         <form method="POST" action="{{ route('tim.destroy', $tim) }}" class="inline" onsubmit="return optimaConfirm(event, 'Apakah Anda yakin ingin menghapus Tim Kerja {{ addslashes($tim->nama) }}?', 'Hapus Tim Kerja', 'danger', 'Ya, Hapus')">
@@ -54,6 +60,7 @@
                             <button type="submit" class="px-2.5 py-1 text-[11px] font-semibold bg-rose-50 text-rose-700 rounded-lg cursor-pointer">Hapus</button>
                         </form>
                     </td>
+                    @endif
                 </tr>
                 @endforeach
             </tbody>

@@ -246,27 +246,37 @@
                             $paguTrans = (float) $per->pagu_transport;
                             $paguHonor = (float) ($per->pagu_honor ?? 0);
 
+                            $honorIds = is_array($per->honor_pok_item_ids) && !empty($per->honor_pok_item_ids)
+                                ? $per->honor_pok_item_ids
+                                : ($per->pok_item_id ? [$per->pok_item_id] : []);
+                            $translokIds = is_array($per->translok_pok_item_ids) && !empty($per->translok_pok_item_ids)
+                                ? $per->translok_pok_item_ids
+                                : ($per->pok_transport_item_id ? [$per->pok_transport_item_id] : []);
+                            $mapPokSummary = fn ($p) => [
+                                'id' => $p->id,
+                                'uraian' => $p->uraian,
+                                'akun_kode' => $p->akun_kode,
+                                'ro_kode' => $p->ro_kode,
+                                'jumlah' => (float) $p->jumlah,
+                            ];
+                            $honorPokList = !empty($honorIds)
+                                ? \App\Models\PokItem::whereIn('id', $honorIds)->get()->map($mapPokSummary)->values()->all()
+                                : [];
+                            $translokPokList = !empty($translokIds)
+                                ? \App\Models\PokItem::whereIn('id', $translokIds)->get()->map($mapPokSummary)->values()->all()
+                                : [];
+
                             $perPayload = [
                                 'id' => $per->id,
                                 'nama_periode' => $per->nama_periode,
                                 'pagu_transport' => $paguTrans,
                                 'pagu_honor' => $paguHonor,
                                 'pok_item_id' => $per->pok_item_id,
-                                'pok_item' => $per->pokItem ? [
-                                    'id' => $per->pokItem->id,
-                                    'uraian' => $per->pokItem->uraian,
-                                    'akun_kode' => $per->pokItem->akun_kode,
-                                    'ro_kode' => $per->pokItem->ro_kode,
-                                    'jumlah' => (float) $per->pokItem->jumlah,
-                                ] : null,
+                                'honor_pok_items' => $honorPokList,
+                                'pok_item' => $honorPokList[0] ?? null,
                                 'pok_transport_item_id' => $per->pok_transport_item_id,
-                                'pok_transport_item' => $per->pokTransportItem ? [
-                                    'id' => $per->pokTransportItem->id,
-                                    'uraian' => $per->pokTransportItem->uraian,
-                                    'akun_kode' => $per->pokTransportItem->akun_kode,
-                                    'ro_kode' => $per->pokTransportItem->ro_kode,
-                                    'jumlah' => (float) $per->pokTransportItem->jumlah,
-                                ] : null,
+                                'translok_pok_items' => $translokPokList,
+                                'pok_transport_item' => $translokPokList[0] ?? null,
                             ];
 
                             $missingFields = [];
@@ -493,7 +503,9 @@
             <form method="POST" :action="'{{ url('/kegiatan') }}/' + addPeriodeMaster.id + '/periode'" class="space-y-4 text-xs">
                 @csrf
                 <input type="hidden" name="pok_item_id" :value="addPeriodePok.linkHonor ? (addPeriodePok.pok_item_id || '') : ''">
+                <input type="hidden" name="honor_pok_item_ids" :value="addPeriodePok.linkHonor ? JSON.stringify((addPeriodePok.selectedHonors || []).map(x => x.id)) : '[]'">
                 <input type="hidden" name="pok_transport_item_id" :value="addPeriodePok.linkTranslok ? (addPeriodePok.pok_transport_item_id || '') : ''">
+                <input type="hidden" name="translok_pok_item_ids" :value="addPeriodePok.linkTranslok ? JSON.stringify((addPeriodePok.selectedTransloks || []).map(x => x.id)) : '[]'">
                 <div>
                     <label class="block font-semibold text-slate-700 mb-1.5">Nama Periode</label>
                     <input type="text" name="nama_periode" required placeholder="Contoh: Periode April" class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5">
@@ -658,7 +670,9 @@
                 @csrf
                 @method('PUT')
                 <input type="hidden" name="pok_item_id" :value="editPeriode.link_pok ? (editPeriode.pok_item_id || '') : ''">
+                <input type="hidden" name="honor_pok_item_ids" :value="editPeriode.link_pok ? JSON.stringify((editPeriode.selected_honors || []).map(x => x.id)) : '[]'">
                 <input type="hidden" name="pok_transport_item_id" :value="editPeriode.link_translok ? (editPeriode.pok_transport_item_id || '') : ''">
+                <input type="hidden" name="translok_pok_item_ids" :value="editPeriode.link_translok ? JSON.stringify((editPeriode.selected_transloks || []).map(x => x.id)) : '[]'">
                 <div>
                     <label class="block font-semibold text-slate-700 mb-1.5">Nama Periode</label>
                     <input type="text" name="nama_periode" x-model="editPeriode.nama_periode" required class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 font-semibold">
@@ -1085,7 +1099,26 @@ window.kegiatanPage = function () {
         pokTranslokLoading: false,
 
         async loadPokMetaAndSearch() {
-            await this.searchPokByCategory('honor');
+            try {
+                const url = @json(route('administrasi.pok.search-items'))
+                    + '?tahun=' + encodeURIComponent(this.pokTahun || new Date().getFullYear())
+                    + '&version_id=' + encodeURIComponent(this.pokVersionId || 0)
+                    + '&q=';
+                const res = await fetch(url, { headers: { 'Accept': 'application/json' } });
+                const data = await res.json();
+                if (res.ok && data.ok) {
+                    if (Array.isArray(data.available_years) && data.available_years.length > 0) {
+                        this.pokAvailableYears = data.available_years;
+                    }
+                    this.pokVersions = data.versions || [];
+                    if (data.selected_version_id) {
+                        this.pokVersionId = Number(data.selected_version_id);
+                    }
+                }
+            } catch (e) {
+                console.error('Gagal memuat metadata POK:', e);
+            }
+            this.refreshActivePokSearches();
         },
 
         refreshActivePokSearches() {
@@ -1101,7 +1134,12 @@ window.kegiatanPage = function () {
 
         async searchPokByCategory(category = 'honor') {
             const isTranslok = category === 'translok';
-            const q = isTranslok ? this.pokTranslokQuery : this.pokHonorQuery;
+            const q = String(isTranslok ? this.pokTranslokQuery : this.pokHonorQuery || '').trim();
+            if (q === '') {
+                if (isTranslok) { this.pokTranslokResults = []; this.pokTranslokLoading = false; }
+                else { this.pokHonorResults = []; this.pokHonorLoading = false; }
+                return;
+            }
             if (isTranslok) { this.pokTranslokLoading = true; } else { this.pokHonorLoading = true; }
 
             try {
@@ -1205,12 +1243,12 @@ window.kegiatanPage = function () {
                 nama_periode: per.nama_periode,
                 pagu_transport: Number(per.pagu_transport || 0),
                 pagu_honor: Number(per.pagu_honor || 0),
-                link_pok: !!per.pok_item_id,
+                link_pok: !!(per.pok_item_id || (per.honor_pok_items && per.honor_pok_items.length)),
                 pok_item_id: per.pok_item_id || null,
-                selected_honors: per.pok_item ? [per.pok_item] : [],
-                link_translok: !!per.pok_transport_item_id,
+                selected_honors: Array.isArray(per.honor_pok_items) ? per.honor_pok_items : (per.pok_item ? [per.pok_item] : []),
+                link_translok: !!(per.pok_transport_item_id || (per.translok_pok_items && per.translok_pok_items.length)),
                 pok_transport_item_id: per.pok_transport_item_id || null,
-                selected_transloks: per.pok_transport_item ? [per.pok_transport_item] : []
+                selected_transloks: Array.isArray(per.translok_pok_items) ? per.translok_pok_items : (per.pok_transport_item ? [per.pok_transport_item] : [])
             };
             this.pokTahun = Number(this.editPeriode.master_tahun);
             this.pokVersionId = 0;

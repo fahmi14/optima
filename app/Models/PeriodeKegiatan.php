@@ -19,7 +19,9 @@ class PeriodeKegiatan extends Model
         'pagu_transport',
         'pagu_honor',
         'pok_item_id',
+        'honor_pok_item_ids',
         'pok_transport_item_id',
+        'translok_pok_item_ids',
     ];
 
     protected function casts(): array
@@ -29,6 +31,8 @@ class PeriodeKegiatan extends Model
             'tgl_selesai' => 'date',
             'pagu_transport' => 'decimal:2',
             'pagu_honor' => 'decimal:2',
+            'honor_pok_item_ids' => 'array',
+            'translok_pok_item_ids' => 'array',
         ];
     }
 
