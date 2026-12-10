@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Desa;
 use App\Models\DokumenDaftarHadir;
 use App\Models\DokumenDispensasi;
+use App\Models\DokumenKak;
 use App\Models\DokumenNotaDinas;
 use App\Models\DokumenPemberitahuanDesa;
 use App\Models\DokumenSk;
@@ -21,6 +22,7 @@ use App\Models\SubSls;
 use App\Models\User;
 use App\Services\DaftarHadirExportService;
 use App\Services\DispensasiExportService;
+use App\Services\KakExportService;
 use App\Services\NotaDinasExportService;
 use App\Services\PemberitahuanDesaExportService;
 use App\Services\SkWordExportService;
@@ -52,7 +54,8 @@ class SuratController extends Controller
         private readonly Sp3ExportService $sp3ExportService,
         private readonly PemberitahuanDesaExportService $pemberitahuanDesaExportService,
         private readonly DispensasiExportService $dispensasiExportService,
-        private readonly DaftarHadirExportService $daftarHadirExportService
+        private readonly DaftarHadirExportService $daftarHadirExportService,
+        private readonly KakExportService $kakExportService
     ) {}
 
     public function index(Request $request): View
@@ -1056,10 +1059,69 @@ class SuratController extends Controller
             ])
             ->values();
 
+        $landasansByYear = Landasan::orderByDesc('tahun')
+            ->get(['tahun', 'no_dipa', 'tgl_dipa'])
+            ->mapWithKeys(fn (Landasan $l) => [
+                (int) $l->tahun => [
+                    'tahun' => (int) $l->tahun,
+                    'no_dipa' => $l->no_dipa ?? '',
+                    'tgl_dipa' => $l->tgl_dipa?->format('Y-m-d') ?? '',
+                ],
+            ]);
+
+        $existingKaks = DokumenKak::with(['subKegiatan.periodeKegiatan.masterKegiatan'])
+            ->orderByDesc('tahun')
+            ->orderByDesc('id')
+            ->get()
+            ->map(function (DokumenKak $k) {
+                $sub = $k->subKegiatan;
+                $periode = $sub?->periodeKegiatan;
+                $master = $periode?->masterKegiatan;
+                $masterNama = trim((string) ($master?->nama_lengkap ?: $master?->nama ?: ''));
+                $periodeNama = trim((string) ($periode?->nama_periode ?? ''));
+                $kegName = trim(implode(' ', array_filter([$masterNama, $periodeNama])));
+                $subNama = trim((string) ($sub?->nama ?? ''));
+                return [
+                    'id' => $k->id,
+                    'tahun' => (int) $k->tahun,
+                    'label' => trim(($kegName ?: '-') . ($subNama ? " — {$subNama}" : '')),
+                    'source_keg_name' => $kegName,
+                    'source_sub_name' => $subNama,
+                    'judul_1' => $k->judul_1,
+                    'judul_2' => $k->judul_2,
+                    'judul_3' => $k->judul_3,
+                    'program_kode' => $k->program_kode,
+                    'program_nama' => $k->program_nama,
+                    'kegiatan_kode' => $k->kegiatan_kode,
+                    'kegiatan_nama' => $k->kegiatan_nama,
+                    'kro_kode' => $k->kro_kode,
+                    'kro_nama' => $k->kro_nama,
+                    'ro_kode' => $k->ro_kode,
+                    'ro_nama' => $k->ro_nama,
+                    'komponen_kode' => $k->komponen_kode,
+                    'komponen_nama' => $k->komponen_nama,
+                    'pok_item_id' => $k->pok_item_id,
+                    'latar_belakang' => $k->latar_belakang,
+                    'dasar_hukum' => $k->dasar_hukum_json ?? [],
+                    'tujuan_pengantar' => $k->tujuan_pengantar,
+                    'tujuan_poin' => $k->tujuan_poin_json ?? [],
+                    'peserta' => $k->peserta,
+                    'jadwal_lokasi' => $k->jadwal_lokasi,
+                    'no_dipa' => $k->no_dipa,
+                    'tgl_dipa' => $k->tgl_dipa?->format('Y-m-d') ?? '',
+                    'rab_rows' => $k->rab_rows_json ?? [],
+                    'keluaran' => $k->keluaran,
+                    'ppk_nama' => $k->ppk_nama,
+                ];
+            })
+            ->values();
+
         return view('administrasi.pendukung.index', [
             'tahun' => $tahun,
             'availableYears' => $availableYears,
             'pesertaCandidates' => $pesertaCandidates,
+            'landasansByYear' => $landasansByYear,
+            'existingKaks' => $existingKaks,
         ]);
     }
 
@@ -1081,6 +1143,7 @@ class SuratController extends Controller
                 'penugasans.user.masterMitra:id,user_id,alamat_kecamatan',
                 'dokumenNotaDinas',
                 'dokumenDaftarHadir',
+                'dokumenKak',
             ])
             ->where('master_kegiatans.tahun', $tahun);
 
@@ -1095,6 +1158,8 @@ class SuratController extends Controller
         $kepalaUser = User::where('role', 'pimpinan')
             ->orWhere('jabatan', 'like', '%Kepala BPS%')
             ->first(['id', 'name', 'nip', 'jabatan', 'kecamatan_id']);
+
+        $landasansMap = Landasan::get(['tahun', 'no_dipa', 'tgl_dipa'])->keyBy('tahun');
 
         return DataTables::eloquent($query)
             ->orderColumn('nama_kegiatan', 'master_kegiatans.nama $1, periode_kegiatans.nama_periode $1, sub_kegiatans.id asc')
@@ -1303,7 +1368,99 @@ class SuratController extends Controller
                     'delete_url' => $dh ? route('administrasi.pendukung.daftar-hadir.destroy', $dh) : null,
                 ];
             })
-            ->only(['id', 'nama_kegiatan', 'nama_tahapan', 'periode_label', 'fasih_info', 'nota_dinas_info', 'daftar_hadir_info'])
+            ->addColumn('kak_info', function (SubKegiatan $s) use ($landasansMap, $tahun) {
+                $kak = $s->dokumenKak;
+                $periode = $s->periodeKegiatan;
+                $master = $periode?->masterKegiatan;
+                $pok = $periode?->pokItem;
+                $defaultKegiatan = trim(implode(' ', array_filter([
+                    trim((string) ($master?->nama_lengkap ?: $master?->nama ?: '')),
+                    trim((string) ($periode?->nama_periode ?? '')),
+                ])));
+                $tahunKeg = (int) ($master?->tahun ?? $tahun);
+                $landasanTahun = $landasansMap->get($tahunKeg);
+                $jadwalStr = $this->formatJadwalRange($s->tgl_mulai_tahapan, $s->deadline_tahapan);
+
+                $ppkUser = User::where('jabatan', 'like', '%Pejabat Pembuat Komitmen%')
+                    ->orWhere('jabatan', 'like', '%PPK%')
+                    ->first(['name']);
+
+                $defaultDasarHukum = [
+                    'Undang-Undang Nomor 16 Tahun 1997 tentang Statistik;',
+                    'Peraturan Pemerintah RI Nomor 51 Tahun 1999 tentang Penyelenggaraan Statistik;',
+                    'Peraturan Presiden RI Nomor 86 Tahun 2007 tentang Badan Pusat Statistik;',
+                    'Peraturan Kepala Badan Pusat Statistik Nomor 7 Tahun 2008 tentang Organisasi dan Tata Kerja Badan Pusat Statistik;',
+                ];
+
+                $defaultTujuanPoin = [
+                    "Terselenggaranya {$s->nama} {$defaultKegiatan} sesuai pedoman yang berlaku.",
+                    'Tercapainya target cakupan dan ketepatan waktu pelaksanaan kegiatan.',
+                    'Meningkatnya kualitas data statistik di Kabupaten Wonosobo.',
+                ];
+
+                $defaultRab = [];
+                if ($pok) {
+                    $vol = (float) ($s->penugasans->sum('target_volume') ?: $pok->volume ?: 1);
+                    $harga = (float) ($s->honor_per_satuan ?: $pok->harga_satuan ?: 0);
+                    $defaultRab[] = [
+                        'akun' => $pok->akun_kode ?: '521213',
+                        'akun_nama' => $pok->akun_nama ?: 'Belanja Honor Output Kegiatan',
+                        'uraian' => $pok->uraian ?: "{$s->nama} {$defaultKegiatan}",
+                        'volume' => $vol,
+                        'satuan' => $s->satuan_volume ?: ($pok->satuan ?: 'O-K'),
+                        'harga_satuan' => $harga,
+                        'jumlah' => round($vol * $harga),
+                    ];
+                }
+
+                $petugasCount = $s->penugasans->pluck('user_id')->unique()->count();
+                $defaultPeserta = $petugasCount > 0
+                    ? "Petugas {$s->nama} {$defaultKegiatan} sebanyak {$petugasCount} orang di Kabupaten Wonosobo."
+                    : "Peserta {$s->nama} {$defaultKegiatan} Kabupaten Wonosobo.";
+
+                $roRaw = trim((string) ($pok?->ro_nama ?? ''));
+                $roShort = str_contains($roRaw, ':') ? trim(substr($roRaw, strpos($roRaw, ':') + 1)) : $roRaw;
+                $roProper = $roShort !== '' ? mb_convert_case(mb_strtolower($roShort, 'UTF-8'), MB_CASE_TITLE, 'UTF-8') : '-';
+
+                return [
+                    'exists' => (bool) $kak,
+                    'id' => $kak?->id,
+                    'sub_kegiatan_id' => $s->id,
+                    'tahun' => $kak?->tahun ?? $tahunKeg,
+                    'kegiatan_label' => $defaultKegiatan,
+                    'tahapan_nama' => $s->nama,
+                    'judul_1' => $kak?->judul_1 ?? mb_strtoupper((string) $s->nama, 'UTF-8'),
+                    'judul_2' => $kak?->judul_2 ?? mb_strtoupper($defaultKegiatan, 'UTF-8'),
+                    'judul_3' => $kak?->judul_3 ?? 'BPS KABUPATEN WONOSOBO',
+                    'program_kode' => $kak?->program_kode ?? ($pok?->program_kode ?: '054.01.GG'),
+                    'program_nama' => $kak?->program_nama ?? ($pok?->program_nama ?: 'Program Penyediaan dan Pelayanan Informasi Statistik'),
+                    'kegiatan_kode' => $kak?->kegiatan_kode ?? ($pok?->kegiatan_kode ?: '-'),
+                    'kegiatan_nama' => $kak?->kegiatan_nama ?? ($pok?->kegiatan_nama ?: '-'),
+                    'kro_kode' => $kak?->kro_kode ?? ($pok?->kro_kode ?: '-'),
+                    'kro_nama' => $kak?->kro_nama ?? ($pok?->kro_nama ?: '-'),
+                    'ro_kode' => $kak?->ro_kode ?? ($pok?->ro_kode ?: '-'),
+                    'ro_nama' => $kak?->ro_nama ?? $roProper,
+                    'komponen_kode' => $kak?->komponen_kode ?? ($pok?->komponen_kode ?: '-'),
+                    'komponen_nama' => $kak?->komponen_nama ?? ($pok?->komponen_nama ?: '-'),
+                    'pok_item_id' => $kak?->pok_item_id ?? $periode?->pok_item_id,
+                    'latar_belakang' => $kak?->latar_belakang ?? "Badan Pusat Statistik (BPS) sebagai lembaga pemerintah yang bertugas melakukan kegiatan statistik dasar melaksanakan {$defaultKegiatan} Tahun {$tahunKeg}. Untuk kelancaran pelaksanaan tahapan {$s->nama}, disusun Kerangka Acuan Kerja (KAK) sebagai pedoman pelaksanaan.",
+                    'dasar_hukum' => is_array($kak?->dasar_hukum_json) && !empty($kak->dasar_hukum_json) ? $kak->dasar_hukum_json : $defaultDasarHukum,
+                    'tujuan_pengantar' => $kak?->tujuan_pengantar ?? "Tujuan dari kegiatan {$s->nama} {$defaultKegiatan} antara lain:",
+                    'tujuan_poin' => is_array($kak?->tujuan_poin_json) && !empty($kak->tujuan_poin_json) ? $kak->tujuan_poin_json : $defaultTujuanPoin,
+                    'peserta' => $kak?->peserta ?? $defaultPeserta,
+                    'jadwal_lokasi' => $kak?->jadwal_lokasi ?? "Tanggal {$jadwalStr} di Kabupaten Wonosobo.",
+                    'no_dipa' => $kak?->no_dipa ?? ($landasanTahun?->no_dipa ?: ''),
+                    'tgl_dipa' => $kak?->tgl_dipa?->format('Y-m-d') ?? ($landasanTahun?->tgl_dipa?->format('Y-m-d') ?? ''),
+                    'rab_rows' => is_array($kak?->rab_rows_json) && !empty($kak->rab_rows_json) ? $kak->rab_rows_json : $defaultRab,
+                    'keluaran' => $kak?->keluaran ?? "Hasil yang diharapkan dari pelaksanaan {$s->nama} ini adalah terlaksananya {$defaultKegiatan} dengan baik dan tepat waktu.",
+                    'tgl_kak' => $kak?->tgl_kak?->format('Y-m-d') ?? ($s->tgl_mulai_tahapan?->format('Y-m-d') ?? now()->format('Y-m-d')),
+                    'ppk_nama' => $kak?->ppk_nama ?? ($ppkUser?->name ?? ''),
+                    'word_url' => $kak ? route('administrasi.pendukung.kak.word', $kak) : null,
+                    'pdf_url' => $kak ? route('administrasi.pendukung.kak.pdf', $kak) : null,
+                    'delete_url' => $kak ? route('administrasi.pendukung.kak.destroy', $kak) : null,
+                ];
+            })
+            ->only(['id', 'nama_kegiatan', 'nama_tahapan', 'periode_label', 'fasih_info', 'nota_dinas_info', 'daftar_hadir_info', 'kak_info'])
             ->toJson();
     }
 
@@ -1986,5 +2143,120 @@ class SuratController extends Controller
     {
         $dokumenDaftarHadir->delete();
         return response()->json(['ok' => true, 'message' => 'Daftar Hadir berhasil dihapus.']);
+    }
+
+    public function saveKak(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'sub_kegiatan_id' => ['required', 'exists:sub_kegiatans,id'],
+            'tahun' => ['required', 'integer', 'min:2020', 'max:2100'],
+            'judul_1' => ['required', 'string', 'max:255'],
+            'judul_2' => ['required', 'string', 'max:255'],
+            'judul_3' => ['required', 'string', 'max:255'],
+            'program_kode' => ['nullable', 'string', 'max:100'],
+            'program_nama' => ['nullable', 'string', 'max:500'],
+            'kegiatan_kode' => ['nullable', 'string', 'max:100'],
+            'kegiatan_nama' => ['nullable', 'string', 'max:500'],
+            'kro_kode' => ['nullable', 'string', 'max:100'],
+            'kro_nama' => ['nullable', 'string', 'max:500'],
+            'ro_kode' => ['nullable', 'string', 'max:100'],
+            'ro_nama' => ['nullable', 'string', 'max:500'],
+            'komponen_kode' => ['nullable', 'string', 'max:100'],
+            'komponen_nama' => ['nullable', 'string', 'max:500'],
+            'pok_item_id' => ['nullable', 'integer'],
+            'latar_belakang' => ['required', 'string'],
+            'dasar_hukum_json' => ['required', 'string'],
+            'tujuan_pengantar' => ['required', 'string'],
+            'tujuan_poin_json' => ['required', 'string'],
+            'peserta' => ['required', 'string'],
+            'jadwal_lokasi' => ['required', 'string'],
+            'no_dipa' => ['nullable', 'string', 'max:255'],
+            'tgl_dipa' => ['nullable', 'date'],
+            'rab_rows_json' => ['required', 'string'],
+            'keluaran' => ['required', 'string'],
+            'tgl_kak' => ['required', 'date'],
+            'ppk_nama' => ['required', 'string', 'max:255'],
+        ]);
+
+        $dasarHukum = json_decode($data['dasar_hukum_json'], true);
+        $tujuanPoin = json_decode($data['tujuan_poin_json'], true);
+        $rabRows = json_decode($data['rab_rows_json'], true);
+
+        DokumenKak::updateOrCreate(
+            ['sub_kegiatan_id' => $data['sub_kegiatan_id']],
+            [
+                'tahun' => $data['tahun'],
+                'judul_1' => trim($data['judul_1']),
+                'judul_2' => trim($data['judul_2']),
+                'judul_3' => trim($data['judul_3']),
+                'program_kode' => trim((string) ($data['program_kode'] ?? '')),
+                'program_nama' => trim((string) ($data['program_nama'] ?? '')),
+                'kegiatan_kode' => trim((string) ($data['kegiatan_kode'] ?? '')),
+                'kegiatan_nama' => trim((string) ($data['kegiatan_nama'] ?? '')),
+                'kro_kode' => trim((string) ($data['kro_kode'] ?? '')),
+                'kro_nama' => trim((string) ($data['kro_nama'] ?? '')),
+                'ro_kode' => trim((string) ($data['ro_kode'] ?? '')),
+                'ro_nama' => trim((string) ($data['ro_nama'] ?? '')),
+                'komponen_kode' => trim((string) ($data['komponen_kode'] ?? '')),
+                'komponen_nama' => trim((string) ($data['komponen_nama'] ?? '')),
+                'pok_item_id' => $data['pok_item_id'] ?? null,
+                'latar_belakang' => trim($data['latar_belakang']),
+                'dasar_hukum_json' => is_array($dasarHukum) ? array_values($dasarHukum) : [],
+                'tujuan_pengantar' => trim($data['tujuan_pengantar']),
+                'tujuan_poin_json' => is_array($tujuanPoin) ? array_values($tujuanPoin) : [],
+                'peserta' => trim($data['peserta']),
+                'jadwal_lokasi' => trim($data['jadwal_lokasi']),
+                'no_dipa' => trim((string) ($data['no_dipa'] ?? '')),
+                'tgl_dipa' => $data['tgl_dipa'] ?? null,
+                'rab_rows_json' => is_array($rabRows) ? array_values($rabRows) : [],
+                'keluaran' => trim($data['keluaran']),
+                'tgl_kak' => $data['tgl_kak'],
+                'ppk_nama' => trim($data['ppk_nama']),
+                'created_by' => Auth::id(),
+            ]
+        );
+
+        return back()->with('success', 'Dokumen KAK berhasil disimpan.');
+    }
+
+    public function exportKakWord(DokumenKak $dokumenKak): BinaryFileResponse
+    {
+        return $this->kakExportService->downloadDocx($dokumenKak);
+    }
+
+    public function exportKakPdf(DokumenKak $dokumenKak): Response
+    {
+        $payload = $this->kakExportService->buildPayload($dokumenKak);
+        $html = view('administrasi.pendukung.kak_print', [
+            'doc' => $dokumenKak,
+            'vars' => $payload['vars'],
+            'dasar_hukum' => $payload['dasar_hukum'],
+            'tujuan_poin' => $payload['tujuan_poin'],
+            'rab_rows' => $payload['rab_rows'],
+        ])->render();
+
+        $options = new Options();
+        $options->set('isHtml5ParserEnabled', true);
+        $options->set('isRemoteEnabled', true);
+        $options->set('defaultFont', 'Arial');
+
+        $dompdf = new Dompdf($options);
+        $dompdf->loadHtml($html, 'UTF-8');
+        $dompdf->setPaper('A4', 'portrait');
+        $dompdf->render();
+
+        $safeName = preg_replace('/[^a-zA-Z0-9_-]+/', '_', $dokumenKak->subKegiatan?->nama ?: 'KAK');
+        $filename = "KAK_{$safeName}_{$dokumenKak->tahun}.pdf";
+
+        return response($dompdf->output(), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => "inline; filename=\"{$filename}\"",
+        ]);
+    }
+
+    public function destroyKak(DokumenKak $dokumenKak): JsonResponse
+    {
+        $dokumenKak->delete();
+        return response()->json(['ok' => true, 'message' => 'Dokumen KAK berhasil dihapus.']);
     }
 }
