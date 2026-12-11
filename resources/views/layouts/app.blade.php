@@ -502,6 +502,20 @@
 
             @if(auth()->user()->hasAnyRole(['admin', 'katim', 'keuangan', 'pimpinan']))
             <div>
+                <p class="px-3 text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2.5">SAKIP</p>
+                <div class="space-y-1">
+                    <a href="{{ route('sakip.monitoring') }}" class="flex items-center gap-3 px-3.5 py-2.5 text-xs font-semibold rounded-xl transition-all {{ request()->routeIs('sakip.monitoring') ? 'bg-slate-800 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
+                        <i data-lucide="bar-chart-3" class="w-4 h-4 {{ request()->routeIs('sakip.monitoring') ? 'text-white' : 'text-slate-400' }}"></i>
+                        <span>Monitoring</span>
+                    </a>
+                    <a href="{{ route('sakip.input-progres') }}" class="flex items-center gap-3 px-3.5 py-2.5 text-xs font-semibold rounded-xl transition-all {{ request()->routeIs('sakip.input-progres') ? 'bg-slate-800 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
+                        <i data-lucide="clipboard-edit" class="w-4 h-4 {{ request()->routeIs('sakip.input-progres') ? 'text-white' : 'text-slate-400' }}"></i>
+                        <span>Input Progres</span>
+                    </a>
+                </div>
+            </div>
+
+            <div>
                 <p class="px-3 text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2.5">Integrasi</p>
                 <div class="space-y-1">
                     <a href="{{ route('integrasi.kintra.index') }}" class="flex items-center gap-3 px-3.5 py-2.5 text-xs font-semibold rounded-xl transition-all {{ request()->routeIs('integrasi.kintra.*') ? 'bg-slate-800 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">

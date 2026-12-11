@@ -180,6 +180,13 @@
                                     <i data-lucide="user-plus" class="w-3.5 h-3.5"></i>
                                     <span>Tambah Petugas</span>
                                 </a>
+                                @if($sub->penugasans->count() > 0)
+                                    <a href="{{ route('penugasan.edit-massal', $sub) }}"
+                                       class="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200/80 hover:bg-indigo-100 rounded-xl transition whitespace-nowrap cursor-pointer">
+                                        <i data-lucide="table-2" class="w-3.5 h-3.5"></i>
+                                        <span>Edit Massal</span>
+                                    </a>
+                                @endif
                                 <button type="button" @click="openEditSubModal({{ $sub->toJson() }})"
                                     class="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 text-xs font-semibold bg-indigo-50/80 text-indigo-700 border border-indigo-200/70 hover:bg-indigo-100 rounded-xl transition whitespace-nowrap cursor-pointer"
                                     title="Edit tahapan ini">

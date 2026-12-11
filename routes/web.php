@@ -24,6 +24,7 @@ use App\Http\Controllers\PenugasanWizardController;
 use App\Http\Controllers\PokController;
 use App\Http\Controllers\RekapKegiatanController;
 use App\Http\Controllers\RencanaKegiatanController;
+use App\Http\Controllers\SakipController;
 use App\Http\Controllers\SuratController;
 use App\Http\Controllers\TimKerjaController;
 use App\Http\Controllers\TransportController;
@@ -180,6 +181,9 @@ Route::middleware('auth')->group(function () {
         Route::get('/sub/{sub}/wizard/copas-search', [PenugasanWizardController::class, 'searchCopasUsers'])->name('penugasan.wizard.copas_search');
         Route::post('/sub/{sub}/penugasan', [PenugasanController::class, 'store'])->name('penugasan.store');
         Route::put('/penugasan/{penugasan}', [PenugasanController::class, 'update'])->name('penugasan.update');
+        Route::get('/sub/{sub}/edit-massal', [PenugasanController::class, 'editMassal'])->name('penugasan.edit-massal');
+        Route::post('/sub/{sub}/edit-massal/validate', [PenugasanController::class, 'validateEditMassal'])->name('penugasan.edit-massal.validate');
+        Route::post('/sub/{sub}/edit-massal', [PenugasanController::class, 'saveEditMassal'])->name('penugasan.edit-massal.save');
         Route::post('/penugasan/{penugasan}/verify', [PenugasanController::class, 'verify'])->name('penugasan.verify');
         Route::delete('/penugasan/{penugasan}', [PenugasanController::class, 'destroy'])->name('penugasan.destroy');
         Route::get('/penugasan/template', [PenugasanController::class, 'downloadTemplate'])->name('penugasan.template');
@@ -267,6 +271,13 @@ Route::middleware('auth')->group(function () {
         Route::post('/pok/import', [PokController::class, 'import'])->name('pok.import');
         Route::delete('/pok/version/{pokVersion}', [PokController::class, 'destroyVersion'])->name('pok.version.destroy');
         Route::get('/pok/search-items', [PokController::class, 'searchItems'])->name('pok.search-items');
+    });
+
+    // SAKIP -> Monitoring & Input Progres
+    Route::middleware('role:admin,katim,keuangan,pimpinan')->prefix('sakip')->name('sakip.')->group(function () {
+        Route::get('/monitoring', [SakipController::class, 'monitoring'])->name('monitoring');
+        Route::get('/input-progres', [SakipController::class, 'inputProgres'])->name('input-progres');
+        Route::post('/input-progres/{periode}', [SakipController::class, 'saveProgres'])->name('save-progres');
     });
 
     // Integrasi -> KINTRA

@@ -14,6 +14,7 @@ use App\Models\SubSls;
 use App\Services\ExcelImportExportService;
 use App\Services\TransportValidationService;
 use Carbon\Carbon;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -345,5 +346,457 @@ class PenugasanController extends Controller
         }
 
         return $set;
+    }
+
+    public function editMassal(SubKegiatan $sub)
+    {
+        $sub->load([
+            'periodeKegiatan.masterKegiatan',
+            'penugasans' => fn ($q) => $q->with(['user:id,name,nip,role', 'kecamatan:id,kode,nama']),
+        ]);
+
+        $level = $sub->level_wilayah ?: 'kecamatan';
+        $neededLabels = [];
+        foreach ($sub->penugasans as $p) {
+            if (is_array($p->wilayah_tugas)) {
+                foreach ($p->wilayah_tugas as $lbl) {
+                    $t = trim((string) $lbl);
+                    if ($t !== '') {
+                        $neededLabels[$t] = true;
+                    }
+                }
+            }
+        }
+        $labelToCode = $this->buildLabelToCodeMap($level, array_keys($neededLabels));
+
+        $rows = $sub->penugasans
+            ->sortBy(fn ($p) => mb_strtolower($p->user?->name ?? ''))
+            ->values()
+            ->map(function (Penugasan $p) use ($labelToCode) {
+                $labels = is_array($p->wilayah_tugas)
+                    ? array_values(array_filter(array_map('trim', $p->wilayah_tugas)))
+                    : [];
+
+                $codes = [];
+                foreach ($labels as $lbl) {
+                    if (isset($labelToCode[$lbl])) {
+                        $codes[] = $labelToCode[$lbl];
+                    }
+                }
+
+                if (empty($codes) && empty($labels) && $p->kecamatan) {
+                    $codes[] = (string) $p->kecamatan->kode;
+                    $labels[] = "Kec. {$p->kecamatan->nama}";
+                }
+
+                return [
+                    'id' => $p->id,
+                    'user_name' => $p->user?->name ?? 'Tanpa Nama',
+                    'user_nip' => $p->user?->nip ?: '-',
+                    'user_role' => $p->user?->role ?? '-',
+                    'target_volume' => (int) $p->target_volume,
+                    'satuan_volume' => (string) $p->satuan_volume,
+                    'id_wilayah' => implode(', ', $codes),
+                    'wilayah_labels' => $labels,
+                    'wilayah_display' => implode('; ', $labels),
+                    'kecamatan_id' => $p->kecamatan_id,
+                    'kecamatan_nama' => $p->kecamatan?->nama ?? '',
+                ];
+            })
+            ->all();
+
+        return view('penugasan.edit_massal', compact('sub', 'rows'));
+    }
+
+    public function validateEditMassal(Request $request, SubKegiatan $sub): JsonResponse
+    {
+        $rows = $request->input('rows', []);
+        if (!is_array($rows)) {
+            return response()->json(['message' => 'Format data tidak valid.'], 422);
+        }
+
+        $level = $sub->level_wilayah ?: 'kecamatan';
+        $results = [];
+
+        foreach ($rows as $row) {
+            $id = (int) ($row['id'] ?? 0);
+            $target = $row['target_volume'] ?? null;
+            $satuan = trim((string) ($row['satuan_volume'] ?? ''));
+            $rawIdWilayah = trim((string) ($row['id_wilayah'] ?? ''));
+
+            $errors = [];
+            $errorFields = [];
+            if (!is_numeric($target) || (int) $target < 1) {
+                $errors[] = 'Target minimal 1';
+                $errorFields[] = 'target_volume';
+            }
+            if ($satuan === '') {
+                $errors[] = 'Satuan wajib diisi';
+                $errorFields[] = 'satuan_volume';
+            } elseif (mb_strlen($satuan) > 50) {
+                $errors[] = 'Satuan maksimal 50 karakter';
+                $errorFields[] = 'satuan_volume';
+            }
+
+            $resolved = $this->resolveWilayahIdList($rawIdWilayah, $level);
+            if (!$resolved['valid']) {
+                $errors[] = $resolved['error'];
+                $errorFields[] = 'id_wilayah';
+            }
+
+            $results[] = [
+                'id' => $id,
+                'valid' => empty($errors),
+                'error' => implode('; ', $errors),
+                'error_fields' => $errorFields,
+                'wilayah_labels' => $resolved['labels'],
+                'wilayah_display' => implode('; ', $resolved['labels']),
+                'kecamatan_id' => $resolved['kecamatan_id'],
+                'code_normalized' => $resolved['code_normalized'],
+            ];
+        }
+
+        return response()->json(['results' => $results]);
+    }
+
+    public function saveEditMassal(Request $request, SubKegiatan $sub): JsonResponse
+    {
+        $rows = $request->input('rows', []);
+        if (!is_array($rows) || empty($rows)) {
+            return response()->json(['ok' => false, 'message' => 'Tidak ada data penugasan untuk disimpan.'], 422);
+        }
+
+        $sub->load('periodeKegiatan');
+        $level = $sub->level_wilayah ?: 'kecamatan';
+        $jamPerSatuan = (float) ($sub->estimasi_jam_per_satuan ?: 1);
+        $honorSatuan = (float) ($sub->honor_per_satuan ?: 0);
+
+        $penugasanMap = $sub->penugasans()->get()->keyBy('id');
+        $prepared = [];
+        $errors = [];
+
+        foreach ($rows as $idx => $row) {
+            $id = (int) ($row['id'] ?? 0);
+            /** @var Penugasan|null $penugasan */
+            $penugasan = $penugasanMap->get($id);
+            if (!$penugasan) {
+                $errors[] = 'Baris ' . ($idx + 1) . ': Data penugasan tidak ditemukan pada tahapan ini.';
+                continue;
+            }
+
+            $targetRaw = $row['target_volume'] ?? null;
+            $satuan = trim((string) ($row['satuan_volume'] ?? ''));
+            $rawIdWilayah = trim((string) ($row['id_wilayah'] ?? ''));
+
+            if (!is_numeric($targetRaw) || (int) $targetRaw < 1) {
+                $errors[] = "Baris " . ($idx + 1) . " ({$penugasan->user?->name}): Target minimal 1.";
+                continue;
+            }
+            if ($satuan === '' || mb_strlen($satuan) > 50) {
+                $errors[] = "Baris " . ($idx + 1) . " ({$penugasan->user?->name}): Satuan wajib diisi (maks 50 karakter).";
+                continue;
+            }
+
+            $resolved = $this->resolveWilayahIdList($rawIdWilayah, $level);
+            if (!$resolved['valid']) {
+                $errors[] = "Baris " . ($idx + 1) . " ({$penugasan->user?->name}): {$resolved['error']}";
+                continue;
+            }
+
+            $targetVol = (int) $targetRaw;
+            $jamTotal = round($targetVol * $jamPerSatuan, 2);
+            $honorTotal = round($targetVol * $honorSatuan, 2);
+
+            $prepared[] = [
+                'model' => $penugasan,
+                'target_volume' => $targetVol,
+                'satuan_volume' => $satuan,
+                'wilayah_tugas' => $resolved['labels'],
+                'kecamatan_id' => $resolved['kecamatan_id'] ?? $penugasan->kecamatan_id,
+                'estimasi_jam_total' => $jamTotal,
+                'bobot_poin' => (int) round($jamTotal),
+                'honor_total' => $honorTotal,
+            ];
+        }
+
+        if (!empty($errors)) {
+            return response()->json([
+                'ok' => false,
+                'message' => $errors[0],
+                'errors' => $errors,
+            ], 422);
+        }
+
+        DB::transaction(function () use ($prepared) {
+            foreach ($prepared as $item) {
+                $item['model']->update([
+                    'target_volume' => $item['target_volume'],
+                    'satuan_volume' => $item['satuan_volume'],
+                    'wilayah_tugas' => $item['wilayah_tugas'],
+                    'kecamatan_id' => $item['kecamatan_id'],
+                    'estimasi_jam_total' => $item['estimasi_jam_total'],
+                    'bobot_poin' => $item['bobot_poin'],
+                    'honor_total' => $item['honor_total'],
+                ]);
+            }
+        });
+
+        return response()->json([
+            'ok' => true,
+            'message' => count($prepared) . ' penugasan berhasil diperbarui secara massal.',
+            'redirect' => route('kegiatan.periode.show', $sub->periodeKegiatan),
+        ]);
+    }
+
+    /**
+     * @param array<int, string> $neededLabels
+     * @return array<string, string>
+     */
+    private function buildLabelToCodeMap(string $level, array $neededLabels = []): array
+    {
+        $map = [];
+
+        $loadLevel = function (string $lvl) use (&$map) {
+            if ($lvl === 'kecamatan') {
+                foreach (Kecamatan::query()->get(['kode', 'nama']) as $k) {
+                    $map["Kec. {$k->nama}"] = (string) $k->kode;
+                }
+            } elseif ($lvl === 'desa') {
+                foreach (Desa::with('kecamatan:id,nama')->get(['id', 'id_kec', 'kd_desa', 'desa']) as $d) {
+                    $kecNama = $d->kecamatan?->nama ?? '-';
+                    $map["{$d->desa} (Kec {$kecNama})"] = (string) $d->kd_desa;
+                }
+            } elseif ($lvl === 'sls') {
+                foreach (Sls::with(['kecamatan:id,nama', 'desa:id,desa'])->get(['id', 'id_kec', 'id_desa', 'id_sls', 'sls']) as $s) {
+                    $kecNama = $s->kecamatan?->nama ?? '-';
+                    $desaNama = $s->desa?->desa ?? '-';
+                    $map["{$s->sls} (Kec {$kecNama}, Desa {$desaNama})"] = (string) $s->id_sls;
+                }
+            } elseif ($lvl === 'sub_sls') {
+                foreach (SubSls::with(['kecamatan:id,nama', 'desa:id,desa'])->get(['id', 'id_kec', 'id_desa', 'id_subsls', 'subsls']) as $sub) {
+                    $kecNama = $sub->kecamatan?->nama ?? '-';
+                    $desaNama = $sub->desa?->desa ?? '-';
+                    $map["{$sub->subsls} (Kec {$kecNama}, Desa {$desaNama})"] = (string) $sub->id_subsls;
+                }
+            } elseif ($lvl === 'nks') {
+                foreach (Nks::with(['kecamatan:id,nama', 'desa:id,desa'])->get(['id', 'id_kec', 'id_desa', 'nks', 'sls']) as $n) {
+                    $kecNama = $n->kecamatan?->nama ?? '-';
+                    $desaNama = $n->desa?->desa ?? '-';
+                    $slsText = $n->sls ? " - {$n->sls}" : '';
+                    $map["NKS {$n->nks}{$slsText} (Kec {$kecNama}, Desa {$desaNama})"] = (string) $n->nks;
+                }
+            }
+        };
+
+        // Selalu muat kecamatan & desa (ringan) + level tahapan saat ini
+        $loadLevel('kecamatan');
+        $loadLevel('desa');
+        if (!in_array($level, ['kecamatan', 'desa'], true)) {
+            $loadLevel($level);
+        }
+
+        // Jika masih ada label tersimpan dari level lain (mis. habis ganti level tahapan), muat level lainnya
+        if (!empty($neededLabels)) {
+            $hasMissing = false;
+            foreach ($neededLabels as $lbl) {
+                if (!isset($map[$lbl])) {
+                    $hasMissing = true;
+                    break;
+                }
+            }
+            if ($hasMissing) {
+                foreach (['sls', 'sub_sls', 'nks'] as $otherLvl) {
+                    if ($otherLvl !== $level) {
+                        $loadLevel($otherLvl);
+                    }
+                }
+            }
+        }
+
+        return $map;
+    }
+
+    /**
+     * @return array{valid: bool, error: string, labels: array<int, string>, kecamatan_id: ?int, code_normalized: string}
+     */
+    private function resolveWilayahIdList(string $raw, string $level): array
+    {
+        $trimmed = trim($raw);
+        if ($trimmed === '') {
+            return [
+                'valid' => false,
+                'error' => 'ID Wilayah wajib diisi.',
+                'labels' => [],
+                'kecamatan_id' => null,
+                'code_normalized' => '',
+            ];
+        }
+
+        $tokens = array_values(array_filter(array_map('trim', preg_split('/[\s,;|\r\n]+/', $trimmed) ?: [])));
+        $labels = [];
+        $codes = [];
+        $firstKecId = null;
+
+        foreach ($tokens as $token) {
+            $res = $this->resolveWilayahIdToken($token, $level);
+            if (!$res['valid']) {
+                return [
+                    'valid' => false,
+                    'error' => $res['detail'],
+                    'labels' => [],
+                    'kecamatan_id' => null,
+                    'code_normalized' => $trimmed,
+                ];
+            }
+            $labels[] = $res['label'];
+            $codes[] = $res['code'];
+            if ($firstKecId === null && $res['kecamatan_id'] !== null) {
+                $firstKecId = $res['kecamatan_id'];
+            }
+        }
+
+        return [
+            'valid' => true,
+            'error' => '',
+            'labels' => array_values(array_unique($labels)),
+            'kecamatan_id' => $firstKecId,
+            'code_normalized' => implode(', ', array_values(array_unique($codes))),
+        ];
+    }
+
+    /**
+     * @return array{valid: bool, code: string, label: string, detail: string, kecamatan_id: ?int}
+     */
+    private function resolveWilayahIdToken(string $rawCode, string $level): array
+    {
+        if ($level === 'nks') {
+            $nks = Nks::with(['kecamatan:id,nama', 'desa:id,desa'])
+                ->where('nks', trim($rawCode))
+                ->first();
+            if ($nks) {
+                $kecNama = $nks->kecamatan?->nama ?? '-';
+                $desaNama = $nks->desa?->desa ?? '-';
+                $slsText = $nks->sls ? " - {$nks->sls}" : '';
+                return [
+                    'valid' => true,
+                    'code' => (string) $nks->nks,
+                    'label' => "NKS {$nks->nks}{$slsText} (Kec {$kecNama}, Desa {$desaNama})",
+                    'detail' => "NKS {$nks->nks}",
+                    'kecamatan_id' => $nks->id_kec,
+                ];
+            }
+        }
+
+        $digits = preg_replace('/\D+/', '', $rawCode);
+        if ($digits === '') {
+            return [
+                'valid' => false,
+                'code' => $rawCode,
+                'label' => '',
+                'detail' => "ID Wilayah \"{$rawCode}\" tidak valid.",
+                'kecamatan_id' => null,
+            ];
+        }
+
+        $len = strlen($digits);
+
+        if ($len === 16) {
+            $ss = SubSls::with(['kecamatan:id,nama', 'desa:id,desa'])
+                ->where('id_subsls', $digits)
+                ->first();
+            if ($ss) {
+                $kecNama = $ss->kecamatan?->nama ?? '-';
+                $desaNama = $ss->desa?->desa ?? '-';
+                return [
+                    'valid' => true,
+                    'code' => $digits,
+                    'label' => "{$ss->subsls} (Kec {$kecNama}, Desa {$desaNama})",
+                    'detail' => "Sub-SLS {$digits}",
+                    'kecamatan_id' => $ss->id_kec,
+                ];
+            }
+            return [
+                'valid' => false,
+                'code' => $digits,
+                'label' => '',
+                'detail' => "ID Sub-SLS {$digits} (16 digit) tidak ditemukan.",
+                'kecamatan_id' => null,
+            ];
+        }
+
+        if ($len === 14) {
+            $s = Sls::with(['kecamatan:id,nama', 'desa:id,desa'])
+                ->where('id_sls', $digits)
+                ->first();
+            if ($s) {
+                $kecNama = $s->kecamatan?->nama ?? '-';
+                $desaNama = $s->desa?->desa ?? '-';
+                return [
+                    'valid' => true,
+                    'code' => $digits,
+                    'label' => "{$s->sls} (Kec {$kecNama}, Desa {$desaNama})",
+                    'detail' => "SLS {$digits}",
+                    'kecamatan_id' => $s->id_kec,
+                ];
+            }
+            return [
+                'valid' => false,
+                'code' => $digits,
+                'label' => '',
+                'detail' => "ID SLS {$digits} (14 digit) tidak ditemukan.",
+                'kecamatan_id' => null,
+            ];
+        }
+
+        if ($len === 10) {
+            $d = Desa::with('kecamatan:id,nama')
+                ->where('kd_desa', $digits)
+                ->first();
+            if ($d) {
+                $kecNama = $d->kecamatan?->nama ?? '-';
+                return [
+                    'valid' => true,
+                    'code' => $digits,
+                    'label' => "{$d->desa} (Kec {$kecNama})",
+                    'detail' => "Desa {$digits}",
+                    'kecamatan_id' => $d->id_kec,
+                ];
+            }
+            return [
+                'valid' => false,
+                'code' => $digits,
+                'label' => '',
+                'detail' => "ID Desa {$digits} (10 digit) tidak ditemukan.",
+                'kecamatan_id' => null,
+            ];
+        }
+
+        if ($len === 7) {
+            $k = Kecamatan::where('kode', $digits)->first();
+            if ($k) {
+                return [
+                    'valid' => true,
+                    'code' => $digits,
+                    'label' => "Kec. {$k->nama}",
+                    'detail' => "Kecamatan {$digits}",
+                    'kecamatan_id' => $k->id,
+                ];
+            }
+            return [
+                'valid' => false,
+                'code' => $digits,
+                'label' => '',
+                'detail' => "ID Kecamatan {$digits} (7 digit) tidak ditemukan.",
+                'kecamatan_id' => null,
+            ];
+        }
+
+        return [
+            'valid' => false,
+            'code' => $digits,
+            'label' => '',
+            'detail' => "Panjang ID Wilayah \"{$rawCode}\" ({$len} digit) tidak valid (harus 7, 10, 14, atau 16 digit).",
+            'kecamatan_id' => null,
+        ];
     }
 }

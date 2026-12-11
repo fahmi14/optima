@@ -160,7 +160,6 @@
                         <th class="py-3.5 px-4">Periode</th>
                         <th class="py-3.5 px-4 text-center">SK</th>
                         <th class="py-3.5 px-3 text-center">SP3</th>
-                        <th class="py-3.5 px-3 text-center">SPK</th>
                         <th class="py-3.5 px-3 text-center">Dispensasi</th>
                         <th class="py-3.5 px-3 text-center">Pemberitahuan Desa</th>
                     </tr>
@@ -1556,7 +1555,6 @@ document.addEventListener('DOMContentLoaded', function () {
                     return renderAddPill('btn-open-sp3', 'data-sp3-sub', sp3.sub_kegiatan_id, 'Tambah Baru SP3');
                 }
             },
-            { data: null, orderable: false, searchable: false, className: 'py-3.5 px-3 text-center', render: () => loadingBadge },
             {
                 data: 'dispensasi_info',
                 orderable: false,

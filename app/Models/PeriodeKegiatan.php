@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class PeriodeKegiatan extends Model
 {
@@ -59,6 +60,11 @@ class PeriodeKegiatan extends Model
     public function alokasiTransports(): HasMany
     {
         return $this->hasMany(AlokasiTransport::class, 'periode_kegiatan_id');
+    }
+
+    public function sakipProgres(): HasOne
+    {
+        return $this->hasOne(SakipProgres::class, 'periode_kegiatan_id');
     }
 
     public function totalTerpakaiTransport(): float
