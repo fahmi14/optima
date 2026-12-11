@@ -136,6 +136,7 @@ Route::middleware('auth')->group(function () {
     Route::middleware('role:admin,katim')->group(function () {
         Route::get('/rencana-kegiatan', [RencanaKegiatanController::class, 'index'])->name('rencana-kegiatan.index');
         Route::get('/rencana-kegiatan/data', [RencanaKegiatanController::class, 'data'])->name('rencana-kegiatan.data');
+        Route::get('/rencana-kegiatan/export', [RencanaKegiatanController::class, 'exportExcel'])->name('rencana-kegiatan.export');
         Route::post('/rencana-kegiatan/sync-all', [RencanaKegiatanController::class, 'syncAllToKegiatan'])->name('rencana-kegiatan.sync-all');
         Route::post('/rencana-kegiatan/{rencana}/sync', [RencanaKegiatanController::class, 'syncToKegiatan'])->name('rencana-kegiatan.sync');
         Route::get('/rencana-kegiatan/template', [RencanaKegiatanController::class, 'downloadTemplate'])->middleware('role:admin')->name('rencana-kegiatan.template');
@@ -169,6 +170,8 @@ Route::middleware('auth')->group(function () {
 
         // Distribusi Penugasan & Import Massal
         Route::get('/sub/{sub}/wizard', [PenugasanWizardController::class, 'create'])->name('penugasan.wizard');
+        Route::get('/sub/{sub}/wizard/copy-tahapan/{sourceSub}', [PenugasanWizardController::class, 'copyFromTahapan'])->name('penugasan.wizard.copy_tahapan');
+        Route::post('/sub/{sub}/wizard/persiapan-monev', [PenugasanWizardController::class, 'storePersiapanMonev'])->name('penugasan.wizard.store_persiapan');
         Route::get('/sub/{sub}/wizard/petugas-data', [PenugasanWizardController::class, 'petugasData'])->name('penugasan.wizard.petugas_data');
         Route::post('/sub/{sub}/wizard/petugas-details', [PenugasanWizardController::class, 'selectedPetugasDetails'])->name('penugasan.wizard.petugas_details');
         Route::post('/sub/{sub}/wizard/batch', [PenugasanWizardController::class, 'storeBatch'])->name('penugasan.wizard.store');

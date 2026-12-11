@@ -4,7 +4,16 @@
 
 @section('content')
 @php
-    $groupedSubs = $periode->subKegiatans->groupBy(fn ($s) => $s->jenis_tahapan ?: 'Lainnya');
+    $jenisOrder = [
+        'Persiapan' => 1,
+        'Pelaksanaan' => 2,
+        'Monev' => 3,
+        'Pengolahan' => 4,
+        'Diseminasi' => 5,
+    ];
+    $groupedSubs = $periode->subKegiatans
+        ->groupBy(fn ($s) => $s->jenis_tahapan ?: 'Lainnya')
+        ->sortBy(fn ($group, $jenis) => $jenisOrder[$jenis] ?? 99);
     $firstJenisTab = $groupedSubs->keys()->first() ?? '';
 @endphp
 <div x-data="periodePage()">
@@ -121,7 +130,7 @@
                 @foreach($groupedSubs as $jenis => $items)
                     <button
                         type="button"
-                        @click="activeJenisTab = @js($jenis)"
+                        @click="setActiveJenisTab(@js($jenis))"
                         class="px-4 py-2.5 rounded-xl text-xs font-bold transition-all duration-200 flex items-center gap-2 cursor-pointer"
                         :class="activeJenisTab === @js($jenis)
                             ? 'bg-slate-800 text-white shadow-sm scale-[1.01]'
@@ -1173,7 +1182,16 @@ window.periodePage = function () {
         verifyTask: null,
         editTask: null,
         editSub: null,
-        activeJenisTab: @js($firstJenisTab),
+        activeJenisTab: (() => {
+            const available = @json($groupedSubs->keys()->values()->all());
+            const saved = localStorage.getItem('optima_periode_tab_{{ $periode->id }}');
+            if (saved && available.includes(saved)) return saved;
+            return @js($firstJenisTab);
+        })(),
+        setActiveJenisTab(jenis) {
+            this.activeJenisTab = jenis;
+            localStorage.setItem('optima_periode_tab_{{ $periode->id }}', jenis);
+        },
         importSubId: @js((string) ($periode->subKegiatans->first()?->id ?? '')),
         importLevelWilayah: @js($periode->subKegiatans->first()?->level_wilayah ?: 'kecamatan'),
         subLevelMap: @json($periode->subKegiatans->pluck('level_wilayah', 'id')),

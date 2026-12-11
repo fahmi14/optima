@@ -1275,6 +1275,99 @@
                                         </div>
                                     </div>
 
+                                    <!-- Jumlah Hari Translok -->
+                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
+                                        <div>
+                                            <label class="block font-semibold text-slate-700 mb-1">
+                                                Jumlah Hari Translok
+                                            </label>
+                                            <input
+                                                type="number"
+                                                :name="'assignments[' + index + '][jumlah_hari_transport]'"
+                                                x-model.number="assign.jumlah_hari_transport"
+                                                @input="syncTransportDays(assign)"
+                                                min="0"
+                                                class="w-full border border-slate-200 rounded-xl px-3.5 py-2 bg-white font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-slate-400"
+                                            >
+                                        </div>
+
+                                        <!-- Jika Jumlah Hari > 0: Pilih Honor Translok Fix atau Pakai Matriks -->
+                                        <div x-show="(assign.jumlah_hari_transport || 0) > 0">
+                                            <label class="block font-semibold text-slate-700 mb-1">Honor Translok</label>
+                                            <div class="grid grid-cols-2 gap-2">
+                                                <label
+                                                    @click="assign.mode_tarif = 'matriks'; recalculateTransport(assign)"
+                                                    class="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border cursor-pointer font-semibold transition"
+                                                    :class="(assign.mode_tarif || 'matriks') === 'matriks' ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'"
+                                                >
+                                                    <input type="radio" value="matriks" x-model="assign.mode_tarif" class="hidden">
+                                                    <span>Pakai Matriks</span>
+                                                </label>
+                                                <label
+                                                    @click="assign.mode_tarif = 'fix'; syncTransportDays(assign)"
+                                                    class="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border cursor-pointer font-semibold transition"
+                                                    :class="assign.mode_tarif === 'fix' ? 'bg-slate-800 text-white border-slate-800' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'"
+                                                >
+                                                    <input type="radio" value="fix" x-model="assign.mode_tarif" class="hidden">
+                                                    <span>Fix (Nominal Tetap)</span>
+                                                </label>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- MODE FIX: Nominal + Set Wilayah & Tanggal per Hari (boleh NULL) -->
+                                    <div x-show="(assign.jumlah_hari_transport || 0) > 0 && assign.mode_tarif === 'fix'" class="space-y-3 p-3.5 rounded-xl bg-white/95 border border-slate-200/80">
+                                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                            <div>
+                                                <label class="block font-semibold text-slate-700 mb-1">Nominal Translok Fix per Hari (Rp)</label>
+                                                <input
+                                                    type="number"
+                                                    min="0"
+                                                    :name="'assignments[' + index + '][nominal_transport]'"
+                                                    x-model.number="assign.nominal_transport"
+                                                    class="w-full border border-slate-200 rounded-xl px-3.5 py-2 bg-white font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-slate-400"
+                                                >
+                                            </div>
+                                            <div class="flex items-end">
+                                                <p class="text-[11px] text-amber-700 bg-amber-50/80 border border-amber-200/70 rounded-xl px-3 py-2 w-full">
+                                                    Wilayah tujuan dan tanggal per hari <strong>boleh dikosongkan</strong> (nanti diisi oleh petugas di Tugas Saya).
+                                                </p>
+                                            </div>
+                                        </div>
+
+                                        <div class="space-y-2 pt-2 border-t border-slate-100">
+                                            <template x-for="(day, dIdx) in (assign.transport_days || [])" :key="dIdx">
+                                                <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center bg-slate-50/70 p-2.5 rounded-xl border border-slate-200/60">
+                                                    <div class="sm:col-span-2 font-bold text-slate-600 text-[11px]" x-text="'Hari ke-' + (dIdx + 1)"></div>
+                                                    <div class="sm:col-span-6">
+                                                        <template x-if="assign.jenis_perjalanan === 'dalam_kab'">
+                                                            <select x-model="day.kecamatan_id" class="w-full border border-slate-200 rounded-lg px-2.5 py-1.5 bg-white text-xs focus:outline-none">
+                                                                <option value="">-- Wilayah Tujuan (Opsional / Diisi Petugas) --</option>
+                                                                @foreach($kecamatans as $kec)
+                                                                    <option value="{{ $kec->id }}">Kec. {{ $kec->nama }}</option>
+                                                                @endforeach
+                                                            </select>
+                                                        </template>
+                                                        <template x-if="assign.jenis_perjalanan === 'luar_kab'">
+                                                            <input type="text" x-model="day.tujuan_luar_kab"
+                                                                   placeholder="Tujuan Kab/Kota (Opsional / Diisi Petugas)"
+                                                                   class="w-full border border-slate-200 rounded-lg px-2.5 py-1.5 bg-white text-xs focus:outline-none">
+                                                        </template>
+                                                    </div>
+                                                    <div class="sm:col-span-4">
+                                                        <input type="text" readonly
+                                                               x-model="day.tgl_tugas"
+                                                               x-init="initSingleDayCalendar($el, day)"
+                                                               placeholder="Tanggal (Opsional)"
+                                                               class="w-full border border-slate-200 rounded-lg px-2.5 py-1.5 bg-white hover:bg-sky-50/50 text-xs cursor-pointer focus:outline-none">
+                                                    </div>
+                                                </div>
+                                            </template>
+                                        </div>
+                                    </div>
+
+                                    <!-- MODE MATRIKS -->
+                                    <div x-show="(assign.jumlah_hari_transport || 0) > 0 && (assign.mode_tarif || 'matriks') === 'matriks'" class="space-y-3">
                                     <!-- Jika DALAM KABUPATEN: Asal Default Kec. Wonosobo + Rute Tujuan (>1 Kecamatan) -->
                                     <div x-show="assign.jenis_perjalanan === 'dalam_kab'" class="space-y-3 p-3.5 rounded-xl bg-white/90 border border-slate-200/80">
                                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1313,7 +1406,7 @@
                                                                 @change="recalculateTransport(assign)"
                                                                 class="flex-1 border border-slate-200 rounded-xl px-3 py-2 bg-white focus:outline-none font-semibold"
                                                             >
-                                                                <option value="">- Pilih Kec. Tujuan -</option>
+                                                                <option value="">- Pilih Kec. Tujuan (Opsional) -</option>
                                                                 @foreach($kecamatans as $kec)
                                                                     <option value="{{ $kec->id }}">Kec. {{ $kec->nama }}</option>
                                                                 @endforeach
@@ -1335,7 +1428,7 @@
                                         <!-- Info Rincian Kalkulasi Rute Otomatis -->
                                         <div class="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px]">
                                             <div class="text-slate-500">
-                                                Rute: <span class="font-semibold text-slate-700" x-text="assign.rute_summary || 'Pilih kecamatan tujuan'"></span>
+                                                Rute: <span class="font-semibold text-slate-700" x-text="assign.rute_summary || 'Pilih kecamatan tujuan (atau kosongkan)'"></span>
                                             </div>
                                             <div class="font-bold text-indigo-700" x-show="assign.rute_raw_total > maksDalamKab">
                                                 Total <span x-text="new Intl.NumberFormat('id-ID').format(assign.rute_raw_total)"></span> &rarr; Maksimal Rp {{ number_format($maksDalamKab, 0, ',', '.') }}
@@ -1355,31 +1448,19 @@
                                             >
                                         </div>
                                         <div>
-                                            <label class="block font-semibold text-slate-700 mb-1">Tujuan Kabupaten / Kota</label>
+                                            <label class="block font-semibold text-slate-700 mb-1">Tujuan Kabupaten / Kota (Opsional)</label>
                                             <input
                                                 type="text"
                                                 :name="'assignments[' + index + '][tujuan_luar_kab]'"
                                                 x-model="assign.tujuan_luar_kab"
-                                                placeholder="Contoh: Kota Semarang / Kab. Banjarnegara"
+                                                placeholder="Contoh: Kota Semarang (atau kosongkan)"
                                                 class="w-full border border-slate-200 rounded-xl px-3 py-2 bg-white focus:outline-none"
                                             >
                                         </div>
                                     </div>
 
-                                    <!-- Jumlah Hari, Tanggal Tugas (Opsional) & Nominal per Hari -->
-                                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-1">
-                                        <div>
-                                            <label class="block font-semibold text-slate-700 mb-1">
-                                                Jumlah Hari Translok <span class="text-rose-500">*</span>
-                                            </label>
-                                            <input
-                                                type="number"
-                                                :name="'assignments[' + index + '][jumlah_hari_transport]'"
-                                                x-model.number="assign.jumlah_hari_transport"
-                                                min="1"
-                                                class="w-full border border-slate-200 rounded-xl px-3.5 py-2 bg-white font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-slate-400"
-                                            >
-                                        </div>
+                                    <!-- Tanggal Tugas (Opsional) & Nominal per Hari -->
+                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
                                         <div>
                                             <label class="block font-semibold text-slate-700 mb-1">
                                                 Tanggal Tugas Translok <span class="text-[10px] font-normal text-slate-400">(Pilih di Kalender)</span>
@@ -1408,6 +1489,7 @@
                                                 class="w-full border border-slate-200 rounded-xl px-3.5 py-2 bg-white font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-slate-400"
                                             >
                                         </div>
+                                    </div>
                                     </div>
                                 </div>
                             </div>
@@ -2003,75 +2085,141 @@
                                 </div>
                             </div>
 
-                            <!-- Opsi Translok Pengawas (Hanya Isi Jumlah Hari, Tujuan Diisi oleh Pengawas) -->
+                            <!-- Opsi Translok Pengawas (Sama dengan PPL: Dalam/Luar Kab, Jumlah Hari, Fix / Matriks) -->
                             <div x-show="pengawasPembayaran !== 'honor'"
                                  class="p-4 rounded-2xl border text-xs space-y-3" :class="pmlAssign.dapat_transport ? 'bg-amber-50/50 border-amber-200/80' : 'bg-white border-slate-200/80'">
-                                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                                    <label class="inline-flex items-center gap-2.5 font-semibold text-slate-700 cursor-pointer">
-                                        <input
-                                            type="checkbox"
-                                            :name="'pengawas_assignments[' + pIdx + '][dapat_transport]'"
-                                            value="1"
-                                            x-model="pmlAssign.dapat_transport"
-                                            class="w-4 h-4 rounded border-slate-300 text-slate-800"
-                                        >
-                                        <span>Alokasikan Translok Pengawas</span>
-                                    </label>
+                                <label class="inline-flex items-center gap-2.5 font-semibold text-slate-700 cursor-pointer">
+                                    <input
+                                        type="checkbox"
+                                        :name="'pengawas_assignments[' + pIdx + '][dapat_transport]'"
+                                        value="1"
+                                        x-model="pmlAssign.dapat_transport"
+                                        @change="if(pmlAssign.dapat_transport) recalculateTransport(pmlAssign)"
+                                        class="w-4 h-4 rounded border-slate-300 text-slate-800"
+                                    >
+                                    <span>Alokasikan Translok Pengawas</span>
+                                </label>
 
-                                    <div x-show="pmlAssign.dapat_transport" class="flex items-center gap-2">
-                                        <label class="font-semibold text-slate-700 whitespace-nowrap">Jumlah Hari Translok:</label>
-                                        <input
-                                            type="number"
-                                            :name="'pengawas_assignments[' + pIdx + '][jumlah_hari_transport]'"
-                                            x-model.number="pmlAssign.jumlah_hari_transport"
-                                            min="1"
-                                            class="w-24 border border-slate-200 rounded-xl px-3 py-1.5 bg-white font-bold text-center text-slate-800 focus:outline-none focus:ring-1 focus:ring-amber-400"
-                                        >
-                                        <span class="text-slate-500 font-medium">Hari</span>
-                                    </div>
-                                </div>
-
-                                <div x-show="pmlAssign.dapat_transport" class="space-y-3 pt-2 border-t border-amber-200/50">
-                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                        <div>
-                                            <label class="block font-semibold text-slate-700 mb-1">
-                                                Tanggal Tugas Translok <span class="text-[10px] font-normal text-slate-400">(Pilih di Kalender)</span>
+                                <div x-show="pmlAssign.dapat_transport" class="space-y-4 pt-2 border-t border-amber-200/50">
+                                    <!-- Perjalanan Dinas ke mana? -->
+                                    <div class="space-y-2">
+                                        <label class="block font-bold text-slate-800">Perjalanan Dinas ke mana?</label>
+                                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                            <label
+                                                @click="setJenisPerjalanan(pmlAssign, 'dalam_kab')"
+                                                class="flex items-center gap-2.5 p-3 rounded-xl border cursor-pointer transition"
+                                                :class="pmlAssign.jenis_perjalanan === 'dalam_kab' ? 'bg-white border-indigo-500 ring-1 ring-indigo-200 shadow-2xs' : 'bg-white/60 border-slate-200 hover:bg-white'"
+                                            >
+                                                <input type="radio" :name="'pengawas_assignments[' + pIdx + '][jenis_perjalanan]'" value="dalam_kab" x-model="pmlAssign.jenis_perjalanan" class="text-indigo-600">
+                                                <div>
+                                                    <span class="font-bold text-slate-800 block">Dalam Kabupaten Wonosobo</span>
+                                                    <span class="text-[10px] text-slate-400">Asal default: Kec. Wonosobo (Maks Rp {{ number_format($maksDalamKab, 0, ',', '.') }}/hr)</span>
+                                                </div>
                                             </label>
-                                            <input type="text"
-                                                readonly
-                                                :name="'pengawas_assignments[' + pIdx + '][tgl_tugas_transport]'"
-                                                x-model="pmlAssign.tgl_tugas_transport"
-                                                x-init="initMultiDateCalendar($el, pmlAssign)"
-                                                placeholder="Klik untuk pilih tanggal di kalender (opsional)"
-                                                class="w-full border border-slate-200 rounded-xl px-3 py-2 bg-slate-50/70 hover:bg-sky-50/50 cursor-pointer focus:outline-none focus:ring-1 focus:ring-sky-400">
-                                        </div>
-                                        <div>
-                                            <label class="block font-semibold text-slate-700 mb-1">Nominal per Hari (Rp)</label>
-                                            <input type="number"
-                                                :name="'pengawas_assignments[' + pIdx + '][nominal_transport]'"
-                                                x-model.number="pmlAssign.nominal_transport"
-                                                min="0"
-                                                class="w-full border border-slate-200 rounded-xl px-3 py-2 bg-white font-bold text-slate-800 focus:outline-none">
+                                            <label
+                                                @click="setJenisPerjalanan(pmlAssign, 'luar_kab')"
+                                                class="flex items-center gap-2.5 p-3 rounded-xl border cursor-pointer transition"
+                                                :class="pmlAssign.jenis_perjalanan === 'luar_kab' ? 'bg-white border-indigo-500 ring-1 ring-indigo-200 shadow-2xs' : 'bg-white/60 border-slate-200 hover:bg-white'"
+                                            >
+                                                <input type="radio" :name="'pengawas_assignments[' + pIdx + '][jenis_perjalanan]'" value="luar_kab" x-model="pmlAssign.jenis_perjalanan" class="text-indigo-600">
+                                                <div>
+                                                    <span class="font-bold text-slate-800 block">Luar Kabupaten</span>
+                                                    <span class="text-[10px] text-slate-400">Asal default: Kab. Wonosobo (Tarif Rp {{ number_format($tarifLuarKab, 0, ',', '.') }}/hr)</span>
+                                                </div>
+                                            </label>
                                         </div>
                                     </div>
 
-                                    <!-- Jika tidak di-skip: atur wilayah tujuan pengawas (serentak / manual) -->
-                                    <div x-show="pmlAssign.wilayah_translok_mode !== 'skip'" class="p-3 rounded-xl bg-white/90 border border-slate-200/80 space-y-2.5">
-                                        <div class="flex flex-wrap items-center justify-between gap-2">
-                                            <span class="font-bold text-slate-700">Rute Wilayah Lokasi Pengawasan</span>
-                                            <div class="flex items-center gap-2">
-                                                <label class="inline-flex items-center gap-1 cursor-pointer">
-                                                    <input type="radio" :name="'pengawas_assignments[' + pIdx + '][jenis_perjalanan]'" value="dalam_kab" x-model="pmlAssign.jenis_perjalanan" @change="recalculateTransport(pmlAssign)">
-                                                    <span>Dalam Kab</span>
+                                    <!-- Jumlah Hari Translok & Mode Honor (Fix vs Matriks) -->
+                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
+                                        <div>
+                                            <label class="block font-semibold text-slate-700 mb-1">Jumlah Hari Translok</label>
+                                            <input
+                                                type="number"
+                                                :name="'pengawas_assignments[' + pIdx + '][jumlah_hari_transport]'"
+                                                x-model.number="pmlAssign.jumlah_hari_transport"
+                                                @input="syncTransportDays(pmlAssign)"
+                                                min="0"
+                                                class="w-full border border-slate-200 rounded-xl px-3.5 py-2 bg-white font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-amber-400"
+                                            >
+                                        </div>
+                                        <div x-show="(pmlAssign.jumlah_hari_transport || 0) > 0">
+                                            <label class="block font-semibold text-slate-700 mb-1">Honor Translok</label>
+                                            <div class="grid grid-cols-2 gap-2">
+                                                <label
+                                                    @click="pmlAssign.mode_tarif = 'matriks'; recalculateTransport(pmlAssign)"
+                                                    class="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border cursor-pointer font-semibold transition"
+                                                    :class="(pmlAssign.mode_tarif || 'matriks') === 'matriks' ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'"
+                                                >
+                                                    <input type="radio" value="matriks" x-model="pmlAssign.mode_tarif" class="hidden">
+                                                    <span>Pakai Matriks</span>
                                                 </label>
-                                                <label class="inline-flex items-center gap-1 cursor-pointer">
-                                                    <input type="radio" :name="'pengawas_assignments[' + pIdx + '][jenis_perjalanan]'" value="luar_kab" x-model="pmlAssign.jenis_perjalanan" @change="recalculateTransport(pmlAssign)">
-                                                    <span>Luar Kab</span>
+                                                <label
+                                                    @click="pmlAssign.mode_tarif = 'fix'; syncTransportDays(pmlAssign)"
+                                                    class="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border cursor-pointer font-semibold transition"
+                                                    :class="pmlAssign.mode_tarif === 'fix' ? 'bg-slate-800 text-white border-slate-800' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'"
+                                                >
+                                                    <input type="radio" value="fix" x-model="pmlAssign.mode_tarif" class="hidden">
+                                                    <span>Fix (Nominal Tetap)</span>
                                                 </label>
                                             </div>
                                         </div>
+                                    </div>
 
-                                        <div x-show="pmlAssign.jenis_perjalanan === 'dalam_kab'" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                    <!-- MODE FIX: Nominal + Set Wilayah & Tanggal per Hari (boleh NULL) -->
+                                    <div x-show="(pmlAssign.jumlah_hari_transport || 0) > 0 && pmlAssign.mode_tarif === 'fix'" class="space-y-3 p-3.5 rounded-xl bg-white/95 border border-slate-200/80">
+                                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                            <div>
+                                                <label class="block font-semibold text-slate-700 mb-1">Nominal Translok Fix per Hari (Rp)</label>
+                                                <input
+                                                    type="number"
+                                                    min="0"
+                                                    :name="'pengawas_assignments[' + pIdx + '][nominal_transport]'"
+                                                    x-model.number="pmlAssign.nominal_transport"
+                                                    class="w-full border border-slate-200 rounded-xl px-3.5 py-2 bg-white font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-slate-400"
+                                                >
+                                            </div>
+                                            <div class="flex items-end">
+                                                <p class="text-[11px] text-amber-700 bg-amber-50/80 border border-amber-200/70 rounded-xl px-3 py-2 w-full">
+                                                    Wilayah tujuan dan tanggal per hari <strong>boleh dikosongkan</strong> (nanti diisi oleh pengawas di Tugas Saya).
+                                                </p>
+                                            </div>
+                                        </div>
+
+                                        <div class="space-y-2 pt-2 border-t border-slate-100">
+                                            <template x-for="(day, dIdx) in (pmlAssign.transport_days || [])" :key="dIdx">
+                                                <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center bg-slate-50/70 p-2.5 rounded-xl border border-slate-200/60">
+                                                    <div class="sm:col-span-2 font-bold text-slate-600 text-[11px]" x-text="'Hari ke-' + (dIdx + 1)"></div>
+                                                    <div class="sm:col-span-6">
+                                                        <template x-if="pmlAssign.jenis_perjalanan === 'dalam_kab'">
+                                                            <select x-model="day.kecamatan_id" class="w-full border border-slate-200 rounded-lg px-2.5 py-1.5 bg-white text-xs focus:outline-none">
+                                                                <option value="">-- Wilayah Tujuan (Opsional / Diisi Pengawas) --</option>
+                                                                @foreach($kecamatans as $kec)
+                                                                    <option value="{{ $kec->id }}">Kec. {{ $kec->nama }}</option>
+                                                                @endforeach
+                                                            </select>
+                                                        </template>
+                                                        <template x-if="pmlAssign.jenis_perjalanan === 'luar_kab'">
+                                                            <input type="text" x-model="day.tujuan_luar_kab"
+                                                                   placeholder="Tujuan Kab/Kota (Opsional / Diisi Pengawas)"
+                                                                   class="w-full border border-slate-200 rounded-lg px-2.5 py-1.5 bg-white text-xs focus:outline-none">
+                                                        </template>
+                                                    </div>
+                                                    <div class="sm:col-span-4">
+                                                        <input type="text" readonly
+                                                               x-model="day.tgl_tugas"
+                                                               x-init="initSingleDayCalendar($el, day)"
+                                                               placeholder="Tanggal (Opsional)"
+                                                               class="w-full border border-slate-200 rounded-lg px-2.5 py-1.5 bg-white hover:bg-sky-50/50 text-xs cursor-pointer focus:outline-none">
+                                                    </div>
+                                                </div>
+                                            </template>
+                                        </div>
+                                    </div>
+
+                                    <!-- MODE MATRIKS -->
+                                    <div x-show="(pmlAssign.jumlah_hari_transport || 0) > 0 && (pmlAssign.mode_tarif || 'matriks') === 'matriks'" class="space-y-3">
+                                        <div x-show="pmlAssign.jenis_perjalanan === 'dalam_kab'" class="p-3 rounded-xl bg-white/90 border border-slate-200/80 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                                             <div>
                                                 <label class="block text-[11px] font-semibold text-slate-600 mb-1">Kecamatan Asal</label>
                                                 <select x-model="pmlAssign.asal_kec_id"
@@ -2085,7 +2233,7 @@
                                             </div>
                                             <div>
                                                 <div class="flex items-center justify-between mb-1">
-                                                    <label class="text-[11px] font-semibold text-slate-600">Kecamatan Tujuan</label>
+                                                    <label class="text-[11px] font-semibold text-slate-600">Kecamatan Tujuan (Opsional)</label>
                                                     <button type="button" @click="addRuteTujuan(pmlAssign)" class="text-[10px] font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-md cursor-pointer">+ Rute</button>
                                                 </div>
                                                 <div class="space-y-1.5">
@@ -2095,7 +2243,7 @@
                                                                 x-model="pmlAssign.rute_tujuan_ids[rIdx]"
                                                                 @change="recalculateTransport(pmlAssign)"
                                                                 class="flex-1 border border-slate-200 rounded-xl px-2.5 py-1.5 bg-white font-semibold">
-                                                                <option value="">- Pilih Kec. Tujuan -</option>
+                                                                <option value="">- Pilih Kec. Tujuan (Opsional) -</option>
                                                                 @foreach($kecamatans as $kec)
                                                                     <option value="{{ $kec->id }}">Kec. {{ $kec->nama }}</option>
                                                                 @endforeach
@@ -2109,21 +2257,39 @@
                                             </div>
                                         </div>
 
-                                        <div x-show="pmlAssign.jenis_perjalanan === 'luar_kab'" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                        <div x-show="pmlAssign.jenis_perjalanan === 'luar_kab'" class="p-3 rounded-xl bg-white/90 border border-indigo-100 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                                             <div>
                                                 <label class="block text-[11px] font-semibold text-slate-600 mb-1">Asal</label>
                                                 <input type="text" :name="'pengawas_assignments[' + pIdx + '][asal_perjalanan]'" x-model="pmlAssign.asal_perjalanan" class="w-full border border-slate-200 rounded-xl px-3 py-1.5 bg-slate-50/70">
                                             </div>
                                             <div>
-                                                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Tujuan Luar Kab</label>
+                                                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Tujuan Luar Kab (Opsional)</label>
                                                 <input type="text" :name="'pengawas_assignments[' + pIdx + '][tujuan_luar_kab]'" x-model="pmlAssign.tujuan_luar_kab" placeholder="Misal: BPS Prov. Jateng" class="w-full border border-slate-200 rounded-xl px-3 py-1.5 bg-white">
                                             </div>
                                         </div>
-                                    </div>
 
-                                    <div x-show="pmlAssign.wilayah_translok_mode === 'skip'" class="p-3 rounded-xl bg-white/80 border border-amber-200/60 text-[11px] text-amber-800 flex items-center gap-2">
-                                        <i data-lucide="info" class="w-4 h-4 text-amber-600 shrink-0"></i>
-                                        <span>Alokasi wilayah di-skip: lokasi tujuan lengkap akan diisi langsung oleh Pengawas di menu <strong>Tugas Saya</strong>.</span>
+                                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                            <div>
+                                                <label class="block font-semibold text-slate-700 mb-1">
+                                                    Tanggal Tugas Translok <span class="text-[10px] font-normal text-slate-400">(Pilih di Kalender)</span>
+                                                </label>
+                                                <input type="text"
+                                                    readonly
+                                                    :name="'pengawas_assignments[' + pIdx + '][tgl_tugas_transport]'"
+                                                    x-model="pmlAssign.tgl_tugas_transport"
+                                                    x-init="initMultiDateCalendar($el, pmlAssign)"
+                                                    placeholder="Klik untuk pilih tanggal di kalender (opsional)"
+                                                    class="w-full border border-slate-200 rounded-xl px-3 py-2 bg-slate-50/70 hover:bg-sky-50/50 cursor-pointer focus:outline-none focus:ring-1 focus:ring-sky-400">
+                                            </div>
+                                            <div>
+                                                <label class="block font-semibold text-slate-700 mb-1">Nominal per Hari (Rp)</label>
+                                                <input type="number"
+                                                    :name="'pengawas_assignments[' + pIdx + '][nominal_transport]'"
+                                                    x-model.number="pmlAssign.nominal_transport"
+                                                    min="0"
+                                                    class="w-full border border-slate-200 rounded-xl px-3 py-2 bg-white font-bold text-slate-800 focus:outline-none">
+                                            </div>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
@@ -2579,12 +2745,13 @@ function penugasanWizard() {
 
         toggleSelectAllPage() {
             if (this.isAllPageSelected()) {
-                const idsToRemove = this.petugasList.map(p => p.id);
-                this.selectedPetugasIds = this.selectedPetugasIds.filter(id => !idsToRemove.some(remId => remId == id));
+                const idsToRemove = new Set(this.petugasList.map(p => Number(p.id)));
+                this.selectedPetugasIds = this.selectedPetugasIds.filter(id => !idsToRemove.has(Number(id)));
+                this.assignments = this.assignments.filter(a => !idsToRemove.has(Number(a.user_id)));
             } else {
-                const current = new Set(this.selectedPetugasIds);
+                const current = new Set(this.selectedPetugasIds.map(Number));
                 this.petugasList.forEach(p => {
-                    current.add(p.id);
+                    current.add(Number(p.id));
                     this.selectedPetugasMap[p.id] = p;
                 });
                 this.selectedPetugasIds = Array.from(current);
@@ -2592,10 +2759,11 @@ function penugasanWizard() {
         },
 
         togglePetugas(pet) {
-            const id = pet.id;
-            const idx = this.selectedPetugasIds.findIndex(item => item == id);
+            const id = Number(pet.id);
+            const idx = this.selectedPetugasIds.findIndex(item => Number(item) === id);
             if (idx > -1) {
                 this.selectedPetugasIds.splice(idx, 1);
+                this.assignments = this.assignments.filter(a => Number(a.user_id) !== id);
             } else {
                 this.selectedPetugasIds.push(id);
                 this.selectedPetugasMap[id] = pet;
@@ -2626,11 +2794,12 @@ function penugasanWizard() {
                 }
             }
 
-            // Bangun assignments jika belum ada
-            const existingMap = new Map(this.assignments.map(a => [a.user_id, a]));
+            // Bangun assignments hanya untuk petugas yang masih tercentang
+            const existingMap = new Map(this.assignments.map(a => [Number(a.user_id), a]));
             const newAssignments = [];
 
-            this.selectedPetugasIds.forEach(id => {
+            this.selectedPetugasIds.forEach(rawId => {
+                const id = Number(rawId);
                 const pet = this.selectedPetugasMap[id];
                 if (existingMap.has(id)) {
                     const existing = existingMap.get(id);
@@ -2664,6 +2833,8 @@ function penugasanWizard() {
                         deadline_tugas: this.defaultDeadline,
                         dapat_transport: false,
                         jumlah_hari_transport: 1,
+                        mode_tarif: 'matriks',
+                        transport_days: [{ kecamatan_id: '', tujuan_luar_kab: '', tgl_tugas: '' }],
                         jenis_perjalanan: 'dalam_kab',
                         asal_kec_id: this.defaultWonosoboId,
                         asal_perjalanan: 'Kecamatan Wonosobo',
@@ -2999,6 +3170,33 @@ function penugasanWizard() {
             this.$nextTick(() => { lucide.createIcons(); });
         },
 
+        syncTransportDays(assign) {
+            const count = Math.max(0, Number(assign.jumlah_hari_transport) || 0);
+            if (!Array.isArray(assign.transport_days)) {
+                assign.transport_days = [];
+            }
+            while (assign.transport_days.length < count) {
+                assign.transport_days.push({ kecamatan_id: '', tujuan_luar_kab: '', tgl_tugas: '' });
+            }
+            if (assign.transport_days.length > count) {
+                assign.transport_days.splice(count);
+            }
+        },
+
+        initSingleDayCalendar(el, day) {
+            if (!window.flatpickr) return;
+            flatpickr(el, {
+                dateFormat: 'Y-m-d',
+                altInput: true,
+                altFormat: 'd M Y',
+                allowInput: false,
+                defaultDate: day.tgl_tugas || null,
+                onChange: (selectedDates, dateStr) => {
+                    day.tgl_tugas = dateStr || '';
+                },
+            });
+        },
+
         removeWilayahItem(assign, idx) {
             if (assign.wilayah_tugas.length > 1) {
                 assign.wilayah_tugas.splice(idx, 1);
@@ -3025,7 +3223,7 @@ function penugasanWizard() {
             if (!assign.target_volume || assign.target_volume <= 0) return false;
             const filledWilayah = this.getCleanedWilayah(assign);
             if (filledWilayah.length === 0) return false;
-            if (assign.dapat_transport && (!assign.jumlah_hari_transport || assign.jumlah_hari_transport < 1)) return false;
+            if (assign.dapat_transport && (assign.jumlah_hari_transport === null || assign.jumlah_hari_transport === '' || Number(assign.jumlah_hari_transport) < 0)) return false;
             return true;
         },
 
@@ -3033,7 +3231,7 @@ function penugasanWizard() {
             const filledWilayah = this.getCleanedWilayah(assign);
             if (filledWilayah.length === 0) return 'Wilayah belum diisi';
             if (!assign.target_volume || assign.target_volume <= 0) return 'Target beban kosong';
-            if (assign.dapat_transport && (!assign.jumlah_hari_transport || assign.jumlah_hari_transport < 1)) return 'Jumlah hari translok kosong';
+            if (assign.dapat_transport && (assign.jumlah_hari_transport === null || assign.jumlah_hari_transport === '' || Number(assign.jumlah_hari_transport) < 0)) return 'Jumlah hari translok tidak valid';
             return 'Belum Lengkap';
         },
 
@@ -3223,6 +3421,8 @@ function penugasanWizard() {
                         deadline_tugas: this.defaultDeadline,
                         dapat_transport: this.pengawasPembayaran !== 'honor',
                         jumlah_hari_transport: 1,
+                        mode_tarif: 'matriks',
+                        transport_days: [{ kecamatan_id: '', tujuan_luar_kab: '', tgl_tugas: '' }],
                         jenis_perjalanan: 'dalam_kab',
                         asal_kec_id: this.defaultWonosoboId,
                         asal_perjalanan: 'Kecamatan Wonosobo',
@@ -3649,7 +3849,9 @@ function penugasanWizard() {
                     honor_per_satuan: Number(a.honor_per_satuan) || 0,
                     deadline_tugas: a.deadline_tugas || null,
                     dapat_transport: a.dapat_transport ? 1 : 0,
-                    jumlah_hari_transport: Math.max(1, Number(a.jumlah_hari_transport) || 1),
+                    jumlah_hari_transport: Math.max(0, Number(a.jumlah_hari_transport) || 0),
+                    mode_tarif: a.mode_tarif || 'matriks',
+                    transport_days: a.mode_tarif === 'fix' ? (a.transport_days || []) : [],
                     tgl_tugas_transport: a.tgl_tugas_transport || '',
                     nominal_transport: Number(a.nominal_transport) || 0,
                 }));
@@ -3666,7 +3868,9 @@ function penugasanWizard() {
                     deadline_tugas: p.deadline_tugas || null,
                     wilayah_tugas: Array.isArray(p.selected_wilayahs) ? p.selected_wilayahs.join(', ') : (p.wilayah_tugas || ''),
                     dapat_transport: p.dapat_transport ? 1 : 0,
-                    jumlah_hari_transport: Math.max(1, Number(p.jumlah_hari_transport) || 1),
+                    jumlah_hari_transport: Math.max(0, Number(p.jumlah_hari_transport) || 0),
+                    mode_tarif: p.mode_tarif || 'matriks',
+                    transport_days: p.mode_tarif === 'fix' ? (p.transport_days || []) : [],
                     jenis_perjalanan: p.jenis_perjalanan || 'dalam_kab',
                     asal_perjalanan: p.asal_perjalanan || 'Kecamatan Wonosobo',
                     tujuan_luar_kab: p.tujuan_luar_kab || null,

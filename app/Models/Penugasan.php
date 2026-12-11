@@ -14,6 +14,7 @@ class Penugasan extends Model
     protected $fillable = [
         'sub_kegiatan_id',
         'user_id',
+        'urutan',
         'pengawas_id',
         'kecamatan_id',
         'jenis_perjalanan',
@@ -44,6 +45,7 @@ class Penugasan extends Model
     {
         return [
             'target_volume' => 'integer',
+            'urutan' => 'integer',
             'realisasi_volume' => 'integer',
             'progres_persen' => 'integer',
             'bobot_poin' => 'integer',

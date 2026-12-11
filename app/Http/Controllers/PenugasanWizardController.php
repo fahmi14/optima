@@ -162,6 +162,173 @@ class PenugasanWizardController extends Controller
         return response()->json($data);
     }
 
+    public function copyFromTahapan(SubKegiatan $sub, SubKegiatan $sourceSub): JsonResponse
+    {
+        $wonosoboId = Kecamatan::whereRaw('LOWER(nama) = ?', ['wonosobo'])->value('id');
+        $penugasans = $sourceSub->penugasans()
+            ->with(['user.kecamatan:id,nama', 'pengawas.kecamatan:id,nama'])
+            ->get();
+
+        $result = [];
+        $seen = [];
+
+        foreach ($penugasans as $p) {
+            if ($p->user && ! isset($seen[$p->user_id])) {
+                $u = $p->user;
+                $seen[$u->id] = true;
+                $result[] = [
+                    'id' => $u->id,
+                    'name' => $u->name,
+                    'tipe' => $u->tipe,
+                    'role_label' => $u->roleLabel(),
+                    'kecamatan_id' => $u->tipe === 'organik' ? $wonosoboId : ($u->kecamatan_id ?: $wonosoboId),
+                    'kecamatan_nama' => $u->kecamatanAsalNama(),
+                    'jabatan' => trim((string) ($p->catatan ?: 'PPL')),
+                ];
+            }
+            if ($p->pengawas && ! isset($seen[$p->pengawas_id])) {
+                $pw = $p->pengawas;
+                $seen[$pw->id] = true;
+                $result[] = [
+                    'id' => $pw->id,
+                    'name' => $pw->name,
+                    'tipe' => $pw->tipe,
+                    'role_label' => $pw->roleLabel(),
+                    'kecamatan_id' => $pw->tipe === 'organik' ? $wonosoboId : ($pw->kecamatan_id ?: $wonosoboId),
+                    'kecamatan_nama' => $pw->kecamatanAsalNama(),
+                    'jabatan' => 'PML',
+                ];
+            }
+        }
+
+        return response()->json(array_values($result));
+    }
+
+    public function storePersiapanMonev(Request $request, SubKegiatan $sub): RedirectResponse
+    {
+        if ($request->filled('items_json')) {
+            $decoded = json_decode((string) $request->input('items_json'), true);
+            if (is_array($decoded)) {
+                $request->merge(['items' => $decoded]);
+            }
+        }
+
+        $data = $request->validate([
+            'lokasi_kecamatan_id' => ['nullable', 'exists:kecamatans,id'],
+            'organik_dapat_translok' => ['nullable', 'boolean'],
+            'tgl_pelatihan' => ['nullable', 'string'],
+            'items' => ['required', 'array', 'min:1'],
+            'items.*.user_id' => ['required', 'exists:users,id'],
+            'items.*.jabatan' => ['nullable', 'string', 'max:100'],
+            'items.*.target_volume' => ['required', 'integer', 'min:1'],
+            'items.*.satuan_volume' => ['required', 'string', 'max:50'],
+        ]);
+
+        $sub->loadMissing('periodeKegiatan.masterKegiatan');
+        $periode = $sub->periodeKegiatan;
+        $lokasiKecId = ! empty($data['lokasi_kecamatan_id']) ? (int) $data['lokasi_kecamatan_id'] : null;
+        $lokasiKec = $lokasiKecId ? Kecamatan::find($lokasiKecId) : null;
+        $organikDapatTranslok = $request->boolean('organik_dapat_translok');
+        $wonosoboId = Kecamatan::whereRaw('LOWER(nama) = ?', ['wonosobo'])->value('id');
+
+        $dates = array_values(array_unique(array_filter(array_map('trim', explode(',', (string) ($data['tgl_pelatihan'] ?? ''))))));
+        if ($lokasiKecId && empty($dates)) {
+            $fallbackDate = $sub->tgl_mulai_tahapan?->format('Y-m-d')
+                ?? $sub->deadline_tahapan?->format('Y-m-d')
+                ?? now()->format('Y-m-d');
+            $dates = [$fallbackDate];
+        }
+
+        $jamPerSatuan = (float) ($sub->estimasi_jam_per_satuan ?: 1);
+        $honorSatuan = (float) ($sub->honor_per_satuan ?: 0);
+        $defaultDeadline = $sub->deadline_tahapan ?: ($periode->tgl_selesai ?: now()->addDays(7));
+
+        try {
+            DB::transaction(function () use (
+                $data,
+                $sub,
+                $lokasiKecId,
+                $lokasiKec,
+                $organikDapatTranslok,
+                $wonosoboId,
+                $dates,
+                $jamPerSatuan,
+                $honorSatuan,
+                $defaultDeadline
+            ) {
+                $nextUrutan = ((int) Penugasan::where('sub_kegiatan_id', $sub->id)->max('urutan')) + 1;
+                foreach ($data['items'] as $item) {
+                    $user = User::with('kecamatan')->findOrFail($item['user_id']);
+                    $asalKecId = $user->tipe === 'organik'
+                        ? $wonosoboId
+                        : ($user->kecamatan_id ?: $wonosoboId);
+
+                    $nominalPerDay = 0.0;
+                    if ($lokasiKecId) {
+                        if ($user->tipe === 'organik' && ! $organikDapatTranslok) {
+                            $nominalPerDay = 0.0;
+                        } else {
+                            $nominalPerDay = $this->transportService->calculateNominalFromMaster('dalam_kab', $asalKecId, [$lokasiKecId]);
+                            if ($nominalPerDay <= 0 && $asalKecId && $asalKecId !== $lokasiKecId) {
+                                $nominalPerDay = (float) MasterTransport::where('kecamatan_asal_id', $lokasiKecId)
+                                    ->where('kecamatan_tujuan_id', $asalKecId)
+                                    ->value('nominal');
+                            }
+                        }
+                    }
+
+                    $targetVol = (int) $item['target_volume'];
+                    $jamTotal = round($targetVol * $jamPerSatuan, 2);
+                    $honorTotal = round($targetVol * $honorSatuan, 2);
+                    $jabatan = trim((string) ($item['jabatan'] ?? ''));
+
+                    $penugasan = Penugasan::create([
+                        'sub_kegiatan_id' => $sub->id,
+                        'user_id' => $user->id,
+                        'urutan' => $nextUrutan++,
+                        'kecamatan_id' => $lokasiKecId ?: $asalKecId,
+                        'jenis_perjalanan' => 'dalam_kab',
+                        'asal_perjalanan' => $user->kecamatanAsalNama(),
+                        'rute_transport' => $lokasiKecId ? [(string) $lokasiKecId] : null,
+                        'jumlah_hari_transport' => ($lokasiKecId && $nominalPerDay > 0) ? count($dates) : 0,
+                        'level_wilayah' => $sub->level_wilayah ?: 'kecamatan',
+                        'wilayah_tugas' => $lokasiKec ? ["Kec. {$lokasiKec->nama}"] : [],
+                        'target_volume' => $targetVol,
+                        'satuan_volume' => trim((string) $item['satuan_volume']),
+                        'estimasi_jam_total' => $jamTotal,
+                        'bobot_poin' => (int) round($jamTotal),
+                        'honor_satuan' => $honorSatuan,
+                        'honor_total' => $honorTotal,
+                        'deadline_tugas' => $defaultDeadline,
+                        'status' => 'Belum Mulai',
+                        'catatan' => $jabatan !== '' ? $jabatan : null,
+                    ]);
+
+                    if ($lokasiKecId && $nominalPerDay > 0) {
+                        $this->transportService->allocateFlexibleForPenugasan(
+                            $penugasan,
+                            count($dates),
+                            $dates,
+                            $nominalPerDay,
+                            [
+                                'jenis_perjalanan' => 'dalam_kab',
+                                'asal_perjalanan' => $user->kecamatanAsalNama(),
+                                'rute_kecamatan_ids' => [$lokasiKecId],
+                                'kecamatan_id' => $lokasiKecId,
+                            ]
+                        );
+                    }
+                }
+            });
+        } catch (InvalidArgumentException $e) {
+            return back()->with('error', $e->getMessage())->withInput();
+        }
+
+        return redirect()
+            ->route('kegiatan.periode.show', $periode)
+            ->with('success', count($data['items']) . " petugas berhasil ditambahkan ke tahapan {$sub->nama}.");
+    }
+
     /**
      * Halaman Utama Wizard Distribusi Penugasan
      */
@@ -178,6 +345,42 @@ class PenugasanWizardController extends Controller
         $transportMatrix = [];
         foreach (MasterTransport::all() as $mt) {
             $transportMatrix[$mt->kecamatan_asal_id][$mt->kecamatan_tujuan_id] = (float) $mt->nominal;
+        }
+
+        if (in_array(mb_strtolower(trim((string) $sub->jenis_tahapan)), ['persiapan', 'monev'], true)) {
+            $otherStages = SubKegiatan::where('periode_kegiatan_id', $periode->id)
+                ->where('id', '!=', $sub->id)
+                ->withCount('penugasans')
+                ->orderBy('urutan')
+                ->orderBy('id')
+                ->get(['id', 'nama', 'jenis_tahapan', 'urutan']);
+
+            $existingUserIds = $sub->penugasans()->pluck('user_id')->map(fn ($id) => (int) $id)->all();
+
+            $allUsers = User::with('kecamatan:id,nama')
+                ->orderBy('name')
+                ->get(['id', 'name', 'tipe', 'role', 'nip', 'id_sobat', 'kecamatan_id'])
+                ->map(fn (User $u) => [
+                    'id' => $u->id,
+                    'name' => $u->name,
+                    'tipe' => $u->tipe,
+                    'role_label' => $u->roleLabel(),
+                    'nip_sobat' => $u->nip ?: ($u->id_sobat ?: '-'),
+                    'kecamatan_id' => $u->tipe === 'organik' ? $defaultWonosoboId : ($u->kecamatan_id ?: $defaultWonosoboId),
+                    'kecamatan_nama' => $u->kecamatanAsalNama(),
+                ])
+                ->values();
+
+            return view('penugasan.wizard_persiapan', compact(
+                'sub',
+                'periode',
+                'kecamatans',
+                'defaultWonosoboId',
+                'transportMatrix',
+                'otherStages',
+                'existingUserIds',
+                'allUsers'
+            ));
         }
 
         $maksDalamKab = (float) Pengaturan::get('maks_transport_dalam_kab', 170000);
@@ -331,7 +534,9 @@ class PenugasanWizardController extends Controller
             'assignments.*.honor_per_satuan' => ['nullable', 'numeric', 'min:0'],
             'assignments.*.deadline_tugas' => ['nullable', 'date'],
             'assignments.*.dapat_transport' => ['nullable', 'boolean'],
-            'assignments.*.jumlah_hari_transport' => ['nullable', 'integer', 'min:1'],
+            'assignments.*.jumlah_hari_transport' => ['nullable', 'integer', 'min:0'],
+            'assignments.*.mode_tarif' => ['nullable', 'string', 'in:matriks,fix'],
+            'assignments.*.transport_days' => ['nullable', 'array'],
             'assignments.*.tgl_tugas_transport' => ['nullable', 'string'],
             'assignments.*.nominal_transport' => ['nullable', 'numeric', 'min:0'],
 
@@ -346,7 +551,9 @@ class PenugasanWizardController extends Controller
             'pengawas_assignments.*.deadline_tugas' => ['nullable', 'date'],
             'pengawas_assignments.*.wilayah_tugas' => ['nullable', 'string'],
             'pengawas_assignments.*.dapat_transport' => ['nullable', 'boolean'],
-            'pengawas_assignments.*.jumlah_hari_transport' => ['nullable', 'integer', 'min:1'],
+            'pengawas_assignments.*.jumlah_hari_transport' => ['nullable', 'integer', 'min:0'],
+            'pengawas_assignments.*.mode_tarif' => ['nullable', 'string', 'in:matriks,fix'],
+            'pengawas_assignments.*.transport_days' => ['nullable', 'array'],
             'pengawas_assignments.*.jenis_perjalanan' => ['nullable', 'string', 'in:dalam_kab,luar_kab'],
             'pengawas_assignments.*.asal_perjalanan' => ['nullable', 'string', 'max:100'],
             'pengawas_assignments.*.tujuan_luar_kab' => ['nullable', 'string', 'max:150'],
@@ -389,7 +596,7 @@ class PenugasanWizardController extends Controller
                     $asalPerjalanan = $item['asal_perjalanan'] ?? ($jenisPerjalanan === 'luar_kab' ? 'Kabupaten Wonosobo' : 'Kecamatan Wonosobo');
                     $ruteTransport = array_values(array_filter((array) ($item['rute_transport'] ?? [])));
 
-                    $jumlahHari = !empty($item['dapat_transport']) ? max(1, (int) ($item['jumlah_hari_transport'] ?? 1)) : 0;
+                    $jumlahHari = !empty($item['dapat_transport']) ? max(0, (int) ($item['jumlah_hari_transport'] ?? 1)) : 0;
 
                     $penugasan = Penugasan::create([
                         'sub_kegiatan_id' => $sub->id,
@@ -413,7 +620,7 @@ class PenugasanWizardController extends Controller
                         'status' => 'Belum Mulai',
                     ]);
 
-                    if (!empty($item['dapat_transport'])) {
+                    if (!empty($item['dapat_transport']) && $jumlahHari > 0) {
                         $dates = !empty($item['tgl_tugas_transport'])
                             ? array_filter(array_map('trim', explode(',', (string) $item['tgl_tugas_transport'])))
                             : [];
@@ -428,6 +635,8 @@ class PenugasanWizardController extends Controller
                                 'tujuan_luar_kab' => $item['tujuan_luar_kab'] ?? null,
                                 'rute_kecamatan_ids' => $ruteTransport,
                                 'kecamatan_id' => $item['kecamatan_id'] ?? null,
+                                'mode_tarif' => $item['mode_tarif'] ?? 'matriks',
+                                'transport_days' => $item['transport_days'] ?? [],
                             ]
                         );
                     }
@@ -475,7 +684,7 @@ class PenugasanWizardController extends Controller
                             ? array_values(array_filter(array_map('trim', preg_split('/,\s*(?![^()]*\))/', (string) $pmlItem['wilayah_tugas']) ?: [])))
                             : [];
 
-                        $pmlJumlahHari = !empty($pmlItem['dapat_transport']) ? max(1, (int) ($pmlItem['jumlah_hari_transport'] ?? 1)) : 0;
+                        $pmlJumlahHari = !empty($pmlItem['dapat_transport']) ? max(0, (int) ($pmlItem['jumlah_hari_transport'] ?? 1)) : 0;
 
                         $pmlPenugasan = Penugasan::create([
                             'sub_kegiatan_id' => $subPengawasan->id,
@@ -498,7 +707,7 @@ class PenugasanWizardController extends Controller
                             'status' => 'Belum Mulai',
                         ]);
 
-                        if (!empty($pmlItem['dapat_transport'])) {
+                        if (!empty($pmlItem['dapat_transport']) && $pmlJumlahHari > 0) {
                             $pmlDates = !empty($pmlItem['tgl_tugas_transport'])
                                 ? array_filter(array_map('trim', explode(',', (string) $pmlItem['tgl_tugas_transport'])))
                                 : [];
@@ -513,6 +722,8 @@ class PenugasanWizardController extends Controller
                                     'tujuan_luar_kab' => $pmlItem['tujuan_luar_kab'] ?? null,
                                     'rute_kecamatan_ids' => $pmlRute,
                                     'kecamatan_id' => $pmlItem['kecamatan_id'] ?? null,
+                                    'mode_tarif' => $pmlItem['mode_tarif'] ?? 'matriks',
+                                    'transport_days' => $pmlItem['transport_days'] ?? [],
                                 ]
                             );
                         }

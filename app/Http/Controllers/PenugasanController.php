@@ -355,38 +355,42 @@ class PenugasanController extends Controller
             'penugasans' => fn ($q) => $q->with(['user:id,name,nip,role', 'kecamatan:id,kode,nama']),
         ]);
 
+        $isPersiapanOrMonev = in_array(mb_strtolower(trim((string) $sub->jenis_tahapan)), ['persiapan', 'monev'], true);
         $level = $sub->level_wilayah ?: 'kecamatan';
         $neededLabels = [];
-        foreach ($sub->penugasans as $p) {
-            if (is_array($p->wilayah_tugas)) {
-                foreach ($p->wilayah_tugas as $lbl) {
-                    $t = trim((string) $lbl);
-                    if ($t !== '') {
-                        $neededLabels[$t] = true;
+        if (!$isPersiapanOrMonev) {
+            foreach ($sub->penugasans as $p) {
+                if (is_array($p->wilayah_tugas)) {
+                    foreach ($p->wilayah_tugas as $lbl) {
+                        $t = trim((string) $lbl);
+                        if ($t !== '') {
+                            $neededLabels[$t] = true;
+                        }
                     }
                 }
             }
         }
-        $labelToCode = $this->buildLabelToCodeMap($level, array_keys($neededLabels));
+        $labelToCode = $isPersiapanOrMonev ? [] : $this->buildLabelToCodeMap($level, array_keys($neededLabels));
 
         $rows = $sub->penugasans
-            ->sortBy(fn ($p) => mb_strtolower($p->user?->name ?? ''))
             ->values()
-            ->map(function (Penugasan $p) use ($labelToCode) {
+            ->map(function (Penugasan $p) use ($labelToCode, $isPersiapanOrMonev) {
                 $labels = is_array($p->wilayah_tugas)
                     ? array_values(array_filter(array_map('trim', $p->wilayah_tugas)))
                     : [];
 
                 $codes = [];
-                foreach ($labels as $lbl) {
-                    if (isset($labelToCode[$lbl])) {
-                        $codes[] = $labelToCode[$lbl];
+                if (!$isPersiapanOrMonev) {
+                    foreach ($labels as $lbl) {
+                        if (isset($labelToCode[$lbl])) {
+                            $codes[] = $labelToCode[$lbl];
+                        }
                     }
-                }
 
-                if (empty($codes) && empty($labels) && $p->kecamatan) {
-                    $codes[] = (string) $p->kecamatan->kode;
-                    $labels[] = "Kec. {$p->kecamatan->nama}";
+                    if (empty($codes) && empty($labels) && $p->kecamatan) {
+                        $codes[] = (string) $p->kecamatan->kode;
+                        $labels[] = "Kec. {$p->kecamatan->nama}";
+                    }
                 }
 
                 return [
@@ -394,6 +398,7 @@ class PenugasanController extends Controller
                     'user_name' => $p->user?->name ?? 'Tanpa Nama',
                     'user_nip' => $p->user?->nip ?: '-',
                     'user_role' => $p->user?->role ?? '-',
+                    'catatan' => (string) ($p->catatan ?? ''),
                     'target_volume' => (int) $p->target_volume,
                     'satuan_volume' => (string) $p->satuan_volume,
                     'id_wilayah' => implode(', ', $codes),
@@ -405,7 +410,7 @@ class PenugasanController extends Controller
             })
             ->all();
 
-        return view('penugasan.edit_massal', compact('sub', 'rows'));
+        return view('penugasan.edit_massal', compact('sub', 'rows', 'isPersiapanOrMonev'));
     }
 
     public function validateEditMassal(Request $request, SubKegiatan $sub): JsonResponse
@@ -415,6 +420,7 @@ class PenugasanController extends Controller
             return response()->json(['message' => 'Format data tidak valid.'], 422);
         }
 
+        $isPersiapanOrMonev = in_array(mb_strtolower(trim((string) $sub->jenis_tahapan)), ['persiapan', 'monev'], true);
         $level = $sub->level_wilayah ?: 'kecamatan';
         $results = [];
 
@@ -438,10 +444,14 @@ class PenugasanController extends Controller
                 $errorFields[] = 'satuan_volume';
             }
 
-            $resolved = $this->resolveWilayahIdList($rawIdWilayah, $level);
-            if (!$resolved['valid']) {
-                $errors[] = $resolved['error'];
-                $errorFields[] = 'id_wilayah';
+            if ($isPersiapanOrMonev) {
+                $resolved = ['valid' => true, 'error' => '', 'labels' => [], 'kecamatan_id' => null, 'code_normalized' => ''];
+            } else {
+                $resolved = $this->resolveWilayahIdList($rawIdWilayah, $level);
+                if (!$resolved['valid']) {
+                    $errors[] = $resolved['error'];
+                    $errorFields[] = 'id_wilayah';
+                }
             }
 
             $results[] = [
@@ -467,6 +477,7 @@ class PenugasanController extends Controller
         }
 
         $sub->load('periodeKegiatan');
+        $isPersiapanOrMonev = in_array(mb_strtolower(trim((string) $sub->jenis_tahapan)), ['persiapan', 'monev'], true);
         $level = $sub->level_wilayah ?: 'kecamatan';
         $jamPerSatuan = (float) ($sub->estimasi_jam_per_satuan ?: 1);
         $honorSatuan = (float) ($sub->honor_per_satuan ?: 0);
@@ -487,6 +498,7 @@ class PenugasanController extends Controller
             $targetRaw = $row['target_volume'] ?? null;
             $satuan = trim((string) ($row['satuan_volume'] ?? ''));
             $rawIdWilayah = trim((string) ($row['id_wilayah'] ?? ''));
+            $catatan = trim((string) ($row['catatan'] ?? ''));
 
             if (!is_numeric($targetRaw) || (int) $targetRaw < 1) {
                 $errors[] = "Baris " . ($idx + 1) . " ({$penugasan->user?->name}): Target minimal 1.";
@@ -497,10 +509,18 @@ class PenugasanController extends Controller
                 continue;
             }
 
-            $resolved = $this->resolveWilayahIdList($rawIdWilayah, $level);
-            if (!$resolved['valid']) {
-                $errors[] = "Baris " . ($idx + 1) . " ({$penugasan->user?->name}): {$resolved['error']}";
-                continue;
+            if ($isPersiapanOrMonev) {
+                $resolved = [
+                    'valid' => true,
+                    'labels' => is_array($penugasan->wilayah_tugas) ? $penugasan->wilayah_tugas : [],
+                    'kecamatan_id' => $penugasan->kecamatan_id,
+                ];
+            } else {
+                $resolved = $this->resolveWilayahIdList($rawIdWilayah, $level);
+                if (!$resolved['valid']) {
+                    $errors[] = "Baris " . ($idx + 1) . " ({$penugasan->user?->name}): {$resolved['error']}";
+                    continue;
+                }
             }
 
             $targetVol = (int) $targetRaw;
@@ -509,6 +529,8 @@ class PenugasanController extends Controller
 
             $prepared[] = [
                 'model' => $penugasan,
+                'urutan' => $idx + 1,
+                'catatan' => $catatan !== '' ? $catatan : $penugasan->catatan,
                 'target_volume' => $targetVol,
                 'satuan_volume' => $satuan,
                 'wilayah_tugas' => $resolved['labels'],
@@ -527,9 +549,9 @@ class PenugasanController extends Controller
             ], 422);
         }
 
-        DB::transaction(function () use ($prepared) {
+        DB::transaction(function () use ($prepared, $isPersiapanOrMonev) {
             foreach ($prepared as $item) {
-                $item['model']->update([
+                $updateData = [
                     'target_volume' => $item['target_volume'],
                     'satuan_volume' => $item['satuan_volume'],
                     'wilayah_tugas' => $item['wilayah_tugas'],
@@ -537,7 +559,12 @@ class PenugasanController extends Controller
                     'estimasi_jam_total' => $item['estimasi_jam_total'],
                     'bobot_poin' => $item['bobot_poin'],
                     'honor_total' => $item['honor_total'],
-                ]);
+                ];
+                if ($isPersiapanOrMonev) {
+                    $updateData['urutan'] = $item['urutan'];
+                    $updateData['catatan'] = $item['catatan'];
+                }
+                $item['model']->update($updateData);
             }
         });
 

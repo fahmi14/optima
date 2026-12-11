@@ -1323,8 +1323,8 @@ class SuratController extends Controller
                     }
                     $seen[$u->id] = true;
                     $tipe = $u->tipe ?? ($u->role === 'mitra' ? 'mitra' : 'organik');
-                    $roleKeg = $t->role_di_kegiatan ?: ($s->kategori_sbml === 'pengawasan' ? 'PML' : 'PPL');
-                    $jabatan = trim((string) ($u->jabatan ?: ($tipe === 'organik' ? 'Pegawai Organik' : $roleKeg)));
+                    $roleKeg = trim((string) ($t->catatan ?: $t->role_di_kegiatan ?: ($s->kategori_sbml === 'pengawasan' ? 'PML' : 'PPL')));
+                    $jabatan = trim((string) ($t->catatan ?: ($u->jabatan ?: ($tipe === 'organik' ? 'Pegawai Organik' : $roleKeg))));
                     $asal = $u->kecamatanAsalNama('Wonosobo');
                     $autoRows[] = [
                         'user_id' => $u->id,

@@ -150,6 +150,101 @@ class TransportValidationService
         $ruteKecamatanIds = array_values(array_filter(array_map('intval', (array) ($options['rute_kecamatan_ids'] ?? []))));
         $kecamatanId = $options['kecamatan_id'] ?? (!empty($ruteKecamatanIds) ? end($ruteKecamatanIds) : null);
 
+        $transportDays = is_array($options['transport_days'] ?? null) ? array_values($options['transport_days']) : [];
+        $modeTarif = $options['mode_tarif'] ?? 'matriks';
+
+        if (!empty($transportDays)) {
+            $totalDays = count($transportDays);
+            $normalizedDates = [];
+            $totalTambahan = 0.0;
+
+            foreach ($transportDays as $day) {
+                $tgl = !empty($day['tgl_tugas']) ? Carbon::parse($day['tgl_tugas'])->format('Y-m-d') : null;
+                if ($tgl !== null) {
+                    $normalizedDates[] = $tgl;
+                }
+                $rowNominal = isset($day['nominal']) ? (float) $day['nominal'] : $nominalPerDay;
+                $totalTambahan += max(0.0, $rowNominal);
+            }
+
+            if ($totalTambahan > 0) {
+                $periode = PeriodeKegiatan::findOrFail($periodeId);
+                $terpakai = (float) AlokasiTransport::where('periode_kegiatan_id', $periodeId)
+                    ->where('status_spj', '!=', 'Ditolak')
+                    ->sum('nominal');
+                $pagu = (float) $periode->pagu_transport;
+                if ($pagu > 0 && ($terpakai + $totalTambahan) > $pagu) {
+                    $sisa = max(0, $pagu - $terpakai);
+                    throw new InvalidArgumentException(
+                        sprintf(
+                            'Melebihi pagu transport periode %s. Sisa pagu: Rp %s, dibutuhkan: Rp %s.',
+                            $periode->nama_periode,
+                            number_format($sisa, 0, ',', '.'),
+                            number_format($totalTambahan, 0, ',', '.')
+                        )
+                    );
+                }
+            }
+
+            if (!empty($normalizedDates)) {
+                $conflicts = AlokasiTransport::with(['periodeKegiatan.masterKegiatan'])
+                    ->where('user_id', $penugasan->user_id)
+                    ->whereIn('tgl_tugas', array_values(array_unique($normalizedDates)))
+                    ->get();
+
+                if ($conflicts->isNotEmpty()) {
+                    $user = User::find($penugasan->user_id);
+                    $userName = $user ? $user->name : "ID {$penugasan->user_id}";
+                    $first = $conflicts->first();
+                    $tglStr = $first->tgl_tugas->format('d/m/Y');
+                    $kegStr = $first->periodeKegiatan?->masterKegiatan?->nama ?? 'kegiatan lain';
+
+                    throw new InvalidArgumentException(
+                        "Double SPJ ditolak: {$userName} sudah memiliki alokasi transport pada tanggal {$tglStr} ({$kegStr})."
+                    );
+                }
+            }
+
+            DB::transaction(function () use (
+                $penugasan,
+                $periodeId,
+                $transportDays,
+                $nominalPerDay,
+                $jenisPerjalanan,
+                $asalPerjalanan,
+                $tujuanLuarKab,
+                $modeTarif
+            ) {
+                foreach ($transportDays as $i => $day) {
+                    $rowKecId = !empty($day['kecamatan_id']) ? (int) $day['kecamatan_id'] : null;
+                    $rowTujuanLuar = !empty($day['tujuan_luar_kab']) ? trim((string) $day['tujuan_luar_kab']) : ($jenisPerjalanan === 'luar_kab' ? $tujuanLuarKab : null);
+                    $rowTgl = !empty($day['tgl_tugas']) ? Carbon::parse($day['tgl_tugas'])->format('Y-m-d') : null;
+                    $rowNominal = isset($day['nominal']) ? (float) $day['nominal'] : $nominalPerDay;
+
+                    $hasRowDest = ($jenisPerjalanan === 'dalam_kab' && $rowKecId !== null)
+                        || ($jenisPerjalanan === 'luar_kab' && !empty($rowTujuanLuar));
+
+                    AlokasiTransport::create([
+                        'penugasan_id' => $penugasan->id,
+                        'periode_kegiatan_id' => $periodeId,
+                        'user_id' => $penugasan->user_id,
+                        'kecamatan_id' => $rowKecId,
+                        'hari_ke' => $i + 1,
+                        'jenis_perjalanan' => $jenisPerjalanan,
+                        'asal_perjalanan' => $asalPerjalanan,
+                        'tujuan_luar_kab' => $jenisPerjalanan === 'luar_kab' ? $rowTujuanLuar : null,
+                        'rute_kecamatan_ids' => ($jenisPerjalanan === 'dalam_kab' && $rowKecId) ? [$rowKecId] : null,
+                        'tujuan_terisi' => $hasRowDest && ($rowTgl !== null),
+                        'tgl_tugas' => $rowTgl,
+                        'nominal' => ($modeTarif === 'fix' || $hasRowDest) ? $rowNominal : 0,
+                        'status_spj' => 'Draft',
+                    ]);
+                }
+            });
+
+            return;
+        }
+
         $hasDestination = ($jenisPerjalanan === 'dalam_kab' && !empty($ruteKecamatanIds))
             || ($jenisPerjalanan === 'luar_kab' && !empty($tujuanLuarKab));
 

@@ -54,7 +54,10 @@ class SubKegiatan extends Model
 
     public function penugasans(): HasMany
     {
-        return $this->hasMany(Penugasan::class, 'sub_kegiatan_id');
+        return $this->hasMany(Penugasan::class, 'sub_kegiatan_id')
+            ->orderByRaw('CASE WHEN urutan IS NULL THEN 1 ELSE 0 END')
+            ->orderBy('urutan')
+            ->orderBy('id');
     }
 
     public function dokumenSk(): HasOne

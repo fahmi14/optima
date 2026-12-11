@@ -116,6 +116,9 @@
                 <table class="w-full border-collapse text-left text-xs">
                     <thead>
                         <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                            @if($isPersiapanOrMonev)
+                                <th class="py-3 px-2 w-10 text-center border-r border-slate-200/70">Urut</th>
+                            @endif
                             <th class="py-3 px-3 w-10 text-center border-r border-slate-200/70">#</th>
                             <th class="py-3 px-3.5 min-w-[210px] border-r border-slate-200/70">
                                 <span class="inline-flex items-center gap-1.5">
@@ -129,22 +132,42 @@
                             <th class="py-3 px-2.5 w-32 border-r border-slate-200/70 bg-indigo-50/40 text-indigo-700">
                                 Satuan
                             </th>
-                            <th class="py-3 px-2.5 min-w-[210px] border-r border-slate-200/70 bg-indigo-50/40 text-indigo-700">
-                                ID Wilayah <span class="font-normal normal-case text-indigo-500">(pisahkan koma jika &gt;1)</span>
-                            </th>
-                            <th class="py-3 px-3.5 min-w-[260px] border-r border-slate-200/70">
-                                <span class="inline-flex items-center gap-1.5">
-                                    <i data-lucide="lock" class="w-3 h-3 text-slate-400"></i>
-                                    <span>Nama Wilayah Tugas</span>
-                                </span>
-                            </th>
+                            @if($isPersiapanOrMonev)
+                                <th class="py-3 px-2.5 min-w-[180px] border-r border-slate-200/70 bg-indigo-50/40 text-indigo-700">
+                                    Jabatan / Peran
+                                </th>
+                            @else
+                                <th class="py-3 px-2.5 min-w-[210px] border-r border-slate-200/70 bg-indigo-50/40 text-indigo-700">
+                                    ID Wilayah <span class="font-normal normal-case text-indigo-500">(pisahkan koma jika &gt;1)</span>
+                                </th>
+                                <th class="py-3 px-3.5 min-w-[260px] border-r border-slate-200/70">
+                                    <span class="inline-flex items-center gap-1.5">
+                                        <i data-lucide="lock" class="w-3 h-3 text-slate-400"></i>
+                                        <span>Nama Wilayah Tugas</span>
+                                    </span>
+                                </th>
+                            @endif
                             <th class="py-3 px-3 min-w-[150px]">Status Validasi</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-200/80">
                         <template x-for="(row, rIdx) in rows" :key="row.id">
-                            <tr :data-row="rIdx" class="transition-colors"
-                                :class="row.status === 'invalid' ? 'bg-rose-50/70 border-l-4 border-l-rose-500' : (row.dirty ? 'bg-amber-50/20' : 'hover:bg-slate-50/60')">
+                            <tr :data-row="rIdx"
+                                @if($isPersiapanOrMonev)
+                                    draggable="true"
+                                    @dragstart="dragIdx = rIdx"
+                                    @dragover.prevent="dragOverIdx = rIdx"
+                                    @dragleave="if (dragOverIdx === rIdx) dragOverIdx = null"
+                                    @drop.prevent="dropRow(rIdx)"
+                                    @dragend="dragIdx = null; dragOverIdx = null"
+                                @endif
+                                class="transition-colors"
+                                :class="row.status === 'invalid' ? 'bg-rose-50/70 border-l-4 border-l-rose-500' : (dragOverIdx === rIdx ? 'bg-indigo-50/80 ring-2 ring-inset ring-indigo-300' : (row.dirty ? 'bg-amber-50/20' : 'hover:bg-slate-50/60'))">
+                                @if($isPersiapanOrMonev)
+                                    <td class="py-2 px-2 text-center border-r border-slate-200/70 bg-slate-50/60 cursor-grab active:cursor-grabbing text-slate-400 hover:text-slate-700 select-none" title="Seret untuk mengubah urutan">
+                                        <span class="font-mono text-sm leading-none">⋮⋮</span>
+                                    </td>
+                                @endif
                                 {{-- No --}}
                                 <td class="py-2 px-3 text-center text-slate-400 font-mono text-[11px] border-r border-slate-200/70 bg-slate-50/60"
                                     x-text="rIdx + 1"></td>
@@ -185,31 +208,49 @@
                                            class="w-full h-11 px-2.5 bg-transparent text-slate-800 font-medium focus:outline-none focus:bg-indigo-50/50 focus:ring-2 focus:ring-inset focus:ring-indigo-400 transition">
                                 </td>
 
-                                {{-- ID Wilayah (Editable) --}}
-                                <td class="p-0 border-r border-slate-200/70 relative"
-                                    :class="cellClass(rIdx, 2)">
-                                    <input type="text"
-                                           x-model="row.id_wilayah"
-                                           :data-cell="`2-${rIdx}`"
-                                           placeholder="ID SubSLS / SLS / Desa / Kec"
-                                           @mousedown="startSelect($event, rIdx, 2)"
-                                           @mouseenter="dragSelect(rIdx, 2)"
-                                           @focus="focusCellState(rIdx, 2)"
-                                           @input="markDirty(row)"
-                                           @paste="handlePaste($event, rIdx, 2)"
-                                           @keydown="handleKeydown($event, rIdx, 2)"
-                                           class="w-full h-11 px-2.5 bg-transparent font-mono text-[11px] text-slate-800 focus:outline-none focus:bg-indigo-50/50 focus:ring-2 focus:ring-inset focus:ring-indigo-400 transition">
-                                </td>
+                                @if($isPersiapanOrMonev)
+                                    {{-- Jabatan / Peran (Editable) --}}
+                                    <td class="p-0 border-r border-slate-200/70 relative"
+                                        :class="cellClass(rIdx, 2)">
+                                        <input type="text"
+                                               x-model="row.catatan"
+                                               :data-cell="`2-${rIdx}`"
+                                               placeholder="PPL / PML / Panitia / Subject Matter / Kepala"
+                                               @mousedown="startSelect($event, rIdx, 2)"
+                                               @mouseenter="dragSelect(rIdx, 2)"
+                                               @focus="focusCellState(rIdx, 2)"
+                                               @input="markDirty(row)"
+                                               @paste="handlePaste($event, rIdx, 2)"
+                                               @keydown="handleKeydown($event, rIdx, 2)"
+                                               class="w-full h-11 px-2.5 bg-transparent text-xs text-slate-800 focus:outline-none focus:bg-indigo-50/50 focus:ring-2 focus:ring-inset focus:ring-indigo-400 transition">
+                                    </td>
+                                @else
+                                    {{-- ID Wilayah (Editable) --}}
+                                    <td class="p-0 border-r border-slate-200/70 relative"
+                                        :class="cellClass(rIdx, 2)">
+                                        <input type="text"
+                                               x-model="row.id_wilayah"
+                                               :data-cell="`2-${rIdx}`"
+                                               placeholder="ID SubSLS / SLS / Desa / Kec"
+                                               @mousedown="startSelect($event, rIdx, 2)"
+                                               @mouseenter="dragSelect(rIdx, 2)"
+                                               @focus="focusCellState(rIdx, 2)"
+                                               @input="markDirty(row)"
+                                               @paste="handlePaste($event, rIdx, 2)"
+                                               @keydown="handleKeydown($event, rIdx, 2)"
+                                               class="w-full h-11 px-2.5 bg-transparent font-mono text-[11px] text-slate-800 focus:outline-none focus:bg-indigo-50/50 focus:ring-2 focus:ring-inset focus:ring-indigo-400 transition">
+                                    </td>
 
-                                {{-- Nama Wilayah Tugas (Locked) --}}
-                                <td class="py-2 px-3.5 border-r border-slate-200/70 bg-slate-50/60 text-slate-600">
-                                    <template x-if="row.wilayah_display">
-                                        <span class="text-[11px] leading-snug block" x-text="row.wilayah_display"></span>
-                                    </template>
-                                    <template x-if="!row.wilayah_display">
-                                        <span class="text-[11px] text-slate-400 italic">- Belum ada wilayah -</span>
-                                    </template>
-                                </td>
+                                    {{-- Nama Wilayah Tugas (Locked) --}}
+                                    <td class="py-2 px-3.5 border-r border-slate-200/70 bg-slate-50/60 text-slate-600">
+                                        <template x-if="row.wilayah_display">
+                                            <span class="text-[11px] leading-snug block" x-text="row.wilayah_display"></span>
+                                        </template>
+                                        <template x-if="!row.wilayah_display">
+                                            <span class="text-[11px] text-slate-400 italic">- Belum ada wilayah -</span>
+                                        </template>
+                                    </td>
+                                @endif
 
                                 {{-- Status --}}
                                 <td class="py-2 px-3">
@@ -292,7 +333,10 @@
 <script>
 function editMassalSpreadsheet() {
     const initialRows = @json($rows);
-    const cols = ['target_volume', 'satuan_volume', 'id_wilayah'];
+    const isPersiapanOrMonev = @json($isPersiapanOrMonev);
+    const cols = isPersiapanOrMonev
+        ? ['target_volume', 'satuan_volume', 'catatan']
+        : ['target_volume', 'satuan_volume', 'id_wilayah'];
 
     return {
         rows: [],
@@ -300,6 +344,8 @@ function editMassalSpreadsheet() {
         validating: false,
         saving: false,
         showErrorModal: false,
+        dragIdx: null,
+        dragOverIdx: null,
         banner: { type: 'info', message: '' },
         selStart: null,
         selEnd: null,
@@ -550,6 +596,17 @@ function editMassalSpreadsheet() {
             });
         },
 
+        dropRow(targetIdx) {
+            if (this.dragIdx === null || this.dragIdx === targetIdx) {
+                this.dragOverIdx = null;
+                return;
+            }
+            const moved = this.rows.splice(this.dragIdx, 1)[0];
+            this.rows.splice(targetIdx, 0, moved);
+            this.dragIdx = null;
+            this.dragOverIdx = null;
+        },
+
         jumpToError(item) {
             this.showErrorModal = false;
             const firstField = (item.error_fields && item.error_fields[0]) || 'id_wilayah';
@@ -585,6 +642,7 @@ function editMassalSpreadsheet() {
                             target_volume: r.target_volume,
                             satuan_volume: r.satuan_volume,
                             id_wilayah: r.id_wilayah,
+                            catatan: r.catatan,
                         })),
                     }),
                 });
@@ -656,6 +714,7 @@ function editMassalSpreadsheet() {
                             target_volume: r.target_volume,
                             satuan_volume: r.satuan_volume,
                             id_wilayah: r.id_wilayah,
+                            catatan: r.catatan,
                         })),
                     }),
                 });

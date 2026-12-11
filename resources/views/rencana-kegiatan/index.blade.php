@@ -162,7 +162,7 @@
                 </div>
             </div>
 
-            <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
                 {{-- Tombol Sync ke Kegiatan & Penugasan --}}
                 @if($rencanas->isNotEmpty())
                     <form method="POST" action="{{ route('rencana-kegiatan.sync-all') }}" class="inline">
@@ -170,8 +170,8 @@
                         <input type="hidden" name="tahun" value="{{ $tahun }}">
                         <button type="submit"
                             title="Kirim semua rencana kegiatan & petugas ke menu Kegiatan & Penugasan"
-                            class="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold text-sky-700 bg-sky-50 hover:bg-sky-100/90 border border-sky-200/80 rounded-xl shadow-2xs transition-all duration-200 hover:-translate-y-0.5 cursor-pointer">
-                            <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                            class="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 text-xs font-semibold text-sky-700 bg-sky-50 hover:bg-sky-100/90 border border-sky-200/80 rounded-xl shadow-2xs transition cursor-pointer whitespace-nowrap">
+                            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
                             <span>Sync ke Kegiatan</span>
                         </button>
                     </form>
@@ -183,26 +183,37 @@
                     x-cloak
                     @click="openClone()"
                     title="Salin rencana kegiatan beserta alokasi petugas ke tahun lain"
-                    class="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold text-violet-700 bg-violet-50 hover:bg-violet-100/90 border border-violet-200/80 rounded-xl shadow-2xs transition-all duration-200 hover:-translate-y-0.5 cursor-pointer">
-                    <i data-lucide="copy" class="w-4 h-4"></i>
-                    <span>Cloning Kegiatan</span>
+                    class="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 text-xs font-semibold text-violet-700 bg-violet-50 hover:bg-violet-100/90 border border-violet-200/80 rounded-xl shadow-2xs transition cursor-pointer whitespace-nowrap">
+                    <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                    <span>Cloning</span>
                 </button>
 
-                @if(auth()->user()->hasRole('admin'))
-                    {{-- Tombol Import Excel (Khusus Admin) --}}
-                    <button type="button"
-                        @click="openImportModal = true; selectedFileName = ''; selectedFileSize = ''; isUploading = false;"
-                        class="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100/90 border border-emerald-200/80 rounded-xl shadow-2xs transition-all duration-200 hover:-translate-y-0.5 cursor-pointer">
-                        <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
-                        <span>Import Excel</span>
-                    </button>
-                @endif
+                {{-- Grup Tombol Excel (Export & Import) --}}
+                <div class="inline-flex items-center gap-1.5 p-1 rounded-xl bg-slate-50 border border-slate-200/80">
+                    @if($rencanas->isNotEmpty())
+                        <a href="{{ route('rencana-kegiatan.export', array_filter(['tahun' => $tahun, 'bulan' => $bulan, 'tim_kerja_id' => $timKerjaId, 'tipe' => $tipe !== 'all' ? $tipe : null])) }}"
+                           title="Export tabel matriks rencana kegiatan ke Excel (.xlsx)"
+                           class="inline-flex items-center justify-center gap-1.5 h-8 px-3 text-xs font-semibold text-teal-700 bg-white hover:bg-teal-50 border border-teal-200/80 rounded-lg shadow-2xs transition whitespace-nowrap">
+                            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                            <span>Export Excel</span>
+                        </a>
+                    @endif
+
+                    @if(auth()->user()->hasRole('admin'))
+                        <button type="button"
+                            @click="openImportModal = true; selectedFileName = ''; selectedFileSize = ''; isUploading = false;"
+                            class="inline-flex items-center justify-center gap-1.5 h-8 px-3 text-xs font-semibold text-emerald-700 bg-white hover:bg-emerald-50 border border-emerald-200/80 rounded-lg shadow-2xs transition cursor-pointer whitespace-nowrap">
+                            <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
+                            <span>Import Excel</span>
+                        </button>
+                    @endif
+                </div>
 
                 {{-- Tombol Tambah Rencana Kegiatan --}}
                 <a href="{{ route('rencana-kegiatan.wizard', ['tahun' => $tahun]) }}"
-                   class="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold text-white bg-slate-800 hover:bg-slate-900 rounded-xl shadow-xs transition-all duration-200 hover:-translate-y-0.5">
-                    <i data-lucide="plus" class="w-4 h-4"></i>
-                    <span>Tambah Rencana Kegiatan</span>
+                   class="inline-flex items-center justify-center gap-1.5 h-9 px-4 text-xs font-semibold text-white bg-slate-800 hover:bg-slate-900 rounded-xl shadow-xs transition whitespace-nowrap">
+                    <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                    <span>Tambah Rencana</span>
                 </a>
             </div>
         </div>
