@@ -70,8 +70,12 @@ class RencanaKegiatanController extends Controller
             ->orderBy('rencana_kegiatans.id')
             ->get();
 
-        // Hitung total petugas yang sudah teralokasi di rencana kegiatan tahun berjalan (sesuai filter)
-        $totalPetugasCount = $this->buildAllocatedPetugasQuery($tahun, $tipe, $bulan, $timKerjaId)->count();
+        $matchingRencanaIds = $rencanas->pluck('id')->map(fn ($id) => (int) $id)->all();
+
+        // Hitung total petugas yang sudah teralokasi (query agregat langsung tanpa whereHas)
+        $totalPetugasCount = empty($matchingRencanaIds)
+            ? 0
+            : $this->buildAllocatedPetugasQuery($tahun, $tipe, $bulan, $timKerjaId, $matchingRencanaIds)->count();
         $editableRencanaIds = $rencanas
             ->filter(fn (RencanaKegiatan $r) => $this->canManageRencana($r))
             ->pluck('id')
@@ -146,18 +150,29 @@ class RencanaKegiatanController extends Controller
             $timKerjaId = null;
         }
 
-        $query = $this->buildAllocatedPetugasQuery($tahun, $tipe, $bulan, $timKerjaId)
-            ->select(['users.id', 'users.name', 'users.tipe', 'users.nip', 'users.tim_kerja_id'])
+        $matchingRencanaIds = $this->applyRencanaFilters(RencanaKegiatan::query(), $tahun, $bulan, $timKerjaId)
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        if (empty($matchingRencanaIds)) {
+            return response()->json([
+                'draw' => (int) $request->input('draw', 1),
+                'recordsTotal' => 0,
+                'recordsFiltered' => 0,
+                'data' => [],
+            ]);
+        }
+
+        $query = $this->buildAllocatedPetugasQuery($tahun, $tipe, $bulan, $timKerjaId, $matchingRencanaIds)
+            ->select(['users.id', 'users.name', 'users.tipe', 'users.nip', 'users.tim_kerja_id', 'rku_agg.total_kegiatan'])
             ->with([
                 'timKerja:id,nama',
                 'masterMitra:id,user_id,sobat_id',
-                'rencanaKegiatans' => function ($q) use ($tahun, $bulan, $timKerjaId) {
-                    $this->applyRencanaFilters($q, $tahun, $bulan, $timKerjaId, 'rencana_kegiatans.');
-                    $q->select('rencana_kegiatans.id');
+                'rencanaKegiatans' => function ($q) use ($matchingRencanaIds) {
+                    $q->whereIn('rencana_kegiatans.id', $matchingRencanaIds)
+                        ->select('rencana_kegiatans.id');
                 },
-            ])
-            ->withCount([
-                'rencanaKegiatans as total_kegiatan' => fn ($q) => $this->applyRencanaFilters($q, $tahun, $bulan, $timKerjaId, 'rencana_kegiatans.'),
             ]);
 
         return DataTables::eloquent($query)
@@ -173,7 +188,7 @@ class RencanaKegiatanController extends Controller
                 }
             })
             ->orderColumn('name', 'users.name $1')
-            ->orderColumn('total_kegiatan', 'total_kegiatan $1')
+            ->orderColumn('total_kegiatan', 'rku_agg.total_kegiatan $1')
             ->addColumn('sub_label', function (User $user) {
                 if ($user->tipe === 'organik') {
                     return $user->timKerja?->nama ?? 'Organik BPS';
@@ -1051,12 +1066,26 @@ class RencanaKegiatanController extends Controller
         return $query;
     }
 
-    private function buildAllocatedPetugasQuery(int $tahun, string $tipe, ?int $bulan = null, ?int $timKerjaId = null)
+    private function buildAllocatedPetugasQuery(int $tahun, string $tipe, ?int $bulan = null, ?int $timKerjaId = null, ?array $matchingRencanaIds = null)
     {
-        $query = User::query()->whereHas(
-            'rencanaKegiatans',
-            fn ($rq) => $this->applyRencanaFilters($rq, $tahun, $bulan, $timKerjaId, 'rencana_kegiatans.')
-        );
+        if ($matchingRencanaIds === null) {
+            $matchingRencanaIds = $this->applyRencanaFilters(RencanaKegiatan::query(), $tahun, $bulan, $timKerjaId)
+                ->pluck('id')
+                ->map(fn ($id) => (int) $id)
+                ->all();
+        }
+
+        if (empty($matchingRencanaIds)) {
+            return User::query()->whereRaw('1 = 0');
+        }
+
+        $aggSub = DB::table('rencana_kegiatan_user')
+            ->selectRaw('user_id, COUNT(DISTINCT rencana_kegiatan_id) as total_kegiatan')
+            ->whereIn('rencana_kegiatan_id', $matchingRencanaIds)
+            ->groupBy('user_id');
+
+        $query = User::query()
+            ->joinSub($aggSub, 'rku_agg', fn ($join) => $join->on('users.id', '=', 'rku_agg.user_id'));
 
         if ($tipe === 'organik') {
             $query->where('users.tipe', 'organik');

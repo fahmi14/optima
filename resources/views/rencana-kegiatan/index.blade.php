@@ -1170,8 +1170,10 @@ document.addEventListener('DOMContentLoaded', function () {
             searchable: false,
             className: 'px-2.5 py-2 text-center border-r border-slate-100 last:border-r-0',
             render: (data, type, row) => {
-                const involved = Array.isArray(row.involved_ids) && row.involved_ids.includes(id);
-                return involved ? checkBadge : dashCell;
+                if (!row._involvedSet) {
+                    row._involvedSet = new Set(Array.isArray(row.involved_ids) ? row.involved_ids : []);
+                }
+                return row._involvedSet.has(id) ? checkBadge : dashCell;
             }
         });
     });
@@ -1276,9 +1278,12 @@ document.addEventListener('DOMContentLoaded', function () {
             prevBtn.style.display = canLeft ? 'inline-flex' : 'none';
             nextBtn.style.display = canRight ? 'inline-flex' : 'none';
 
-            // Efek mengecil & memudar halus pada sel kolom kegiatan di tepi area scroll
-            wrap.querySelectorAll('thead tr:nth-child(2) th, thead tr:nth-child(3) th, tbody td:not(.freeze-col-1):not(.freeze-col-2), tfoot td:not(.freeze-col-1)').forEach((cell) => {
-                const cRect = cell.getBoundingClientRect();
+            // Batch read seluruh rect header terlebih dahulu (tanpa menyentuh tbody) agar bebas layout thrashing
+            const headerCells = Array.from(wrap.querySelectorAll('thead tr:nth-child(3) th'));
+            const rects = headerCells.map((cell) => cell.getBoundingClientRect());
+
+            headerCells.forEach((cell, i) => {
+                const cRect = rects[i];
                 const cellW = Math.max(1, cRect.width);
                 const leftOverflow = Math.max(0, frozenBoundary - cRect.left);
                 const rightOverflow = Math.max(0, cRect.right - rightBoundary);
