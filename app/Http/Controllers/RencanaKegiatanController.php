@@ -164,40 +164,59 @@ class RencanaKegiatanController extends Controller
             ]);
         }
 
-        $query = $this->buildAllocatedPetugasQuery($tahun, $tipe, $bulan, $timKerjaId, $matchingRencanaIds)
-            ->select(['users.id', 'users.name', 'users.tipe', 'users.nip', 'users.tim_kerja_id', 'rku_agg.total_kegiatan'])
-            ->with([
-                'timKerja:id,nama',
-                'masterMitra:id,user_id,sobat_id',
-                'rencanaKegiatans' => function ($q) use ($matchingRencanaIds) {
-                    $q->whereIn('rencana_kegiatans.id', $matchingRencanaIds)
-                        ->select('rencana_kegiatans.id');
-                },
+        $aggSub = DB::table('rencana_kegiatan_user')
+            ->selectRaw('user_id, COUNT(DISTINCT rencana_kegiatan_id) as total_kegiatan, GROUP_CONCAT(DISTINCT rencana_kegiatan_id) as involved_csv')
+            ->whereIn('rencana_kegiatan_id', $matchingRencanaIds)
+            ->groupBy('user_id');
+
+        $query = DB::table('users')
+            ->joinSub($aggSub, 'rku_agg', fn ($join) => $join->on('users.id', '=', 'rku_agg.user_id'))
+            ->leftJoin('tim_kerjas', 'users.tim_kerja_id', '=', 'tim_kerjas.id')
+            ->leftJoin('master_mitras', 'users.id', '=', 'master_mitras.user_id')
+            ->select([
+                'users.id',
+                'users.name',
+                'users.tipe',
+                'users.nip',
+                'tim_kerjas.nama as tim_nama',
+                'master_mitras.sobat_id',
+                'rku_agg.total_kegiatan',
+                'rku_agg.involved_csv',
             ]);
 
-        return DataTables::eloquent($query)
+        if ($tipe === 'organik') {
+            $query->where('users.tipe', 'organik');
+        } elseif ($tipe === 'mitra') {
+            $query->where('users.tipe', 'mitra');
+        }
+
+        return DataTables::query($query)
             ->filter(function ($q) use ($request) {
                 $search = trim((string) $request->input('search.value', ''));
                 if ($search !== '') {
                     $q->where(function ($sq) use ($search) {
                         $sq->where('users.name', 'like', "%{$search}%")
                             ->orWhere('users.nip', 'like', "%{$search}%")
-                            ->orWhereHas('masterMitra', fn ($mq) => $mq->where('sobat_id', 'like', "%{$search}%"))
-                            ->orWhereHas('timKerja', fn ($tq) => $tq->where('nama', 'like', "%{$search}%"));
+                            ->orWhere('master_mitras.sobat_id', 'like', "%{$search}%")
+                            ->orWhere('tim_kerjas.nama', 'like', "%{$search}%");
                     });
                 }
             })
             ->orderColumn('name', 'users.name $1')
             ->orderColumn('total_kegiatan', 'rku_agg.total_kegiatan $1')
-            ->addColumn('sub_label', function (User $user) {
-                if ($user->tipe === 'organik') {
-                    return $user->timKerja?->nama ?? 'Organik BPS';
+            ->addColumn('sub_label', function ($row) {
+                if ($row->tipe === 'organik') {
+                    return $row->tim_nama ?: 'Organik BPS';
                 }
 
-                return 'SOBAT: ' . ($user->masterMitra?->sobat_id ?? '-');
+                return 'SOBAT: ' . ($row->sobat_id ?: '-');
             })
-            ->addColumn('involved_ids', function (User $user) {
-                return $user->rencanaKegiatans->pluck('id')->map(fn ($id) => (int) $id)->values()->all();
+            ->addColumn('involved_ids', function ($row) {
+                if (empty($row->involved_csv)) {
+                    return [];
+                }
+
+                return array_values(array_unique(array_map('intval', explode(',', (string) $row->involved_csv))));
             })
             ->only(['id', 'name', 'tipe', 'sub_label', 'total_kegiatan', 'involved_ids'])
             ->toJson();

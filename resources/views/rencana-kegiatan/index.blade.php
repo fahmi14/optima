@@ -1181,6 +1181,8 @@ document.addEventListener('DOMContentLoaded', function () {
     $('#tbl-rencana-matriks').DataTable({
         processing: true,
         serverSide: true,
+        deferRender: true,
+        searchDelay: 350,
         autoWidth: false,
         dom: '<"flex flex-wrap items-center justify-between gap-3 mb-3"lf><"matrix-scroll-wrap"t><"flex flex-wrap items-center justify-between gap-3 mt-3"ip>',
         ajax: {
