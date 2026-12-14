@@ -27,6 +27,7 @@ class ChatController extends Controller
             $q->where('sender_id', $authId)->whereNotNull('receiver_id');
         })->orWhere('receiver_id', $authId)
             ->orderByDesc('id')
+            ->limit(200)
             ->get();
 
         $lastByPartner = [];
@@ -55,6 +56,7 @@ class ChatController extends Controller
             ->whereNull('receiver_id')
             ->whereIn('tim_kerja_id', $teamModels->pluck('id'))
             ->orderByDesc('id')
+            ->limit(200)
             ->get();
 
         $lastByTeam = [];

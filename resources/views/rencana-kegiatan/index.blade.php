@@ -64,6 +64,7 @@
     .matrix-scroll-wrap {
         width: 100%;
         max-width: 100%;
+        min-height: 360px;
         max-height: 68vh;
         overflow: auto;
         border-radius: 1rem;
@@ -71,6 +72,20 @@
         position: relative;
         scrollbar-width: thin;
         cursor: grab;
+    }
+    .rk-check {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 1.4rem;
+        height: 1.4rem;
+        border-radius: 0.45rem;
+        background-color: #ecfdf5;
+        color: #059669;
+        border: 1px solid #a7f3d0;
+        font-weight: 700;
+        font-size: 11px;
+        line-height: 1;
     }
     .matrix-scroll-wrap:active {
         cursor: grabbing;
@@ -524,14 +539,14 @@
                                                     @csrf
                                                     <button type="submit"
                                                         title="Sync ke Kegiatan & Penugasan"
-                                                        class="p-1 rounded-md text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 transition cursor-pointer">
-                                                        <i data-lucide="refresh-cw" class="w-3 h-3"></i>
+                                                        class="px-1.5 py-0.5 rounded-md text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 text-[11px] font-bold transition cursor-pointer">
+                                                        &#8635;
                                                     </button>
                                                 </form>
                                                 <a href="{{ route('rencana-kegiatan.wizard', ['edit' => $rencana->id]) }}"
                                                    title="Edit Rencana Kegiatan"
-                                                   class="p-1 rounded-md text-slate-400 hover:text-sky-600 hover:bg-sky-50 transition">
-                                                    <i data-lucide="pencil" class="w-3 h-3"></i>
+                                                   class="px-1.5 py-0.5 rounded-md text-slate-400 hover:text-sky-600 hover:bg-sky-50 text-[11px] font-bold transition">
+                                                    &#9998;
                                                 </a>
                                                 <button type="button"
                                                     @click="deleteTarget = @js([
@@ -541,8 +556,8 @@
                                                         'users_count' => $rencana->users_count,
                                                     ])"
                                                     title="Hapus Rencana Kegiatan"
-                                                    class="p-1 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer">
-                                                    <i data-lucide="trash-2" class="w-3 h-3"></i>
+                                                    class="px-1.5 py-0.5 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 text-[11px] font-bold transition cursor-pointer">
+                                                    &#10005;
                                                 </button>
                                             </div>
                                         @endif
@@ -1113,8 +1128,8 @@ document.addEventListener('DOMContentLoaded', function () {
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#39;');
 
-    const checkBadge = `<span class="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-emerald-50 text-emerald-600 border border-emerald-200/80" title="Terlibat"><svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg></span>`;
-    const dashCell = `<span class="text-slate-300 select-none">—</span>`;
+    const checkBadge = `<span class="rk-check" title="Terlibat">&#10003;</span>`;
+    const dashCell = `<span class="text-slate-300">—</span>`;
 
     const rencanaIds = @json($rencanas->pluck('id')->values()->all());
     const rencanasMeta = @json($rencanasMeta);

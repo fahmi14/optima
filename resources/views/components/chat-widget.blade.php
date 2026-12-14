@@ -304,13 +304,26 @@
                 window.addEventListener('click', unlockAudio, { once: true });
                 window.addEventListener('keydown', unlockAudio, { once: true });
 
-                this.fetchUsers();
+                this.isFetchingUsers = false;
+
+                setTimeout(() => {
+                    if (!document.hidden) this.fetchUsers();
+                }, 1800);
+
+                let tick = 0;
                 setInterval(() => {
-                    this.fetchUsers();
-                    if (this.isOpen && this.activeRoom !== null) {
-                        this.fetchMessages(false);
+                    if (document.hidden) return;
+                    tick++;
+                    if (this.isOpen) {
+                        this.fetchUsers();
+                        if (this.activeRoom !== null) {
+                            this.fetchMessages(false);
+                        }
+                    } else if (tick % 4 === 0) {
+                        // Saat chat tertutup, cek unread tiap ~20 detik agar tidak membebani halaman lain
+                        this.fetchUsers();
                     }
-                }, 4000);
+                }, 5000);
             },
 
             playNotificationSound() {
@@ -445,6 +458,8 @@
             },
 
             async fetchUsers() {
+                if (this.isFetchingUsers) return;
+                this.isFetchingUsers = true;
                 try {
                     const q = this.userSearch.trim();
                     const url = '{{ route('chat.users') }}' + (q ? ('?search=' + encodeURIComponent(q)) : '');
@@ -467,7 +482,9 @@
                         // Pengingat suara berkala selama masih ada pesan belum dibalas / belum selesai
                         this.playNotificationSound();
                     }
-                } catch (e) {}
+                } catch (e) {} finally {
+                    this.isFetchingUsers = false;
+                }
             },
 
             async markAsDone() {
