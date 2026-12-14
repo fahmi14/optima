@@ -256,9 +256,20 @@
 
                     @if($honorGroups->isNotEmpty() || $translokGroups->isNotEmpty())
                         <div @click.stop class="mt-4 pl-0 sm:pl-10">
-                            <div class="optima-hscroll-cards flex flex-nowrap gap-3.5 overflow-x-auto pb-2 px-1 snap-x scroll-smooth">
+                            <div class="optima-hscroll-wrap relative group/hscroll">
+                                {{-- Tombol Scroll Kiri --}}
+                                <button type="button"
+                                    aria-label="Geser POK ke kiri"
+                                    class="optima-hscroll-prev hidden items-center justify-center w-8 h-8 rounded-full bg-white/95 hover:bg-white text-slate-700 border border-slate-200 shadow-md absolute left-1 top-1/2 -translate-y-1/2 z-20 transition-all duration-200 cursor-pointer">
+                                    <i data-lucide="chevron-left" class="w-4 h-4"></i>
+                                </button>
+
+                                {{-- Fade Kiri --}}
+                                <div class="optima-hscroll-fade-left pointer-events-none opacity-0 transition-opacity duration-200 absolute inset-y-0 left-0 w-10 bg-gradient-to-r from-white via-white/80 to-transparent z-10 rounded-l-2xl"></div>
+
+                                <div class="optima-hscroll-cards optima-no-scrollbar flex flex-nowrap gap-3.5 overflow-x-auto py-1.5 px-1 cursor-grab active:cursor-grabbing select-none">
                                 @foreach($honorGroups as $hg)
-                                    <div class="optima-hscroll-card w-[310px] sm:w-[345px] shrink-0 snap-start p-3.5 rounded-2xl bg-white/95 border border-emerald-200/70 space-y-2 shadow-2xs transition-transform duration-150 ease-out will-change-transform">
+                                    <div class="optima-hscroll-card w-[310px] sm:w-[345px] shrink-0 p-3.5 rounded-2xl bg-white/95 border border-emerald-200/70 space-y-2 shadow-2xs will-change-transform">
                                         <div class="flex items-start justify-between gap-2 text-xs">
                                             <div class="min-w-0">
                                                 <span class="font-bold text-emerald-800 block truncate" title="{{ $hg['label'] }}">
@@ -281,7 +292,7 @@
                                 @endforeach
 
                                 @foreach($translokGroups as $tg)
-                                    <div class="optima-hscroll-card w-[310px] sm:w-[345px] shrink-0 snap-start p-3.5 rounded-2xl bg-white/95 border border-sky-200/70 space-y-2 shadow-2xs transition-transform duration-150 ease-out will-change-transform">
+                                    <div class="optima-hscroll-card w-[310px] sm:w-[345px] shrink-0 p-3.5 rounded-2xl bg-white/95 border border-sky-200/70 space-y-2 shadow-2xs will-change-transform">
                                         <div class="flex items-start justify-between gap-2 text-xs">
                                             <div class="min-w-0">
                                                 <span class="font-bold text-sky-800 block truncate" title="{{ $tg['label'] }}">
@@ -302,6 +313,17 @@
                                         </p>
                                     </div>
                                 @endforeach
+                                </div>
+
+                                {{-- Fade Kanan --}}
+                                <div class="optima-hscroll-fade-right pointer-events-none opacity-0 transition-opacity duration-200 absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-white via-white/80 to-transparent z-10 rounded-r-2xl"></div>
+
+                                {{-- Tombol Scroll Kanan --}}
+                                <button type="button"
+                                    aria-label="Geser POK ke kanan"
+                                    class="optima-hscroll-next hidden items-center justify-center w-8 h-8 rounded-full bg-white/95 hover:bg-white text-slate-700 border border-slate-200 shadow-md absolute right-1 top-1/2 -translate-y-1/2 z-20 transition-all duration-200 cursor-pointer">
+                                    <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                                </button>
                             </div>
                         </div>
                     @endif
@@ -1344,32 +1366,152 @@ window.kegiatanPage = function () {
 };
 
 document.addEventListener('DOMContentLoaded', () => {
-    const updateHscrollCards = (container) => {
+    const updateHscrollState = (wrap) => {
+        const container = wrap.querySelector('.optima-hscroll-cards');
+        if (!container) return;
+
         const rect = container.getBoundingClientRect();
         const cards = container.querySelectorAll('.optima-hscroll-card');
         cards.forEach((card) => {
             const cRect = card.getBoundingClientRect();
             const cardW = Math.max(1, cRect.width);
-            // Visible ratio from left & right edges
             const leftOverflow = Math.max(0, rect.left - cRect.left);
             const rightOverflow = Math.max(0, cRect.right - rect.right);
             const edgeFactor = Math.max(0, Math.min(1, 1 - (Math.max(leftOverflow, rightOverflow) / (cardW * 0.85))));
-            const scale = 0.86 + (0.14 * edgeFactor);
-            const opacity = 0.25 + (0.75 * edgeFactor);
+            const scale = 0.88 + (0.12 * edgeFactor);
+            const opacity = 0.30 + (0.70 * edgeFactor);
             card.style.transform = `scale(${scale.toFixed(3)})`;
             card.style.opacity = opacity.toFixed(3);
         });
+
+        const maxScroll = Math.max(0, container.scrollWidth - container.clientWidth);
+        const canLeft = container.scrollLeft > 4;
+        const canRight = maxScroll > 4 && container.scrollLeft < (maxScroll - 4);
+
+        const prevBtn = wrap.querySelector('.optima-hscroll-prev');
+        const nextBtn = wrap.querySelector('.optima-hscroll-next');
+        const fadeLeft = wrap.querySelector('.optima-hscroll-fade-left');
+        const fadeRight = wrap.querySelector('.optima-hscroll-fade-right');
+
+        if (prevBtn) {
+            prevBtn.classList.toggle('hidden', !canLeft);
+            prevBtn.classList.toggle('inline-flex', canLeft);
+        }
+        if (nextBtn) {
+            nextBtn.classList.toggle('hidden', !canRight);
+            nextBtn.classList.toggle('inline-flex', canRight);
+        }
+        if (fadeLeft) fadeLeft.style.opacity = canLeft ? '1' : '0';
+        if (fadeRight) fadeRight.style.opacity = canRight ? '1' : '0';
     };
 
-    document.querySelectorAll('.optima-hscroll-cards').forEach((container) => {
-        updateHscrollCards(container);
-        let rafId = null;
+    document.querySelectorAll('.optima-hscroll-wrap').forEach((wrap) => {
+        const container = wrap.querySelector('.optima-hscroll-cards');
+        if (!container) return;
+
+        updateHscrollState(wrap);
+
+        let targetLeft = container.scrollLeft;
+        let currentLeft = container.scrollLeft;
+        let animId = null;
+        let isDragging = false;
+        let startX = 0;
+        let dragStartScroll = 0;
+        let velocity = 0;
+        let lastX = 0;
+
+        const animateLerp = () => {
+            const diff = targetLeft - currentLeft;
+            if (Math.abs(diff) < 0.5) {
+                container.scrollLeft = targetLeft;
+                currentLeft = targetLeft;
+                updateHscrollState(wrap);
+                animId = null;
+                return;
+            }
+            currentLeft += diff * 0.16;
+            container.scrollLeft = currentLeft;
+            updateHscrollState(wrap);
+            animId = requestAnimationFrame(animateLerp);
+        };
+
+        const scrollToTarget = (nextTarget) => {
+            const maxScroll = Math.max(0, container.scrollWidth - container.clientWidth);
+            targetLeft = Math.max(0, Math.min(maxScroll, nextTarget));
+            if (!animId) {
+                currentLeft = container.scrollLeft;
+                animId = requestAnimationFrame(animateLerp);
+            }
+        };
+
         container.addEventListener('scroll', () => {
-            if (rafId) cancelAnimationFrame(rafId);
-            rafId = requestAnimationFrame(() => updateHscrollCards(container));
+            if (!animId && !isDragging) {
+                targetLeft = container.scrollLeft;
+                currentLeft = container.scrollLeft;
+            }
+            updateHscrollState(wrap);
         }, { passive: true });
-        window.addEventListener('resize', () => updateHscrollCards(container), { passive: true });
+
+        window.addEventListener('resize', () => updateHscrollState(wrap), { passive: true });
+
+        wrap.querySelector('.optima-hscroll-prev')?.addEventListener('click', () => {
+            scrollToTarget(targetLeft - 360);
+        });
+        wrap.querySelector('.optima-hscroll-next')?.addEventListener('click', () => {
+            scrollToTarget(targetLeft + 360);
+        });
+
+        container.addEventListener('wheel', (e) => {
+            if (container.scrollWidth <= container.clientWidth) return;
+            const delta = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+            if (delta !== 0) {
+                e.preventDefault();
+                scrollToTarget(targetLeft + delta * 1.15);
+            }
+        }, { passive: false });
+
+        container.addEventListener('mousedown', (e) => {
+            if (e.button !== 0) return;
+            isDragging = true;
+            if (animId) {
+                cancelAnimationFrame(animId);
+                animId = null;
+            }
+            startX = e.pageX;
+            lastX = e.pageX;
+            dragStartScroll = container.scrollLeft;
+            velocity = 0;
+        });
+
+        window.addEventListener('mousemove', (e) => {
+            if (!isDragging) return;
+            e.preventDefault();
+            const dx = e.pageX - startX;
+            velocity = e.pageX - lastX;
+            lastX = e.pageX;
+            container.scrollLeft = dragStartScroll - dx;
+            targetLeft = container.scrollLeft;
+            currentLeft = container.scrollLeft;
+            updateHscrollState(wrap);
+        });
+
+        window.addEventListener('mouseup', () => {
+            if (!isDragging) return;
+            isDragging = false;
+            if (Math.abs(velocity) > 1.5) {
+                scrollToTarget(container.scrollLeft - velocity * 10);
+            }
+        });
     });
 });
 </script>
+<style>
+.optima-no-scrollbar {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+.optima-no-scrollbar::-webkit-scrollbar {
+    display: none;
+}
+</style>
 @endsection

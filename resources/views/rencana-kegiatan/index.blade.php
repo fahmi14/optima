@@ -58,6 +58,9 @@
     #tbl-rencana-matriks tfoot td.td-center { text-align: center !important; }
 
     /* Freeze 3 baris header & 2 kolom pertama (Petugas + Total Kegiatan) */
+    .matrix-hscroll-outer {
+        position: relative;
+    }
     .matrix-scroll-wrap {
         width: 100%;
         max-width: 100%;
@@ -66,7 +69,58 @@
         border-radius: 1rem;
         border: 1px solid #e2e8f0;
         position: relative;
+        scrollbar-width: thin;
+        cursor: grab;
     }
+    .matrix-scroll-wrap:active {
+        cursor: grabbing;
+    }
+    .matrix-hscroll-fade-left,
+    .matrix-hscroll-fade-right {
+        pointer-events: none;
+        position: absolute;
+        top: 1px;
+        bottom: 12px;
+        width: 36px;
+        z-index: 35;
+        opacity: 0;
+        transition: opacity 0.2s ease;
+    }
+    .matrix-hscroll-fade-left {
+        left: 306px;
+        background: linear-gradient(to right, rgba(255,255,255,0.92), rgba(255,255,255,0));
+    }
+    .matrix-hscroll-fade-right {
+        right: 1px;
+        border-top-right-radius: 1rem;
+        border-bottom-right-radius: 1rem;
+        background: linear-gradient(to left, rgba(255,255,255,0.92), rgba(255,255,255,0));
+    }
+    .matrix-hscroll-btn {
+        position: absolute;
+        top: 50%;
+        transform: translateY(-50%);
+        z-index: 45;
+        width: 32px;
+        height: 32px;
+        border-radius: 9999px;
+        background: rgba(255, 255, 255, 0.96);
+        border: 1px solid #e2e8f0;
+        box-shadow: 0 4px 12px -2px rgba(15, 23, 42, 0.14);
+        display: none;
+        align-items: center;
+        justify-content: center;
+        color: #334155;
+        cursor: pointer;
+        transition: transform 0.15s ease, background-color 0.15s ease;
+    }
+    .matrix-hscroll-btn:hover {
+        background: #ffffff;
+        transform: translateY(-50%) scale(1.06);
+        color: #0f172a;
+    }
+    .matrix-hscroll-btn.prev { left: 314px; }
+    .matrix-hscroll-btn.next { right: 10px; }
     #tbl-rencana-matriks {
         width: max-content !important;
         min-width: 100%;
@@ -1179,6 +1233,157 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         }));
     });
+
+    // Efek horizontal scroll mulus (lerp + drag inertia + edge fade/scale + tombol panah) pada tabel Rencana Kegiatan
+    const wrap = document.querySelector('.matrix-scroll-wrap');
+    if (wrap) {
+        const outer = document.createElement('div');
+        outer.className = 'matrix-hscroll-outer';
+        wrap.parentNode.insertBefore(outer, wrap);
+        outer.appendChild(wrap);
+
+        const fadeLeft = document.createElement('div');
+        fadeLeft.className = 'matrix-hscroll-fade-left';
+        const fadeRight = document.createElement('div');
+        fadeRight.className = 'matrix-hscroll-fade-right';
+        const prevBtn = document.createElement('button');
+        prevBtn.type = 'button';
+        prevBtn.className = 'matrix-hscroll-btn prev';
+        prevBtn.setAttribute('aria-label', 'Geser tabel ke kiri');
+        prevBtn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>';
+        const nextBtn = document.createElement('button');
+        nextBtn.type = 'button';
+        nextBtn.className = 'matrix-hscroll-btn next';
+        nextBtn.setAttribute('aria-label', 'Geser tabel ke kanan');
+        nextBtn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>';
+
+        outer.appendChild(fadeLeft);
+        outer.appendChild(fadeRight);
+        outer.appendChild(prevBtn);
+        outer.appendChild(nextBtn);
+
+        const updateMatrixHscroll = () => {
+            const wRect = wrap.getBoundingClientRect();
+            const frozenBoundary = wRect.left + 306;
+            const rightBoundary = wRect.right;
+
+            const maxScroll = Math.max(0, wrap.scrollWidth - wrap.clientWidth);
+            const canLeft = wrap.scrollLeft > 4;
+            const canRight = maxScroll > 4 && wrap.scrollLeft < (maxScroll - 4);
+
+            fadeLeft.style.opacity = canLeft ? '1' : '0';
+            fadeRight.style.opacity = canRight ? '1' : '0';
+            prevBtn.style.display = canLeft ? 'inline-flex' : 'none';
+            nextBtn.style.display = canRight ? 'inline-flex' : 'none';
+
+            // Efek mengecil & memudar halus pada sel kolom kegiatan di tepi area scroll
+            wrap.querySelectorAll('thead tr:nth-child(2) th, thead tr:nth-child(3) th, tbody td:not(.freeze-col-1):not(.freeze-col-2), tfoot td:not(.freeze-col-1)').forEach((cell) => {
+                const cRect = cell.getBoundingClientRect();
+                const cellW = Math.max(1, cRect.width);
+                const leftOverflow = Math.max(0, frozenBoundary - cRect.left);
+                const rightOverflow = Math.max(0, cRect.right - rightBoundary);
+                const edgeFactor = Math.max(0, Math.min(1, 1 - (Math.max(leftOverflow, rightOverflow) / (cellW * 0.9))));
+                const scale = 0.88 + (0.12 * edgeFactor);
+                const opacity = 0.30 + (0.70 * edgeFactor);
+                cell.style.opacity = opacity.toFixed(3);
+                const inner = cell.firstElementChild;
+                if (inner) {
+                    inner.style.transform = `scale(${scale.toFixed(3)})`;
+                }
+            });
+        };
+
+        let targetLeft = wrap.scrollLeft;
+        let currentLeft = wrap.scrollLeft;
+        let animId = null;
+        let isDragging = false;
+        let startX = 0;
+        let dragStartScroll = 0;
+        let velocity = 0;
+        let lastX = 0;
+
+        const animateLerp = () => {
+            const diff = targetLeft - currentLeft;
+            if (Math.abs(diff) < 0.5) {
+                wrap.scrollLeft = targetLeft;
+                currentLeft = targetLeft;
+                updateMatrixHscroll();
+                animId = null;
+                return;
+            }
+            currentLeft += diff * 0.16;
+            wrap.scrollLeft = currentLeft;
+            updateMatrixHscroll();
+            animId = requestAnimationFrame(animateLerp);
+        };
+
+        const scrollToTarget = (nextTarget) => {
+            const maxScroll = Math.max(0, wrap.scrollWidth - wrap.clientWidth);
+            targetLeft = Math.max(0, Math.min(maxScroll, nextTarget));
+            if (!animId) {
+                currentLeft = wrap.scrollLeft;
+                animId = requestAnimationFrame(animateLerp);
+            }
+        };
+
+        prevBtn.addEventListener('click', () => scrollToTarget(targetLeft - 360));
+        nextBtn.addEventListener('click', () => scrollToTarget(targetLeft + 360));
+
+        wrap.addEventListener('scroll', () => {
+            if (!animId && !isDragging) {
+                targetLeft = wrap.scrollLeft;
+                currentLeft = wrap.scrollLeft;
+            }
+            updateMatrixHscroll();
+        }, { passive: true });
+
+        window.addEventListener('resize', updateMatrixHscroll, { passive: true });
+        $('#tbl-rencana-matriks').on('draw.dt', () => setTimeout(updateMatrixHscroll, 30));
+
+        wrap.addEventListener('wheel', (e) => {
+            if (wrap.scrollWidth <= wrap.clientWidth) return;
+            if (e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
+                e.preventDefault();
+                const delta = e.shiftKey && Math.abs(e.deltaY) > 0 ? e.deltaY : e.deltaX;
+                scrollToTarget(targetLeft + delta * 1.15);
+            }
+        }, { passive: false });
+
+        wrap.addEventListener('mousedown', (e) => {
+            if (e.button !== 0 || e.target.closest('button, a, input, form')) return;
+            isDragging = true;
+            if (animId) {
+                cancelAnimationFrame(animId);
+                animId = null;
+            }
+            startX = e.pageX;
+            lastX = e.pageX;
+            dragStartScroll = wrap.scrollLeft;
+            velocity = 0;
+        });
+
+        window.addEventListener('mousemove', (e) => {
+            if (!isDragging) return;
+            e.preventDefault();
+            const dx = e.pageX - startX;
+            velocity = e.pageX - lastX;
+            lastX = e.pageX;
+            wrap.scrollLeft = dragStartScroll - dx;
+            targetLeft = wrap.scrollLeft;
+            currentLeft = wrap.scrollLeft;
+            updateMatrixHscroll();
+        });
+
+        window.addEventListener('mouseup', () => {
+            if (!isDragging) return;
+            isDragging = false;
+            if (Math.abs(velocity) > 1.5) {
+                scrollToTarget(wrap.scrollLeft - velocity * 10);
+            }
+        });
+
+        setTimeout(updateMatrixHscroll, 60);
+    }
 });
 </script>
 @endpush

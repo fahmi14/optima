@@ -356,6 +356,45 @@ class PokController extends Controller
             . ($pokVersion->keterangan ? " ({$pokVersion->keterangan})" : '');
 
         DB::transaction(function () use ($pokVersion) {
+            $deletedItemIds = $pokVersion->items()->pluck('id')->map(fn ($id) => (int) $id)->all();
+
+            if (!empty($deletedItemIds)) {
+                \App\Models\SubKegiatan::whereIn('pok_item_id', $deletedItemIds)->update(['pok_item_id' => null]);
+                \App\Models\SubKegiatan::whereIn('pok_transport_item_id', $deletedItemIds)->update(['pok_transport_item_id' => null]);
+
+                $periodes = \App\Models\PeriodeKegiatan::query()
+                    ->whereIn('pok_item_id', $deletedItemIds)
+                    ->orWhereIn('pok_transport_item_id', $deletedItemIds)
+                    ->orWhereNotNull('honor_pok_item_ids')
+                    ->orWhereNotNull('translok_pok_item_ids')
+                    ->get();
+
+                $deletedSet = array_flip($deletedItemIds);
+                foreach ($periodes as $per) {
+                    $honorIds = array_values(array_filter(
+                        array_map('intval', (array) ($per->honor_pok_item_ids ?? [])),
+                        fn ($id) => !isset($deletedSet[$id])
+                    ));
+                    $translokIds = array_values(array_filter(
+                        array_map('intval', (array) ($per->translok_pok_item_ids ?? [])),
+                        fn ($id) => !isset($deletedSet[$id])
+                    ));
+                    $newPokId = ($per->pok_item_id && !isset($deletedSet[(int) $per->pok_item_id]))
+                        ? $per->pok_item_id
+                        : ($honorIds[0] ?? null);
+                    $newTransId = ($per->pok_transport_item_id && !isset($deletedSet[(int) $per->pok_transport_item_id]))
+                        ? $per->pok_transport_item_id
+                        : ($translokIds[0] ?? null);
+
+                    $per->update([
+                        'pok_item_id' => $newPokId,
+                        'pok_transport_item_id' => $newTransId,
+                        'honor_pok_item_ids' => $honorIds,
+                        'translok_pok_item_ids' => $translokIds,
+                    ]);
+                }
+            }
+
             $pokVersion->items()->delete();
             $pokVersion->delete();
         });

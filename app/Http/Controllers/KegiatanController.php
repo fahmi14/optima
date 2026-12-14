@@ -299,6 +299,20 @@ class KegiatanController extends Controller
         $data['pok_transport_item_id'] = $translokIds[0] ?? null;
         $periode->update($data);
 
+        // Sinkronkan sumber POK pada tahapan anak jika sumber POK di periode berubah/dihapus
+        foreach ($periode->subKegiatans()->get() as $childSub) {
+            $subUpdates = [];
+            if ($childSub->pok_item_id && !in_array((int) $childSub->pok_item_id, $honorIds, true)) {
+                $subUpdates['pok_item_id'] = $honorIds[0] ?? null;
+            }
+            if ($childSub->pok_transport_item_id && !in_array((int) $childSub->pok_transport_item_id, $translokIds, true)) {
+                $subUpdates['pok_transport_item_id'] = $translokIds[0] ?? null;
+            }
+            if (!empty($subUpdates)) {
+                $childSub->update($subUpdates);
+            }
+        }
+
         return back()->with('success', 'Periode Kegiatan berhasil diperbarui.');
     }
 
@@ -372,13 +386,18 @@ class KegiatanController extends Controller
         return back()->with('success', "Periode \"{$data['nama_periode']}\" berhasil disalin dari \"{$periode->nama_periode}\"{$detail}.");
     }
 
-    public function destroyPeriode(PeriodeKegiatan $periode): RedirectResponse
+    public function destroyPeriode(PeriodeKegiatan $periode, RencanaSyncService $syncService): RedirectResponse
     {
+        $master = $periode->masterKegiatan;
         $subIds = $periode->subKegiatans()->pluck('id');
         if ($subIds->isNotEmpty()) {
             NoSurat::whereIn('sub_kegiatan_id', $subIds)->update(['is_unused' => true]);
         }
         $periode->delete();
+
+        if ($master) {
+            $syncService->syncMasterToRencana($master, false);
+        }
 
         return redirect()->route('kegiatan.index')->with('success', 'Periode Kegiatan berhasil dihapus.');
     }
@@ -550,10 +569,15 @@ class KegiatanController extends Controller
         return back()->with('success', 'Tahapan berhasil diperbarui.');
     }
 
-    public function destroySubKegiatan(SubKegiatan $sub): RedirectResponse
+    public function destroySubKegiatan(SubKegiatan $sub, RencanaSyncService $syncService): RedirectResponse
     {
+        $master = $sub->periodeKegiatan?->masterKegiatan;
         NoSurat::where('sub_kegiatan_id', $sub->id)->update(['is_unused' => true]);
         $sub->delete();
+
+        if ($master) {
+            $syncService->syncMasterToRencana($master, false);
+        }
 
         return back()->with('success', 'Tahapan berhasil dihapus.');
     }

@@ -579,6 +579,15 @@ class RencanaKegiatanController extends Controller
 
         $rencana->users()->sync($userIds);
 
+        if ($rencana->master_kegiatan_id) {
+            MasterKegiatan::where('id', $rencana->master_kegiatan_id)->update([
+                'nama' => $rencana->nama_kegiatan,
+                'nama_lengkap' => $rencana->nama_lengkap,
+                'tahun' => $rencana->tahun,
+                'tim_kerja_id' => $rencana->tim_kerja_id,
+            ]);
+        }
+
         return redirect()
             ->route('rencana-kegiatan.index', ['tahun' => $rencana->tahun])
             ->with('success', "Rencana kegiatan \"{$rencana->nama_kegiatan}\" berhasil disimpan.");
@@ -607,6 +616,15 @@ class RencanaKegiatanController extends Controller
             ->all();
 
         $rencana->users()->sync($userIds);
+
+        if ($rencana->master_kegiatan_id) {
+            MasterKegiatan::where('id', $rencana->master_kegiatan_id)->update([
+                'nama' => $rencana->nama_kegiatan,
+                'nama_lengkap' => $rencana->nama_lengkap,
+                'tahun' => $rencana->tahun,
+                'tim_kerja_id' => $rencana->tim_kerja_id,
+            ]);
+        }
 
         return redirect()
             ->route('rencana-kegiatan.index', ['tahun' => $rencana->tahun])

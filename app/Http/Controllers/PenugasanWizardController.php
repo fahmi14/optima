@@ -324,6 +324,10 @@ class PenugasanWizardController extends Controller
             return back()->with('error', $e->getMessage())->withInput();
         }
 
+        if ($master = $periode?->masterKegiatan) {
+            app(\App\Services\RencanaSyncService::class)->syncMasterToRencana($master, false);
+        }
+
         return redirect()
             ->route('kegiatan.periode.show', $periode)
             ->with('success', count($data['items']) . " petugas berhasil ditambahkan ke tahapan {$sub->nama}.");
@@ -742,6 +746,10 @@ class PenugasanWizardController extends Controller
                 } catch (\Throwable) {
                     // Jangan gagalkan penyimpanan penugasan jika KINTRA tidak terjangkau
                 }
+            }
+
+            if ($master = $sub->periodeKegiatan?->masterKegiatan) {
+                app(\App\Services\RencanaSyncService::class)->syncMasterToRencana($master, false);
             }
 
             return redirect()->route('kegiatan.periode.show', $sub->periode_kegiatan_id)
