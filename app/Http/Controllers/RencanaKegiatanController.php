@@ -191,6 +191,7 @@ class RencanaKegiatanController extends Controller
         }
 
         return DataTables::query($query)
+            ->escapeColumns([])
             ->filter(function ($q) use ($request) {
                 $search = trim((string) $request->input('search.value', ''));
                 if ($search !== '') {
@@ -204,6 +205,7 @@ class RencanaKegiatanController extends Controller
             })
             ->orderColumn('name', 'users.name $1')
             ->orderColumn('total_kegiatan', 'rku_agg.total_kegiatan $1')
+            ->editColumn('name', fn ($row) => $this->properPersonName((string) $row->name))
             ->addColumn('sub_label', function ($row) {
                 if ($row->tipe === 'organik') {
                     return $row->tim_nama ?: 'Organik BPS';
@@ -334,7 +336,7 @@ class RencanaKegiatanController extends Controller
                 : ('SOBAT: ' . ($user->masterMitra?->sobat_id ?? '-'));
             $involvedSet = $user->rencanaKegiatans->pluck('id')->map(fn ($id) => (int) $id)->flip();
 
-            $sheet->setCellValue("A{$rowNum}", "{$user->name} ({$subLabel})");
+            $sheet->setCellValue("A{$rowNum}", $this->properPersonName((string) $user->name) . " ({$subLabel})");
             $sheet->setCellValue("B{$rowNum}", (int) $user->total_kegiatan);
 
             foreach ($rencanas as $idx => $rencana) {
@@ -1147,6 +1149,29 @@ class RencanaKegiatanController extends Controller
         }
 
         return $usersQuery;
+    }
+
+    private function properPersonName(string $raw): string
+    {
+        $decoded = html_entity_decode(trim($raw), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        if ($decoded === '') {
+            return '';
+        }
+
+        $parts = explode(',', $decoded, 2);
+        $namePart = preg_replace('/\s+/', ' ', trim($parts[0])) ?? trim($parts[0]);
+        $lower = mb_strtolower($namePart, 'UTF-8');
+        $proper = preg_replace_callback(
+            '/(?:^|[\s\-\.])\p{L}/u',
+            fn ($m) => mb_strtoupper($m[0], 'UTF-8'),
+            $lower
+        ) ?? $lower;
+
+        if (isset($parts[1]) && trim($parts[1]) !== '') {
+            return $proper . ', ' . trim($parts[1]);
+        }
+
+        return $proper;
     }
 
     private function validatePayload(Request $request): array
