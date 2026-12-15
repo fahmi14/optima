@@ -21,6 +21,8 @@ use App\Http\Controllers\PegawaiController;
 use App\Http\Controllers\PengaturanController;
 use App\Http\Controllers\PenugasanController;
 use App\Http\Controllers\PenugasanWizardController;
+use App\Http\Controllers\PerjadinController;
+use App\Http\Controllers\PlanningController;
 use App\Http\Controllers\PokController;
 use App\Http\Controllers\RekapKegiatanController;
 use App\Http\Controllers\RencanaKegiatanController;
@@ -48,6 +50,11 @@ Route::middleware('guest')->group(function () {
 Route::get('/dispensasi/{token}', [SuratController::class, 'publicDispensasiForm'])->name('dispensasi.public.form');
 Route::post('/dispensasi/{token}', [SuratController::class, 'publicDispensasiSubmit'])->name('dispensasi.public.submit');
 
+// Public Link Data Dukung KIPAPP (Bukti Planning, Gabungan KIPAPP, & PDF Perjadin)
+Route::get('/bukti/{token}', [PlanningController::class, 'showPublicBukti'])->name('bukti.public');
+Route::get('/kipapp/bukti/{penugasan}', [PlanningController::class, 'showKipappBukti'])->name('kipapp.bukti');
+Route::get('/perjadin/pdf/{token}', [PerjadinController::class, 'publicPdf'])->name('perjadin.pdf.public');
+
 // Authenticated Routes
 Route::middleware('auth')->group(function () {
     Route::post('/logout', [LoginController::class, 'logout'])->name('logout');
@@ -60,6 +67,20 @@ Route::middleware('auth')->group(function () {
 
     // Kalender Pekerjaan
     Route::get('/kalender', [KalenderController::class, 'index'])->name('kalender.index');
+
+    // Wizard Planning Harian & Export KIPAPP
+    Route::get('/planning', [PlanningController::class, 'index'])->name('planning.index');
+    Route::post('/planning', [PlanningController::class, 'store'])->name('planning.store');
+    Route::delete('/planning/{rencana}', [PlanningController::class, 'destroy'])->name('planning.destroy');
+    Route::get('/planning/kipapp/export', [PlanningController::class, 'exportKipapp'])->name('planning.kipapp.export');
+
+    // Wizard Kegiatan Lapangan (Laporan Perjalanan Dinas & PDF)
+    Route::get('/perjadin', [PerjadinController::class, 'index'])->name('perjadin.index');
+    Route::post('/perjadin', [PerjadinController::class, 'store'])->name('perjadin.store');
+    Route::get('/perjadin/{perjadin}/edit', [PerjadinController::class, 'edit'])->name('perjadin.edit');
+    Route::put('/perjadin/{perjadin}', [PerjadinController::class, 'update'])->name('perjadin.update');
+    Route::delete('/perjadin/{perjadin}', [PerjadinController::class, 'destroy'])->name('perjadin.destroy');
+    Route::get('/perjadin/{perjadin}/pdf', [PerjadinController::class, 'downloadPdf'])->name('perjadin.pdf');
 
     // Autocomplete API Wilayah Tugas (Kecamatan, Desa, SLS, Sub-SLS, NKS)
     Route::get('/api/wilayah/search', [MasterWilayahController::class, 'search'])->name('api.wilayah.search');
