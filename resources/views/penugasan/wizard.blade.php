@@ -264,6 +264,88 @@
                 </div>
             </div>
 
+            {{-- Pertanyaan Translok Lintas Kecamatan (Mitra) & Jumlah Translok (Organik) --}}
+            <div class="p-4 rounded-2xl bg-emerald-50/50 border border-emerald-200/80 space-y-3 text-xs">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                    <div>
+                        <div class="font-bold text-emerald-950">Apakah untuk Mitra ada translok lintas kecamatan?</div>
+                        <p class="text-[11px] text-emerald-700 mt-0.5">
+                            Jika <strong>Ya</strong>, petugas Mitra yang bertugas di &gt; 1 kecamatan berbeda akan dihitung transloknya secara otomatis (1 hari per kecamatan tujuan selain asal). Untuk <strong>Organik</strong> cukup isi jumlah hari transloknya.
+                        </p>
+                    </div>
+                    <div class="inline-flex rounded-xl bg-white p-1 border border-emerald-200 shrink-0">
+                        <button type="button"
+                            @click="copasMitraTranslok = false; recomputeCopasTranslok()"
+                            class="px-3.5 py-1.5 rounded-lg font-bold transition cursor-pointer"
+                            :class="!copasMitraTranslok ? 'bg-slate-800 text-white' : 'text-slate-600 hover:bg-slate-50'">
+                            Tidak
+                        </button>
+                        <button type="button"
+                            @click="copasMitraTranslok = true; recomputeCopasTranslok()"
+                            class="px-3.5 py-1.5 rounded-lg font-bold transition cursor-pointer"
+                            :class="copasMitraTranslok ? 'bg-emerald-600 text-white' : 'text-slate-600 hover:bg-slate-50'">
+                            Ya, Hitung Otomatis
+                        </button>
+                    </div>
+                </div>
+
+                {{-- Ringkasan Translok Mitra & Organik setelah Cek Nama & Wilayah --}}
+                <template x-if="copasChecked && (copasMitraSummaries.length > 0 || copasOrganikSummaries.length > 0)">
+                    <div class="pt-3 border-t border-emerald-200/70 space-y-3">
+                        {{-- Daftar Mitra (jika Ya) --}}
+                        <template x-if="copasMitraTranslok && copasMitraSummaries.length > 0">
+                            <div class="space-y-1.5">
+                                <div class="text-[11px] font-bold text-emerald-900">Ringkasan Translok Otomatis Mitra (PPL &amp; PML):</div>
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+                                    <template x-for="m in copasMitraSummaries" :key="m.key">
+                                        <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-[11px]"
+                                             :class="m.needsChoice ? 'bg-rose-50 border-rose-300 text-rose-800' : 'bg-white border-emerald-200 text-slate-700'">
+                                            <div class="min-w-0">
+                                                <div class="font-bold truncate">
+                                                    <span x-text="m.name"></span>
+                                                    <span class="ml-1 px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px]" x-text="m.roleLabel"></span>
+                                                </div>
+                                                <div class="text-[10px] mt-0.5" :class="m.needsChoice ? 'text-rose-700 font-semibold' : 'text-slate-500'" x-text="m.statusText"></div>
+                                            </div>
+                                            <template x-if="m.needsChoice || m.reason === 'manual'">
+                                                <button type="button" @click="openCopasMitraOriginModal(m)"
+                                                    class="px-2.5 py-1 rounded-lg font-bold shrink-0 cursor-pointer transition"
+                                                    :class="m.needsChoice ? 'bg-rose-600 hover:bg-rose-700 text-white' : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200'">
+                                                    <span x-text="m.needsChoice ? 'Pilih Asal!' : 'Ubah Asal'"></span>
+                                                </button>
+                                            </template>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
+                        </template>
+
+                        {{-- Daftar Organik (hanya ditanyakan jumlah translok saja) --}}
+                        <template x-if="copasOrganikSummaries.length > 0">
+                            <div class="space-y-1.5">
+                                <div class="text-[11px] font-bold text-slate-800">Petugas Organik (Isi Jumlah Hari Translok):</div>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                                    <template x-for="org in copasOrganikSummaries" :key="org.key">
+                                        <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white border border-slate-200 text-[11px]">
+                                            <div class="min-w-0">
+                                                <div class="font-bold text-slate-800 truncate" x-text="org.name"></div>
+                                                <div class="text-[10px] text-slate-500" x-text="org.roleLabel"></div>
+                                            </div>
+                                            <div class="flex items-center gap-1.5 shrink-0">
+                                                <input type="number" min="0"
+                                                    x-model.number="copasOrganikDays[org.key]"
+                                                    class="w-16 border border-slate-200 rounded-lg px-2 py-1 text-right font-bold text-slate-800 bg-slate-50 focus:bg-white focus:outline-none focus:ring-1 focus:ring-indigo-400">
+                                                <span class="text-[10px] text-slate-500">hari</span>
+                                            </div>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+                </template>
+            </div>
+
             {{-- Toolbar Spreadsheet --}}
             <div class="flex flex-wrap items-center justify-between gap-3 text-xs">
                 <div class="flex items-center gap-2">
@@ -398,7 +480,12 @@
                         Setelah semua baris berstatus valid (&#10003;), klik lanjut untuk melengkapi honor, tanggal deadline, dan transport pada halaman penugasan.
                     </p>
                     <p x-show="copasChecked && !canApplyCopas()" x-cloak class="text-[11px] font-semibold text-rose-600">
-                        Masih ada petugas/pengawas yang belum cocok di database (Mitra KEPKA / Organik) atau ID wilayah belum valid. Selesaikan terlebih dahulu sebelum lanjut.
+                        <span x-show="getCopasUnresolvedMitras().length > 0">
+                            Ada <span x-text="getCopasUnresolvedMitras().length"></span> petugas Mitra yang kecamatan asalnya belum ditentukan (seri &amp; tidak cocok domisili). Pilih kecamatan asal terlebih dahulu.
+                        </span>
+                        <span x-show="getCopasUnresolvedMitras().length === 0">
+                            Masih ada petugas/pengawas yang belum cocok di database (Mitra KEPKA / Organik) atau ID wilayah belum valid. Selesaikan terlebih dahulu sebelum lanjut.
+                        </span>
                     </p>
                 </div>
                 <button type="button" @click="applyCopasToAssignments()" :disabled="!canApplyCopas()"
@@ -1220,17 +1307,30 @@
                             <div x-show="metodePembayaran !== 'honor'"
                                  class="p-4 rounded-2xl border text-xs space-y-3"
                                  :class="assign.dapat_transport ? 'bg-amber-50/50 border-amber-200/80' : 'bg-white/80 border-slate-200/80'">
-                                <label class="inline-flex items-center gap-2.5 font-semibold text-slate-700 cursor-pointer">
-                                    <input
-                                        type="checkbox"
-                                        :name="'assignments[' + index + '][dapat_transport]'"
-                                        value="1"
-                                        x-model="assign.dapat_transport"
-                                        @change="if(assign.dapat_transport) recalculateTransport(assign)"
-                                        class="w-4 h-4 rounded border-slate-300 text-slate-800 focus:ring-slate-400"
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <label class="inline-flex items-center gap-2.5 font-semibold text-slate-700 cursor-pointer">
+                                        <input
+                                            type="checkbox"
+                                            :name="'assignments[' + index + '][dapat_transport]'"
+                                            value="1"
+                                            x-model="assign.dapat_transport"
+                                            @change="if(assign.dapat_transport) recalculateTransport(assign)"
+                                            class="w-4 h-4 rounded border-slate-300 text-slate-800 focus:ring-slate-400"
+                                        >
+                                        <span>Alokasikan Transportasi / Perjalanan Dinas (SPJ Lapangan)</span>
+                                    </label>
+                                    <button
+                                        type="button"
+                                        x-show="assign.petugas?.tipe === 'mitra'"
+                                        @click="autoHitungTranslokMitra(assign, false)"
+                                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200/80 text-[11px] font-bold transition cursor-pointer"
+                                        title="Hitung otomatis translok mitra jika wilayah tugas > 1 kecamatan berbeda"
                                     >
-                                    <span>Alokasikan Transportasi / Perjalanan Dinas (SPJ Lapangan)</span>
-                                </label>
+                                        <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                                        <span>Hitung Translok Otomatis Beda Kecamatan</span>
+                                    </button>
+                                </div>
+                                <div x-show="assign.mitra_translok_note" class="text-[11px] text-emerald-700 bg-emerald-50/80 border border-emerald-200/70 rounded-xl px-3 py-1.5" x-text="assign.mitra_translok_note"></div>
 
                                 <div x-show="assign.dapat_transport" class="space-y-4 pt-2 border-t border-amber-200/50">
                                     <!-- Pertanyaan: Perjalanan Dinas Ke Mana? -->
@@ -1423,6 +1523,25 @@
                                                     </template>
                                                 </div>
                                             </div>
+                                        </div>
+
+                                        <!-- Per-Hari Matriks Otomatis (Mitra Beda Kecamatan) -->
+                                        <div x-show="assign.use_per_day_matrix && Array.isArray(assign.transport_days) && assign.transport_days.length > 0" class="pt-2 border-t border-slate-100 space-y-1.5">
+                                            <div class="text-[11px] font-bold text-indigo-700">Rincian Translok Matriks per Hari (1 Hari per Kecamatan Tujuan):</div>
+                                            <template x-for="(day, dIdx) in (assign.transport_days || [])" :key="dIdx">
+                                                <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center bg-indigo-50/50 px-3 py-2 rounded-xl border border-indigo-100 text-[11px]">
+                                                    <div class="sm:col-span-2 font-bold text-indigo-800" x-text="'Hari ke-' + (dIdx + 1)"></div>
+                                                    <div class="sm:col-span-5 font-semibold text-slate-700" x-text="(kecamatanNamesMap[assign.asal_kec_id] || 'Asal') + ' → ' + (kecamatanNamesMap[day.kecamatan_id] || 'Tujuan')"></div>
+                                                    <div class="sm:col-span-2 font-bold text-emerald-700" x-text="'Rp ' + new Intl.NumberFormat('id-ID').format(day.nominal || 0)"></div>
+                                                    <div class="sm:col-span-3">
+                                                        <input type="text" readonly
+                                                               x-model="day.tgl_tugas"
+                                                               x-init="initSingleDayCalendar($el, day)"
+                                                               placeholder="Tanggal (Opsional)"
+                                                               class="w-full border border-slate-200 rounded-lg px-2 py-1 bg-white hover:bg-sky-50/50 text-[11px] cursor-pointer focus:outline-none">
+                                                    </div>
+                                                </div>
+                                            </template>
                                         </div>
 
                                         <!-- Info Rincian Kalkulasi Rute Otomatis -->
@@ -2088,17 +2207,30 @@
                             <!-- Opsi Translok Pengawas (Sama dengan PPL: Dalam/Luar Kab, Jumlah Hari, Fix / Matriks) -->
                             <div x-show="pengawasPembayaran !== 'honor'"
                                  class="p-4 rounded-2xl border text-xs space-y-3" :class="pmlAssign.dapat_transport ? 'bg-amber-50/50 border-amber-200/80' : 'bg-white border-slate-200/80'">
-                                <label class="inline-flex items-center gap-2.5 font-semibold text-slate-700 cursor-pointer">
-                                    <input
-                                        type="checkbox"
-                                        :name="'pengawas_assignments[' + pIdx + '][dapat_transport]'"
-                                        value="1"
-                                        x-model="pmlAssign.dapat_transport"
-                                        @change="if(pmlAssign.dapat_transport) recalculateTransport(pmlAssign)"
-                                        class="w-4 h-4 rounded border-slate-300 text-slate-800"
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <label class="inline-flex items-center gap-2.5 font-semibold text-slate-700 cursor-pointer">
+                                        <input
+                                            type="checkbox"
+                                            :name="'pengawas_assignments[' + pIdx + '][dapat_transport]'"
+                                            value="1"
+                                            x-model="pmlAssign.dapat_transport"
+                                            @change="if(pmlAssign.dapat_transport) recalculateTransport(pmlAssign)"
+                                            class="w-4 h-4 rounded border-slate-300 text-slate-800"
+                                        >
+                                        <span>Alokasikan Translok Pengawas</span>
+                                    </label>
+                                    <button
+                                        type="button"
+                                        x-show="pmlAssign.tipe === 'mitra'"
+                                        @click="autoHitungTranslokMitra(pmlAssign, true)"
+                                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200/80 text-[11px] font-bold transition cursor-pointer"
+                                        title="Hitung otomatis translok mitra jika wilayah pengawasan > 1 kecamatan berbeda"
                                     >
-                                    <span>Alokasikan Translok Pengawas</span>
-                                </label>
+                                        <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                                        <span>Hitung Translok Otomatis Beda Kecamatan</span>
+                                    </button>
+                                </div>
+                                <div x-show="pmlAssign.mitra_translok_note" class="text-[11px] text-emerald-700 bg-emerald-50/80 border border-emerald-200/70 rounded-xl px-3 py-1.5" x-text="pmlAssign.mitra_translok_note"></div>
 
                                 <div x-show="pmlAssign.dapat_transport" class="space-y-4 pt-2 border-t border-amber-200/50">
                                     <!-- Perjalanan Dinas ke mana? -->
@@ -2255,6 +2387,25 @@
                                                     </template>
                                                 </div>
                                             </div>
+                                        </div>
+
+                                        <!-- Per-Hari Matriks Otomatis (PML Mitra Beda Kecamatan) -->
+                                        <div x-show="pmlAssign.use_per_day_matrix && Array.isArray(pmlAssign.transport_days) && pmlAssign.transport_days.length > 0" class="p-3 rounded-xl bg-indigo-50/40 border border-indigo-100 space-y-1.5">
+                                            <div class="text-[11px] font-bold text-indigo-700">Rincian Translok Matriks per Hari (1 Hari per Kecamatan Tujuan):</div>
+                                            <template x-for="(day, dIdx) in (pmlAssign.transport_days || [])" :key="dIdx">
+                                                <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center bg-white/90 px-3 py-2 rounded-xl border border-indigo-100 text-[11px]">
+                                                    <div class="sm:col-span-2 font-bold text-indigo-800" x-text="'Hari ke-' + (dIdx + 1)"></div>
+                                                    <div class="sm:col-span-5 font-semibold text-slate-700" x-text="(kecamatanNamesMap[pmlAssign.asal_kec_id] || 'Asal') + ' → ' + (kecamatanNamesMap[day.kecamatan_id] || 'Tujuan')"></div>
+                                                    <div class="sm:col-span-2 font-bold text-emerald-700" x-text="'Rp ' + new Intl.NumberFormat('id-ID').format(day.nominal || 0)"></div>
+                                                    <div class="sm:col-span-3">
+                                                        <input type="text" readonly
+                                                               x-model="day.tgl_tugas"
+                                                               x-init="initSingleDayCalendar($el, day)"
+                                                               placeholder="Tanggal (Opsional)"
+                                                               class="w-full border border-slate-200 rounded-lg px-2 py-1 bg-white hover:bg-sky-50/50 text-[11px] cursor-pointer focus:outline-none">
+                                                    </div>
+                                                </div>
+                                            </template>
                                         </div>
 
                                         <div x-show="pmlAssign.jenis_perjalanan === 'luar_kab'" class="p-3 rounded-xl bg-white/90 border border-indigo-100 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -2417,6 +2568,56 @@
                     class="inline-flex items-center gap-1.5 px-5 py-2 text-xs font-bold text-white bg-slate-800 hover:bg-slate-900 rounded-xl shadow-xs transition cursor-pointer">
                     <i data-lucide="check" class="w-3.5 h-3.5"></i>
                     <span>Terapkan (<span x-text="selectedTranslokUserIds.length"></span> Petugas)</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL PILIH KECAMATAN ASAL TRANSLOK MITRA (SAAT SERI & TIDAK SESUAI DOMISILI) -->
+    <div x-show="mitraOriginModal.open" x-cloak
+         class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-[2px] p-4">
+        <div class="bg-white rounded-3xl border border-slate-200/80 shadow-2xl w-full max-w-md overflow-hidden" x-transition>
+            <div class="px-6 py-4 bg-gradient-to-r from-emerald-50/80 via-sky-50/70 to-indigo-50/60 border-b border-slate-100 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                    <span class="w-10 h-10 rounded-2xl bg-white text-emerald-600 border border-emerald-200/80 shadow-2xs flex items-center justify-center">
+                        <i data-lucide="map-pin" class="w-5 h-5"></i>
+                    </span>
+                    <div>
+                        <h3 class="text-sm font-bold text-slate-800">Pilih Kecamatan Asal Translok</h3>
+                        <p class="text-[11px] text-slate-500" x-text="mitraOriginModal.petugasName"></p>
+                    </div>
+                </div>
+                <button type="button" @click="mitraOriginModal.open = false" class="p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-white/70 cursor-pointer">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <div class="p-6 space-y-3 text-xs">
+                <p class="text-slate-600 leading-relaxed">
+                    Jumlah wilayah tugas antar kecamatan seimbang (tidak ada kecamatan dominan) dan tidak ada yang sama dengan alamat domisili mitra. Silakan pilih <strong>Kecamatan Asal</strong>:
+                </p>
+                <div class="space-y-2">
+                    <template x-for="kId in mitraOriginModal.allUniqueKecIds" :key="kId">
+                        <label class="flex items-center justify-between p-3 rounded-xl border cursor-pointer transition"
+                               :class="String(mitraOriginModal.selectedAsalId) === String(kId) ? 'bg-emerald-50/70 border-emerald-400 ring-1 ring-emerald-200' : 'bg-white border-slate-200 hover:bg-slate-50'">
+                            <span class="flex items-center gap-2.5 font-semibold text-slate-800">
+                                <input type="radio" :value="String(kId)" x-model="mitraOriginModal.selectedAsalId" class="text-emerald-600 focus:ring-emerald-500">
+                                <span x-text="'Kec. ' + (kecamatanNamesMap[kId] || kId)"></span>
+                            </span>
+                            <span class="text-[11px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full"
+                                  x-text="(mitraOriginModal.countsMap[kId] || 0) + ' wilayah'"></span>
+                        </label>
+                    </template>
+                </div>
+            </div>
+            <div class="px-6 py-4 bg-slate-50/80 border-t border-slate-100 flex items-center justify-end gap-2">
+                <button type="button" @click="mitraOriginModal.open = false"
+                    class="px-4 py-2 text-xs font-semibold text-slate-600 bg-white border border-slate-200 hover:bg-slate-100 rounded-xl transition cursor-pointer">
+                    Batal
+                </button>
+                <button type="button" @click="confirmMitraOriginChoice()"
+                    class="inline-flex items-center gap-1.5 px-5 py-2 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-xs transition cursor-pointer">
+                    <i data-lucide="check" class="w-3.5 h-3.5"></i>
+                    <span>Hitung Translok</span>
                 </button>
             </div>
         </div>
@@ -2612,6 +2813,12 @@ function penugasanWizard() {
         serverErrorMessages: @json(array_values(array_filter(array_merge([session('error')], $errors->all())))),
         copasPasteText: '',
         copasRows: [{ nama_pendata: '', nama_pengawas: '', id_wilayah: '', pendata_check: null, pengawas_check: null, wilayah_check: null }],
+        copasMitraTranslok: false,
+        copasMitraOriginMap: {},
+        copasOrganikDays: {},
+        copasMitraSummaries: [],
+        copasOrganikSummaries: [],
+        copasPmlTranslokPresets: {},
         copasChecking: false,
         copasChecked: false,
         copasCandidateModal: { open: false, rowIdx: 0, field: 'pendata', inputName: '', searchQuery: '', searching: false, candidates: [] },
@@ -2650,6 +2857,16 @@ function penugasanWizard() {
             rangeStart: '',
             rangeEnd: '',
             wilayahMode: 'serentak',
+        },
+        mitraOriginModal: {
+            open: false,
+            target: null,
+            isPml: false,
+            petugasName: '',
+            tiedKecIds: [],
+            selectedAsalId: '',
+            allUniqueKecIds: [],
+            countsMap: {},
         },
         alokasiMode: 'manual', // 'manual' | 'template'
         wilayahConfirmed: false,
@@ -3020,7 +3237,27 @@ function penugasanWizard() {
 
         recalculateTransport(assign) {
             if (assign.jenis_perjalanan === 'luar_kab') {
+                assign.use_per_day_matrix = false;
                 assign.nominal_transport = this.tarifLuarKab;
+                return;
+            }
+
+            if (assign.use_per_day_matrix && Array.isArray(assign.transport_days) && assign.transport_days.length > 0 && assign.mode_tarif !== 'fix') {
+                const asalId = String(assign.asal_kec_id || this.defaultWonosoboId);
+                let totalNominal = 0;
+                const parts = [];
+                assign.transport_days.forEach((day, idx) => {
+                    const destId = String(day.kecamatan_id || '');
+                    const tarif = destId ? Number(this.transportMatrix?.[asalId]?.[destId] ?? 0) : 0;
+                    day.nominal = tarif;
+                    totalNominal += tarif;
+                    const fromName = this.kecamatanNamesMap[asalId] || 'Asal';
+                    const toName = this.kecamatanNamesMap[destId] || 'Tujuan';
+                    parts.push(`Hari ${idx + 1}: ${fromName} -> ${toName} (Rp ${new Intl.NumberFormat('id-ID').format(tarif)})`);
+                });
+                assign.rute_raw_total = totalNominal;
+                assign.rute_summary = parts.join(' | ');
+                assign.nominal_transport = Math.round(totalNominal / assign.transport_days.length);
                 return;
             }
 
@@ -3132,6 +3369,150 @@ function penugasanWizard() {
                 found.push(String(assign.petugas.kecamatan_id));
             }
             return found;
+        },
+
+        extractKecamatanCounts(wilayahArray) {
+            const counts = {};
+            const uniqueIds = [];
+            const entries = Object.entries(this.kecamatanNamesMap || {})
+                .sort((a, b) => String(b[1]).length - String(a[1]).length);
+
+            (wilayahArray || []).forEach(w => {
+                const lw = String(w || '').toLowerCase().trim();
+                if (!lw) return;
+                for (const [kId, kName] of entries) {
+                    const ln = String(kName || '').toLowerCase();
+                    if (ln && lw.includes(ln)) {
+                        const key = String(kId);
+                        counts[key] = (counts[key] || 0) + 1;
+                        if (!uniqueIds.includes(key)) {
+                            uniqueIds.push(key);
+                        }
+                        break;
+                    }
+                }
+            });
+
+            return { counts, uniqueIds };
+        },
+
+        autoHitungTranslokMitra(target, isPml = false) {
+            const isMitra = isPml ? (target.tipe === 'mitra') : (target.petugas?.tipe === 'mitra');
+            if (!isMitra) return;
+
+            const wilayahArr = isPml ? (target.selected_wilayahs || []) : (target.wilayah_tugas || []);
+            const { counts, uniqueIds } = this.extractKecamatanCounts(wilayahArr);
+
+            if (uniqueIds.length === 0) {
+                optimaAlert('Belum ada wilayah tugas yang teridentifikasi kecamatannya untuk petugas ini.', 'Wilayah Kosong', 'warning');
+                return;
+            }
+
+            if (uniqueIds.length === 1) {
+                const singleId = uniqueIds[0];
+                target.dapat_transport = false;
+                target.jumlah_hari_transport = 0;
+                target.nominal_transport = 0;
+                target.use_per_day_matrix = false;
+                target.transport_days = [];
+                target.rute_tujuan_ids = [singleId];
+                target.kecamatan_id = singleId;
+                target.mitra_translok_note = `Hanya 1 kecamatan (${this.kecamatanNamesMap[singleId] || ''}), tidak mendapat translok.`;
+                return;
+            }
+
+            let maxCount = 0;
+            uniqueIds.forEach(kId => {
+                if ((counts[kId] || 0) > maxCount) maxCount = counts[kId];
+            });
+            const topKecs = uniqueIds.filter(kId => (counts[kId] || 0) === maxCount);
+
+            if (topKecs.length === 1) {
+                this.applyMitraOriginChoice(target, topKecs[0], uniqueIds, counts, isPml, 'dominan');
+                return;
+            }
+
+            const domicileId = String((isPml ? (target.domisili_kecamatan_id || target.kecamatan_id) : target.petugas?.kecamatan_id) || '');
+            if (domicileId && uniqueIds.includes(domicileId)) {
+                this.applyMitraOriginChoice(target, domicileId, uniqueIds, counts, isPml, 'domisili');
+                return;
+            }
+
+            this.mitraOriginModal = {
+                open: true,
+                target,
+                isPml,
+                petugasName: isPml ? (target.name || 'Pengawas') : (target.petugas?.name || 'Petugas'),
+                tiedKecIds: topKecs,
+                selectedAsalId: topKecs[0] || uniqueIds[0],
+                allUniqueKecIds: uniqueIds,
+                countsMap: counts,
+            };
+            this.$nextTick(() => { if (typeof lucide !== 'undefined') lucide.createIcons(); });
+        },
+
+        confirmMitraOriginChoice() {
+            const modal = this.mitraOriginModal;
+            if (modal.isCopas) {
+                this.copasMitraOriginMap[modal.copasKey] = String(modal.selectedAsalId);
+                this.recomputeCopasTranslok();
+                modal.open = false;
+                return;
+            }
+            if (!modal.target || !modal.selectedAsalId) return;
+            this.applyMitraOriginChoice(
+                modal.target,
+                modal.selectedAsalId,
+                modal.allUniqueKecIds,
+                modal.countsMap,
+                modal.isPml,
+                'manual'
+            );
+            modal.open = false;
+        },
+
+        applyMitraOriginChoice(target, chosenAsalId, allUniqueKecIds, countsMap, isPml = false, reason = 'manual') {
+            const asalId = String(chosenAsalId);
+            const destIds = (allUniqueKecIds || []).filter(id => String(id) !== asalId);
+
+            target.dapat_transport = true;
+            target.jenis_perjalanan = 'dalam_kab';
+            target.mode_tarif = 'matriks';
+            target.use_per_day_matrix = true;
+            target.asal_kec_id = asalId;
+            target.asal_perjalanan = 'Kec. ' + (this.kecamatanNamesMap[asalId] || 'Wonosobo');
+            target.jumlah_hari_transport = destIds.length;
+            target.rute_tujuan_ids = [...destIds];
+            target.kecamatan_id = destIds[0] || asalId;
+
+            const prevDays = Array.isArray(target.transport_days) ? target.transport_days : [];
+            let totalNominal = 0;
+            const summaryParts = [];
+            target.transport_days = destIds.map((destId, idx) => {
+                const tarif = Number(this.transportMatrix?.[asalId]?.[destId] ?? 0);
+                totalNominal += tarif;
+                const fromName = this.kecamatanNamesMap[asalId] || 'Asal';
+                const toName = this.kecamatanNamesMap[destId] || 'Tujuan';
+                summaryParts.push(`Hari ${idx + 1}: ${fromName} -> ${toName} (Rp ${new Intl.NumberFormat('id-ID').format(tarif)})`);
+                return {
+                    kecamatan_id: destId,
+                    tujuan_luar_kab: '',
+                    tgl_tugas: prevDays[idx]?.tgl_tugas || '',
+                    nominal: tarif,
+                };
+            });
+
+            target.rute_raw_total = totalNominal;
+            target.rute_summary = summaryParts.join(' | ');
+            target.nominal_transport = destIds.length > 0 ? Math.round(totalNominal / destIds.length) : 0;
+
+            const reasonLabel = reason === 'dominan'
+                ? `Asal otomatis dari kecamatan dominan (${this.kecamatanNamesMap[asalId] || ''}: ${countsMap?.[asalId] || 0} wilayah)`
+                : (reason === 'domisili'
+                    ? `Asal otomatis dari domisili (${this.kecamatanNamesMap[asalId] || ''})`
+                    : `Asal dipilih: ${this.kecamatanNamesMap[asalId] || ''}`);
+            target.mitra_translok_note = `${reasonLabel} • ${destIds.length} hari (${summaryParts.join(', ')}) • Total Rp ${new Intl.NumberFormat('id-ID').format(totalNominal)}`;
+            this.$nextTick(() => { if (typeof lucide !== 'undefined') lucide.createIcons(); });
         },
 
         applyTranslokModal() {
@@ -3376,11 +3757,13 @@ function penugasanWizard() {
                     grouped.set(pid, {
                         petugasNames: [],
                         wilayahs: [],
+                        totalPplVolume: 0,
                         satuanVolume: a.satuan_volume || 'Dokumen',
                     });
                 }
                 const g = grouped.get(pid);
                 if (a.petugas?.name) g.petugasNames.push(a.petugas.name);
+                g.totalPplVolume += Math.max(1, Number(a.target_volume) || 1);
                 this.getCleanedWilayah(a).forEach(w => g.wilayahs.push(w));
             });
 
@@ -3396,6 +3779,8 @@ function penugasanWizard() {
                     const ex = existingMap.get(pid);
                     ex.supervised_count = info.petugasNames.length;
                     ex.supervised_names = info.petugasNames.join(', ');
+                    ex.target_volume = info.totalPplVolume || info.petugasNames.length || 1;
+                    ex.satuan_volume = info.satuanVolume || this.assignments[0]?.satuan_volume || 'Dokumen';
                     ex.available_wilayahs = uniqueWilayahArr;
                     ex.selected_wilayahs = (ex.selected_wilayahs || []).filter(w => uniqueWilayahArr.includes(w));
                     if (ex.selected_wilayahs.length === 0 && uniqueWilayahArr.length > 0) {
@@ -3404,17 +3789,18 @@ function penugasanWizard() {
                     ex.wilayah_tugas = ex.selected_wilayahs.join(', ');
                     nextList.push(ex);
                 } else {
-                    nextList.push({
+                    const pmlObj = {
                         user_id: pid,
                         name: candidate ? candidate.name : ('Pengawas #' + pid),
                         tipe: candidate ? candidate.tipe : 'organik',
                         kecamatan_id: candidate ? (candidate.kecamatan_id || '') : '',
+                        domisili_kecamatan_id: candidate ? (candidate.kecamatan_id || '') : '',
                         supervised_count: info.petugasNames.length,
                         supervised_names: info.petugasNames.join(', '),
                         available_wilayahs: uniqueWilayahArr,
                         selected_wilayahs: [...uniqueWilayahArr],
                         wilayah_tugas: uniqueWilayahs,
-                        target_volume: info.petugasNames.length || 1,
+                        target_volume: info.totalPplVolume || info.petugasNames.length || 1,
                         satuan_volume: info.satuanVolume || this.assignments[0]?.satuan_volume || 'Dokumen',
                         estimasi_jam_per_satuan: this.defaultEstimasiJam,
                         honor_per_satuan: this.defaultHonorSatuan,
@@ -3433,7 +3819,24 @@ function penugasanWizard() {
                         tgl_tugas_transport: '',
                         nominal_transport: 150000,
                         wilayah_translok_mode: 'skip',
-                    });
+                    };
+                    const preset = this.copasPmlTranslokPresets?.[pid];
+                    if (preset) {
+                        if (preset.mode === 'mitra_auto') {
+                            this.applyMitraOriginChoice(pmlObj, preset.asalId, preset.uniqueIds, preset.counts, true, preset.reason);
+                        } else if (preset.mode === 'mitra_zero') {
+                            pmlObj.dapat_transport = false;
+                            pmlObj.jumlah_hari_transport = 0;
+                            pmlObj.nominal_transport = 0;
+                            pmlObj.mitra_translok_note = preset.note || '';
+                        } else if (preset.mode === 'organik') {
+                            const h = Math.max(0, Number(preset.hari) || 0);
+                            pmlObj.dapat_transport = h > 0;
+                            pmlObj.jumlah_hari_transport = h;
+                            if (h > 0) this.recalculateTransport(pmlObj);
+                        }
+                    }
+                    nextList.push(pmlObj);
                 }
             });
 
@@ -3665,6 +4068,7 @@ function penugasanWizard() {
                     row.wilayah_check = r.wilayah;
                 });
                 this.copasChecked = true;
+                this.recomputeCopasTranslok();
             } catch (e) {
                 optimaAlert(e.message || 'Terjadi kesalahan saat memeriksa nama & ID wilayah.', 'Gagal Memeriksa Wilayah', 'danger');
             } finally {
@@ -3851,7 +4255,7 @@ function penugasanWizard() {
                     dapat_transport: a.dapat_transport ? 1 : 0,
                     jumlah_hari_transport: Math.max(0, Number(a.jumlah_hari_transport) || 0),
                     mode_tarif: a.mode_tarif || 'matriks',
-                    transport_days: a.mode_tarif === 'fix' ? (a.transport_days || []) : [],
+                    transport_days: (a.mode_tarif === 'fix' || a.use_per_day_matrix) ? (a.transport_days || []) : [],
                     tgl_tugas_transport: a.tgl_tugas_transport || '',
                     nominal_transport: Number(a.nominal_transport) || 0,
                 }));
@@ -3870,7 +4274,7 @@ function penugasanWizard() {
                     dapat_transport: p.dapat_transport ? 1 : 0,
                     jumlah_hari_transport: Math.max(0, Number(p.jumlah_hari_transport) || 0),
                     mode_tarif: p.mode_tarif || 'matriks',
-                    transport_days: p.mode_tarif === 'fix' ? (p.transport_days || []) : [],
+                    transport_days: (p.mode_tarif === 'fix' || p.use_per_day_matrix) ? (p.transport_days || []) : [],
                     jenis_perjalanan: p.jenis_perjalanan || 'dalam_kab',
                     asal_perjalanan: p.asal_perjalanan || 'Kecamatan Wonosobo',
                     tujuan_luar_kab: p.tujuan_luar_kab || null,
@@ -3926,10 +4330,137 @@ function penugasanWizard() {
                 };
             }
             this.copasCandidateModal.open = false;
+            this.recomputeCopasTranslok();
+        },
+
+        recomputeCopasTranslok() {
+            const mitraMap = new Map();
+            const organikMap = new Map();
+
+            const collectEntry = (key, userObj, roleLabel, wilayahLabel) => {
+                if (!userObj || !userObj.id) return;
+                if (userObj.tipe === 'mitra') {
+                    if (!mitraMap.has(key)) {
+                        mitraMap.set(key, {
+                            key,
+                            user: userObj,
+                            roleLabel,
+                            wilayahs: [],
+                        });
+                    }
+                    if (wilayahLabel) mitraMap.get(key).wilayahs.push(wilayahLabel);
+                } else {
+                    if (!organikMap.has(key)) {
+                        organikMap.set(key, {
+                            key,
+                            user: userObj,
+                            name: userObj.name,
+                            roleLabel,
+                        });
+                        if (this.copasOrganikDays[key] === undefined) {
+                            this.copasOrganikDays[key] = 0;
+                        }
+                    }
+                }
+            };
+
+            (this.copasRows || []).forEach(r => {
+                const wLabel = r.wilayah_check?.valid ? (r.wilayah_check.label || '') : '';
+                if (r.pendata_check?.status === 'matched' && r.pendata_check.selected) {
+                    collectEntry('ppl_' + r.pendata_check.selected.id, r.pendata_check.selected, 'PPL', wLabel);
+                }
+                if (r.pengawas_check?.status === 'matched' && r.pengawas_check.selected) {
+                    collectEntry('pml_' + r.pengawas_check.selected.id, r.pengawas_check.selected, 'PML', wLabel);
+                }
+            });
+
+            const mitraList = [];
+            mitraMap.forEach(item => {
+                const { counts, uniqueIds } = this.extractKecamatanCounts(item.wilayahs);
+                let asalId = '';
+                let reason = '';
+                let needsChoice = false;
+                let statusText = '';
+
+                if (uniqueIds.length === 0) {
+                    statusText = 'Wilayah belum valid';
+                } else if (uniqueIds.length === 1) {
+                    statusText = `1 kecamatan (${this.kecamatanNamesMap[uniqueIds[0]] || ''}) • 0 hari`;
+                    reason = 'single';
+                } else {
+                    let maxCount = 0;
+                    uniqueIds.forEach(kId => {
+                        if ((counts[kId] || 0) > maxCount) maxCount = counts[kId];
+                    });
+                    const topKecs = uniqueIds.filter(kId => (counts[kId] || 0) === maxCount);
+                    const manualChoice = this.copasMitraOriginMap[item.key];
+
+                    if (manualChoice && uniqueIds.includes(String(manualChoice))) {
+                        asalId = String(manualChoice);
+                        reason = 'manual';
+                    } else if (topKecs.length === 1) {
+                        asalId = String(topKecs[0]);
+                        reason = 'dominan';
+                    } else {
+                        const domicileId = String(item.user?.kecamatan_id || '');
+                        if (domicileId && uniqueIds.includes(domicileId)) {
+                            asalId = domicileId;
+                            reason = 'domisili';
+                        } else {
+                            needsChoice = true;
+                            statusText = `Seri (${uniqueIds.map(id => this.kecamatanNamesMap[id] || id).join(', ')}) & tidak cocok domisili — wajib pilih asal`;
+                        }
+                    }
+
+                    if (asalId) {
+                        const destCount = uniqueIds.filter(id => id !== asalId).length;
+                        const reasonText = reason === 'dominan' ? 'dominan' : (reason === 'domisili' ? 'domisili' : 'dipilih manual');
+                        statusText = `Asal: ${this.kecamatanNamesMap[asalId] || asalId} (${reasonText}) • ${destCount} hari translok`;
+                    }
+                }
+
+                mitraList.push({
+                    key: item.key,
+                    user: item.user,
+                    name: item.user.name,
+                    roleLabel: item.roleLabel,
+                    uniqueIds,
+                    counts,
+                    asalId,
+                    reason,
+                    needsChoice,
+                    statusText,
+                });
+            });
+
+            this.copasMitraSummaries = mitraList;
+            this.copasOrganikSummaries = Array.from(organikMap.values());
+        },
+
+        openCopasMitraOriginModal(summaryItem) {
+            this.mitraOriginModal = {
+                open: true,
+                isCopas: true,
+                copasKey: summaryItem.key,
+                target: null,
+                isPml: summaryItem.roleLabel === 'PML',
+                petugasName: `${summaryItem.name} (${summaryItem.roleLabel})`,
+                tiedKecIds: summaryItem.uniqueIds,
+                selectedAsalId: summaryItem.asalId || summaryItem.uniqueIds[0] || '',
+                allUniqueKecIds: summaryItem.uniqueIds,
+                countsMap: summaryItem.counts,
+            };
+            this.$nextTick(() => { if (typeof lucide !== 'undefined') lucide.createIcons(); });
+        },
+
+        getCopasUnresolvedMitras() {
+            if (!this.copasMitraTranslok) return [];
+            return (this.copasMitraSummaries || []).filter(m => m.needsChoice);
         },
 
         canApplyCopas() {
             if (!this.copasChecked || this.copasRows.length === 0) return false;
+            if (this.getCopasUnresolvedMitras().length > 0) return false;
             return this.copasRows.every(r => {
                 const pOk = r.pendata_check && r.pendata_check.status === 'matched' && r.pendata_check.selected;
                 const wOk = r.wilayah_check && r.wilayah_check.valid;
@@ -3982,11 +4513,13 @@ function penugasanWizard() {
             const nextAssignments = [];
             const nextSelectedIds = [];
             const nextSelectedMap = {};
+            const mitraSummaryMap = new Map((this.copasMitraSummaries || []).map(m => [m.key, m]));
+            const pmlPresets = {};
 
             grouped.forEach((entry, uid) => {
                 nextSelectedIds.push(uid);
                 nextSelectedMap[uid] = entry.petugas;
-                nextAssignments.push({
+                const assignObj = {
                     user_id: uid,
                     petugas: {
                         ...entry.petugas,
@@ -4001,7 +4534,9 @@ function penugasanWizard() {
                     honor_per_satuan: this.defaultHonorSatuan,
                     deadline_tugas: this.defaultDeadline,
                     dapat_transport: false,
-                    jumlah_hari_transport: 1,
+                    jumlah_hari_transport: 0,
+                    mode_tarif: 'matriks',
+                    transport_days: [],
                     jenis_perjalanan: 'dalam_kab',
                     asal_kec_id: this.defaultWonosoboId,
                     asal_perjalanan: 'Kecamatan Wonosobo',
@@ -4011,9 +4546,56 @@ function penugasanWizard() {
                     rute_raw_total: 0,
                     tgl_tugas_transport: '',
                     nominal_transport: 150000,
-                });
+                };
+
+                if (entry.petugas?.tipe === 'mitra' && this.copasMitraTranslok) {
+                    const mSum = mitraSummaryMap.get('ppl_' + uid);
+                    if (mSum && mSum.uniqueIds.length > 1 && mSum.asalId) {
+                        this.applyMitraOriginChoice(assignObj, mSum.asalId, mSum.uniqueIds, mSum.counts, false, mSum.reason);
+                    } else if (mSum && mSum.uniqueIds.length === 1) {
+                        assignObj.dapat_transport = false;
+                        assignObj.jumlah_hari_transport = 0;
+                        assignObj.nominal_transport = 0;
+                        assignObj.mitra_translok_note = mSum.statusText;
+                    }
+                } else if (entry.petugas?.tipe !== 'mitra') {
+                    const orgDays = Math.max(0, Number(this.copasOrganikDays['ppl_' + uid] || 0));
+                    assignObj.dapat_transport = orgDays > 0;
+                    assignObj.jumlah_hari_transport = orgDays;
+                    if (orgDays > 0) {
+                        this.recalculateTransport(assignObj);
+                    }
+                }
+
+                nextAssignments.push(assignObj);
             });
 
+            (this.copasMitraSummaries || []).forEach(mSum => {
+                if (mSum.roleLabel !== 'PML') return;
+                const pid = String(mSum.user.id);
+                if (!this.copasMitraTranslok) return;
+                if (mSum.uniqueIds.length > 1 && mSum.asalId) {
+                    pmlPresets[pid] = {
+                        mode: 'mitra_auto',
+                        asalId: mSum.asalId,
+                        uniqueIds: mSum.uniqueIds,
+                        counts: mSum.counts,
+                        reason: mSum.reason,
+                    };
+                } else if (mSum.uniqueIds.length === 1) {
+                    pmlPresets[pid] = { mode: 'mitra_zero', note: mSum.statusText };
+                }
+            });
+            (this.copasOrganikSummaries || []).forEach(org => {
+                if (org.roleLabel !== 'PML') return;
+                const pid = String(org.user.id);
+                pmlPresets[pid] = {
+                    mode: 'organik',
+                    hari: Math.max(0, Number(this.copasOrganikDays[org.key] || 0)),
+                };
+            });
+
+            this.copasPmlTranslokPresets = pmlPresets;
             this.selectedPetugasIds = nextSelectedIds;
             this.selectedPetugasMap = nextSelectedMap;
             this.assignments = nextAssignments;

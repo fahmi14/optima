@@ -420,10 +420,12 @@ class RencanaKegiatanController extends Controller
         }
 
         $auth = Auth::user();
+        $isAdmin = (bool) ($auth && $auth->hasRole('admin'));
         $isKatim = (bool) ($auth && $auth->hasRole('katim'));
-        $defaultTimKerjaId = $isKatim
-            ? ($auth->managedTimKerjaIds()[0] ?? $auth->tim_kerja_id)
-            : null;
+        $managedTimIds = $auth ? $auth->managedTimKerjaIds() : [];
+        $defaultTimKerjaId = $isAdmin
+            ? null
+            : ($managedTimIds[0] ?? $auth?->tim_kerja_id);
 
         $availableYears = collect([2027, max(2028, now()->year + 1)])
             ->merge(RencanaKegiatan::query()->distinct()->pluck('tahun'))
@@ -485,6 +487,10 @@ class RencanaKegiatanController extends Controller
 
         $copySources = $existingRencanas->concat($masterKegiatans)->values();
         $timKerjas = TimKerja::query()->orderBy('nama')->get(['id', 'nama']);
+        $canChooseTimKerja = $isAdmin || count($managedTimIds) > 1;
+        $selectableTimKerjas = $isAdmin
+            ? $timKerjas
+            : $timKerjas->whereIn('id', $managedTimIds)->values();
 
         return view('rencana-kegiatan.wizard', [
             'tahun' => $tahun,
@@ -492,6 +498,9 @@ class RencanaKegiatanController extends Controller
             'editRencana' => $editRencana,
             'copySources' => $copySources,
             'timKerjas' => $timKerjas,
+            'selectableTimKerjas' => $selectableTimKerjas,
+            'canChooseTimKerja' => $canChooseTimKerja,
+            'isAdminUser' => $isAdmin,
             'defaultTimKerjaId' => $defaultTimKerjaId,
             'isKatim' => $isKatim,
         ]);

@@ -148,11 +148,15 @@ class KegiatanController extends Controller
         }
 
         $timKerjas = TimKerja::orderBy('nama')->get(['id', 'nama']);
-        $defaultTimKerjaId = $auth->hasRole('katim') ? ($auth->managedTimKerjaIds()[0] ?? $auth->tim_kerja_id) : null;
+        $isAdmin = $auth->hasRole('admin');
+        $managedTimIds = $auth->managedTimKerjaIds();
+        $canChooseTimKerja = $isAdmin || count($managedTimIds) > 1;
+        $selectableTimKerjas = $isAdmin ? $timKerjas : $timKerjas->whereIn('id', $managedTimIds)->values();
+        $defaultTimKerjaId = $isAdmin ? null : ($managedTimIds[0] ?? $auth->tim_kerja_id);
         $tahunList = MasterKegiatan::select('tahun')->distinct()->orderByDesc('tahun')->pluck('tahun');
         $periodeList = PeriodeKegiatan::select('nama_periode')->distinct()->orderBy('nama_periode')->pluck('nama_periode');
 
-        return view('kegiatan.index', compact('kegiatans', 'periodeStats', 'timKerjas', 'defaultTimKerjaId', 'tahunList', 'periodeList'));
+        return view('kegiatan.index', compact('kegiatans', 'periodeStats', 'timKerjas', 'selectableTimKerjas', 'canChooseTimKerja', 'defaultTimKerjaId', 'tahunList', 'periodeList'));
     }
 
     public function storeMaster(Request $request): RedirectResponse
@@ -164,6 +168,16 @@ class KegiatanController extends Controller
             'tahun' => ['required', 'integer', 'min:2020', 'max:2099'],
             'deskripsi' => ['nullable', 'string'],
         ]);
+
+        $auth = auth()->user();
+        if ($auth && !$auth->hasRole('admin') && $auth->hasRole('katim')) {
+            $managedIds = $auth->managedTimKerjaIds();
+            if (count($managedIds) === 1) {
+                $data['tim_kerja_id'] = $managedIds[0];
+            } elseif (!empty($managedIds)) {
+                abort_unless(in_array((int) $data['tim_kerja_id'], $managedIds, true), 403);
+            }
+        }
 
         $master = MasterKegiatan::create($data);
 
@@ -185,6 +199,16 @@ class KegiatanController extends Controller
             'tahun' => ['required', 'integer', 'min:2020', 'max:2099'],
             'deskripsi' => ['nullable', 'string'],
         ]);
+
+        $auth = auth()->user();
+        if ($auth && !$auth->hasRole('admin') && $auth->hasRole('katim')) {
+            $managedIds = $auth->managedTimKerjaIds();
+            if (count($managedIds) === 1) {
+                $data['tim_kerja_id'] = $managedIds[0];
+            } elseif (!empty($managedIds)) {
+                abort_unless(in_array((int) $data['tim_kerja_id'], $managedIds, true), 403);
+            }
+        }
 
         $master->update($data);
         $syncService->syncMasterToRencana($master, false);

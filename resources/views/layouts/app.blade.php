@@ -427,11 +427,6 @@
                         <span>Kalender Pekerjaan</span>
                     </a>
 
-                    <a href="{{ route('tugas-saya.index') }}" class="flex items-center gap-3 px-3.5 py-2.5 text-xs font-semibold rounded-xl transition-all {{ request()->routeIs('tugas-saya.*') ? 'bg-slate-800 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
-                        <i data-lucide="check-square" class="w-4 h-4 {{ request()->routeIs('tugas-saya.*') ? 'text-white' : 'text-slate-400' }}"></i>
-                        <span>Tugas Saya</span>
-                    </a>
-
                     <a href="{{ route('planning.index') }}" class="flex items-center gap-3 px-3.5 py-2.5 text-xs font-semibold rounded-xl transition-all {{ request()->routeIs('planning.*') ? 'bg-slate-800 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
                         <i data-lucide="calendar-check" class="w-4 h-4 {{ request()->routeIs('planning.*') ? 'text-white' : 'text-slate-400' }}"></i>
                         <span>Planning &amp; KIPAPP</span>
@@ -440,11 +435,6 @@
                     <a href="{{ route('perjadin.index') }}" class="flex items-center gap-3 px-3.5 py-2.5 text-xs font-semibold rounded-xl transition-all {{ request()->routeIs('perjadin.*') ? 'bg-slate-800 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
                         <i data-lucide="map-pin" class="w-4 h-4 {{ request()->routeIs('perjadin.*') ? 'text-white' : 'text-slate-400' }}"></i>
                         <span>Laporan Perjadin</span>
-                    </a>
-
-                    <a href="{{ route('daftar-pekerjaan.index') }}" class="flex items-center gap-3 px-3.5 py-2.5 text-xs font-semibold rounded-xl transition-all {{ request()->routeIs('daftar-pekerjaan.*') ? 'bg-slate-800 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
-                        <i data-lucide="clipboard-list" class="w-4 h-4 {{ request()->routeIs('daftar-pekerjaan.*') ? 'text-white' : 'text-slate-400' }}"></i>
-                        <span>Daftar Pekerjaan</span>
                     </a>
                 </div>
             </div>

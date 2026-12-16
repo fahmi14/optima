@@ -94,8 +94,17 @@
                                 <span class="block text-[11px] text-slate-400 mt-1">{{ ucfirst($u->tipe) }}</span>
                             </td>
                             <td class="py-3 px-4 text-slate-600">
-                                <p>{{ $u->timKerja?->nama ?? '-' }}</p>
-                                <p class="text-[11px] text-slate-400">Kec. {{ $u->kecamatanAsalNama() }}</p>
+                                @php
+                                    $uTims = $u->timKerjas->isNotEmpty() ? $u->timKerjas : ($u->timKerja ? collect([$u->timKerja]) : collect());
+                                @endphp
+                                <div class="flex flex-wrap gap-1">
+                                    @forelse($uTims as $ut)
+                                        <span class="px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 border border-sky-200/70 text-[10px] font-medium">{{ $ut->nama }}</span>
+                                    @empty
+                                        <span>-</span>
+                                    @endforelse
+                                </div>
+                                <p class="text-[11px] text-slate-400 mt-0.5">Kec. {{ $u->kecamatanAsalNama() }}</p>
                             </td>
                             <td class="py-3 px-4 min-w-[160px]">
                                 <div class="flex items-center justify-between text-[11px] mb-1">
@@ -107,7 +116,13 @@
                                 </div>
                             </td>
                             <td class="py-3 px-4 text-right space-x-1">
-                                <button @click="editUser = {{ $u->toJson() }}" class="inline-flex items-center px-2.5 py-1 text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg cursor-pointer">Edit</button>
+                                @php
+                                    $uPayload = $u->toArray();
+                                    $uPayload['tim_kerja_ids'] = $u->timKerjas->isNotEmpty()
+                                        ? $u->timKerjas->pluck('id')->map(fn ($id) => (string) $id)->values()->all()
+                                        : ($u->tim_kerja_id ? [(string) $u->tim_kerja_id] : []);
+                                @endphp
+                                <button @click="editUser = {{ \Illuminate\Support\Js::from($uPayload) }}" class="inline-flex items-center px-2.5 py-1 text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg cursor-pointer">Edit</button>
                                 @if($u->id !== auth()->id())
                                 <form method="POST" action="{{ route('user.destroy', $u) }}" class="inline" onsubmit="return optimaConfirm(event, 'Hapus pengguna {{ $u->name }}?', 'Hapus Pengguna')">
                                     @csrf @method('DELETE')
@@ -193,15 +208,17 @@
                         <input type="number" name="kapasitas_maks" value="160" class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 bg-slate-50/60 focus:bg-white focus:outline-none focus:ring-1 focus:ring-slate-400">
                     </div>
                 </div>
-                <div class="grid grid-cols-2 gap-4">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                        <label class="block font-semibold text-slate-700 mb-1.5">Tim Kerja</label>
-                        <select name="tim_kerja_id" class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 bg-slate-50/60 focus:bg-white focus:outline-none focus:ring-1 focus:ring-slate-400">
-                            <option value="">- Pilih Tim -</option>
+                        <label class="block font-semibold text-slate-700 mb-1.5">Tim Kerja <span class="text-[10px] font-normal text-slate-400">(Bisa &gt; 1 tim)</span></label>
+                        <div class="space-y-1 max-h-32 overflow-y-auto p-2.5 rounded-xl border border-slate-200 bg-slate-50/60">
                             @foreach($timKerjas as $tim)
-                                <option value="{{ $tim->id }}">{{ $tim->nama }}</option>
+                                <label class="flex items-center gap-2 text-[11px] text-slate-700 cursor-pointer">
+                                    <input type="checkbox" name="tim_kerja_ids[]" value="{{ $tim->id }}" class="rounded border-slate-300 text-slate-800">
+                                    <span class="truncate">{{ $tim->nama }}</span>
+                                </label>
                             @endforeach
-                        </select>
+                        </div>
                     </div>
                     <div>
                         <label class="block font-semibold text-slate-700 mb-1.5">Kecamatan Domisili</label>
@@ -289,15 +306,17 @@
                         <input type="number" name="kapasitas_maks" x-model="editUser.kapasitas_maks" class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 bg-slate-50/60 focus:bg-white focus:outline-none focus:ring-1 focus:ring-slate-400">
                     </div>
                 </div>
-                <div class="grid grid-cols-2 gap-4">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                        <label class="block font-semibold text-slate-700 mb-1.5">Tim Kerja</label>
-                        <select name="tim_kerja_id" x-model="editUser.tim_kerja_id" class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 bg-slate-50/60 focus:bg-white focus:outline-none focus:ring-1 focus:ring-slate-400">
-                            <option value="">- Pilih Tim -</option>
+                        <label class="block font-semibold text-slate-700 mb-1.5">Tim Kerja <span class="text-[10px] font-normal text-slate-400">(Bisa &gt; 1 tim)</span></label>
+                        <div class="space-y-1 max-h-32 overflow-y-auto p-2.5 rounded-xl border border-slate-200 bg-slate-50/60">
                             @foreach($timKerjas as $tim)
-                                <option value="{{ $tim->id }}">{{ $tim->nama }}</option>
+                                <label class="flex items-center gap-2 text-[11px] text-slate-700 cursor-pointer">
+                                    <input type="checkbox" name="tim_kerja_ids[]" value="{{ $tim->id }}" x-model="editUser.tim_kerja_ids" class="rounded border-slate-300 text-slate-800">
+                                    <span class="truncate">{{ $tim->nama }}</span>
+                                </label>
                             @endforeach
-                        </select>
+                        </div>
                     </div>
                     <div>
                         <label class="block font-semibold text-slate-700 mb-1.5">Kecamatan Domisili</label>

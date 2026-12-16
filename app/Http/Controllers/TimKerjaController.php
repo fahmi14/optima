@@ -12,7 +12,9 @@ class TimKerjaController extends Controller
 {
     public function index(): View
     {
-        $timKerjas = TimKerja::withCount(['users', 'masterKegiatans'])->orderBy('nama')->get();
+        TimKerja::syncKetuaFromUsers();
+
+        $timKerjas = TimKerja::withCount(['users', 'anggotaUsers', 'masterKegiatans'])->orderBy('nama')->get();
         $organikUsers = User::query()
             ->where(fn ($q) => $q->where('tipe', 'organik')->orWhere('role', 'pegawai'))
             ->orderBy('name')
@@ -29,7 +31,11 @@ class TimKerjaController extends Controller
             'ketua_tim' => ['nullable', 'string', 'max:255'],
         ]);
 
-        TimKerja::create($data);
+        $data['ketua_tim'] = trim((string) ($data['ketua_tim'] ?? '')) ?: null;
+
+        $tim = TimKerja::create($data);
+        $tim->syncKetuaToUser($tim->ketua_tim);
+        TimKerja::syncKetuaFromUsers();
 
         return back()->with('success', 'Tim Kerja berhasil ditambahkan.');
     }
@@ -42,7 +48,29 @@ class TimKerjaController extends Controller
             'ketua_tim' => ['nullable', 'string', 'max:255'],
         ]);
 
+        $oldKetua = $tim->ketua_tim;
+        $data['ketua_tim'] = trim((string) ($data['ketua_tim'] ?? '')) ?: null;
+
         $tim->update($data);
+
+        if (TimKerja::normalizeKetuaName($oldKetua) !== TimKerja::normalizeKetuaName($tim->ketua_tim) && $oldKetua) {
+            $oldNorm = TimKerja::normalizeKetuaName($oldKetua);
+            $oldUser = User::where('tipe', 'organik')->get()
+                ->first(fn (User $u) => TimKerja::normalizeKetuaName($u->name) === $oldNorm);
+            if ($oldUser) {
+                $remainingIds = $oldUser->timKerjas()->pluck('tim_kerjas.id')
+                    ->map(fn ($id) => (int) $id)
+                    ->reject(fn (int $id) => $id === (int) $tim->id)
+                    ->values()
+                    ->all();
+                $oldUser->syncTimKerjas($remainingIds);
+            }
+        }
+
+        if ($tim->ketua_tim) {
+            $tim->syncKetuaToUser($tim->ketua_tim);
+        }
+        TimKerja::syncKetuaFromUsers();
 
         return back()->with('success', 'Tim Kerja berhasil diperbarui.');
     }

@@ -50,8 +50,14 @@
                         <span>{{ $tim->nama }}</span>
                         <span class="ml-1.5 inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200/70">{{ $tim->kode }}</span>
                     </td>
-                    <td class="py-3 px-4 text-slate-600">{{ $tim->ketua_tim ?? '-' }}</td>
-                    <td class="py-3 px-4 text-slate-500">{{ $tim->users_count }} personil &middot; {{ $tim->master_kegiatans_count }} kegiatan</td>
+                    <td class="py-3 px-4 text-slate-600">
+                        @if($tim->ketua_tim)
+                            <span class="font-medium text-slate-700">{{ $tim->ketua_tim }}</span>
+                        @else
+                            <span class="text-slate-400" title="Belum ada Ketua Tim aktif, silakan alokasi ulang">-</span>
+                        @endif
+                    </td>
+                    <td class="py-3 px-4 text-slate-500">{{ max($tim->users_count, $tim->anggota_users_count ?? 0) }} personil &middot; {{ $tim->master_kegiatans_count }} kegiatan</td>
                     @if(auth()->user()->isAdmin())
                     <td class="py-3 px-4 text-right space-x-1">
                         <button @click="editTim = {{ $tim->toJson() }}" class="px-2.5 py-1 text-[11px] font-semibold bg-slate-100 text-slate-700 rounded-lg cursor-pointer">Edit</button>

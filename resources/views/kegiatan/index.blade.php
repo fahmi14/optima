@@ -508,11 +508,19 @@
                 @csrf
                 <div>
                     <label class="block font-semibold text-slate-700 mb-1.5">Tim Kerja</label>
-                    <select name="tim_kerja_id" required class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 bg-slate-50/60 focus:bg-white focus:outline-none">
-                        @foreach($timKerjas as $tim)
-                            <option value="{{ $tim->id }}" @selected((int) ($defaultTimKerjaId ?? 0) === (int) $tim->id)>{{ $tim->nama }}</option>
-                        @endforeach
-                    </select>
+                    @if(!($canChooseTimKerja ?? true))
+                        <input type="hidden" name="tim_kerja_id" value="{{ $defaultTimKerjaId }}">
+                        <div class="w-full flex items-center justify-between gap-2 border border-slate-200 rounded-xl px-3.5 py-2.5 bg-slate-100/90 text-slate-700 font-semibold cursor-not-allowed">
+                            <span class="truncate">{{ $timKerjas->firstWhere('id', (int) ($defaultTimKerjaId ?? 0))?->nama ?? '-' }}</span>
+                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-sky-50 text-sky-700 border border-sky-200/70 shrink-0">Terkunci</span>
+                        </div>
+                    @else
+                        <select name="tim_kerja_id" required class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 bg-slate-50/60 focus:bg-white focus:outline-none">
+                            @foreach(($selectableTimKerjas ?? $timKerjas) as $tim)
+                                <option value="{{ $tim->id }}" @selected((int) ($defaultTimKerjaId ?? 0) === (int) $tim->id)>{{ $tim->nama }}</option>
+                            @endforeach
+                        </select>
+                    @endif
                 </div>
                 <div class="grid grid-cols-3 gap-3">
                     <div class="col-span-2">
@@ -555,11 +563,19 @@
                 @method('PUT')
                 <div>
                     <label class="block font-semibold text-slate-700 mb-1.5">Tim Kerja</label>
-                    <select name="tim_kerja_id" x-model="editMaster.tim_kerja_id" required class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 bg-slate-50/60 focus:bg-white focus:outline-none">
-                        @foreach($timKerjas as $tim)
-                            <option value="{{ $tim->id }}">{{ $tim->nama }}</option>
-                        @endforeach
-                    </select>
+                    @if(!($canChooseTimKerja ?? true))
+                        <input type="hidden" name="tim_kerja_id" :value="editMaster.tim_kerja_id">
+                        <div class="w-full flex items-center justify-between gap-2 border border-slate-200 rounded-xl px-3.5 py-2.5 bg-slate-100/90 text-slate-700 font-semibold cursor-not-allowed">
+                            <span class="truncate">{{ $timKerjas->firstWhere('id', (int) ($defaultTimKerjaId ?? 0))?->nama ?? '-' }}</span>
+                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-sky-50 text-sky-700 border border-sky-200/70 shrink-0">Terkunci</span>
+                        </div>
+                    @else
+                        <select name="tim_kerja_id" x-model="editMaster.tim_kerja_id" required class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 bg-slate-50/60 focus:bg-white focus:outline-none">
+                            @foreach(($selectableTimKerjas ?? $timKerjas) as $tim)
+                                <option value="{{ $tim->id }}">{{ $tim->nama }}</option>
+                            @endforeach
+                        </select>
+                    @endif
                 </div>
                 <div class="grid grid-cols-3 gap-3">
                     <div class="col-span-2">

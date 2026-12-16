@@ -81,10 +81,25 @@
                             </td>
                             <td class="py-3 px-4">
                                 <span class="inline-block px-2 py-0.5 text-[10px] font-semibold rounded-md bg-slate-100 text-slate-700">{{ $p->roleLabel() }}</span>
-                                <p class="text-[11px] text-slate-500 mt-1">{{ $p->timKerja?->nama ?? '-' }}</p>
+                                @php
+                                    $pTims = $p->timKerjas->isNotEmpty() ? $p->timKerjas : ($p->timKerja ? collect([$p->timKerja]) : collect());
+                                @endphp
+                                <div class="flex flex-wrap gap-1 mt-1">
+                                    @forelse($pTims as $pt)
+                                        <span class="px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 border border-sky-200/70 text-[10px] font-medium">{{ $pt->nama }}</span>
+                                    @empty
+                                        <span class="text-[11px] text-slate-400">-</span>
+                                    @endforelse
+                                </div>
                             </td>
                             <td class="py-3 px-4 text-right space-x-1 whitespace-nowrap">
-                                <button @click="editPegawai = {{ $p->toJson() }}" class="px-2.5 py-1 text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg cursor-pointer">Edit</button>
+                                @php
+                                    $pPayload = $p->toArray();
+                                    $pPayload['tim_kerja_ids'] = $p->timKerjas->isNotEmpty()
+                                        ? $p->timKerjas->pluck('id')->map(fn ($id) => (string) $id)->values()->all()
+                                        : ($p->tim_kerja_id ? [(string) $p->tim_kerja_id] : []);
+                                @endphp
+                                <button @click="editPegawai = {{ \Illuminate\Support\Js::from($pPayload) }}" class="px-2.5 py-1 text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg cursor-pointer">Edit</button>
                                 @if($p->id !== auth()->id())
                                 <form method="POST" action="{{ route('pegawai.destroy', $p) }}" class="inline" onsubmit="return optimaConfirm(event, 'Hapus pegawai {{ $p->name }}? Seluruh riwayat penugasan juga akan terpengaruh.', 'Hapus Pegawai')">
                                     @csrf @method('DELETE')
@@ -132,7 +147,7 @@
                     <label class="block font-semibold mb-1">Alamat</label>
                     <textarea name="alamat" rows="2" class="w-full border border-slate-200 rounded-xl px-3 py-2"></textarea>
                 </div>
-                <div class="grid grid-cols-3 gap-3">
+                <div class="grid grid-cols-2 gap-3">
                     <div>
                         <label class="block font-semibold mb-1">Role</label>
                         <select name="role" class="w-full border border-slate-200 rounded-xl px-3 py-2">
@@ -143,14 +158,18 @@
                             <option value="admin">Admin (IPDS)</option>
                         </select>
                     </div>
-                    <div>
-                        <label class="block font-semibold mb-1">Tim Kerja</label>
-                        <select name="tim_kerja_id" class="w-full border border-slate-200 rounded-xl px-3 py-2">
-                            <option value="">- Pilih Tim -</option>
-                            @foreach($timKerjas as $tim)<option value="{{ $tim->id }}">{{ $tim->nama }}</option>@endforeach
-                        </select>
-                    </div>
                     <div><label class="block font-semibold mb-1">Kapasitas Maks</label><input type="number" name="kapasitas_maks" value="100" class="w-full border border-slate-200 rounded-xl px-3 py-2"></div>
+                </div>
+                <div>
+                    <label class="block font-semibold mb-1">Tim Kerja <span class="text-[10px] font-normal text-slate-400">(Bisa pilih lebih dari 1)</span></label>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-36 overflow-y-auto p-2.5 rounded-xl border border-slate-200 bg-slate-50/60">
+                        @foreach($timKerjas as $tim)
+                            <label class="inline-flex items-center gap-2 text-[11px] text-slate-700 cursor-pointer py-0.5">
+                                <input type="checkbox" name="tim_kerja_ids[]" value="{{ $tim->id }}" class="rounded border-slate-300 text-slate-800">
+                                <span class="truncate">{{ $tim->nama }}</span>
+                            </label>
+                        @endforeach
+                    </div>
                 </div>
                 <div class="flex justify-end gap-2 pt-3">
                     <button type="button" @click="openAdd = false" class="px-4 py-2 rounded-xl border border-slate-200">Batal</button>
@@ -190,7 +209,7 @@
                     <label class="block font-semibold mb-1">Alamat</label>
                     <textarea name="alamat" x-model="editPegawai.alamat" rows="2" class="w-full border border-slate-200 rounded-xl px-3 py-2"></textarea>
                 </div>
-                <div class="grid grid-cols-3 gap-3">
+                <div class="grid grid-cols-2 gap-3">
                     <div>
                         <label class="block font-semibold mb-1">Role</label>
                         <select name="role" x-model="editPegawai.role" class="w-full border border-slate-200 rounded-xl px-3 py-2">
@@ -201,14 +220,18 @@
                             <option value="admin">Admin (IPDS)</option>
                         </select>
                     </div>
-                    <div>
-                        <label class="block font-semibold mb-1">Tim Kerja</label>
-                        <select name="tim_kerja_id" x-model="editPegawai.tim_kerja_id" class="w-full border border-slate-200 rounded-xl px-3 py-2">
-                            <option value="">- Pilih Tim -</option>
-                            @foreach($timKerjas as $tim)<option value="{{ $tim->id }}">{{ $tim->nama }}</option>@endforeach
-                        </select>
-                    </div>
                     <div><label class="block font-semibold mb-1">Kapasitas Maks</label><input type="number" name="kapasitas_maks" x-model="editPegawai.kapasitas_maks" class="w-full border border-slate-200 rounded-xl px-3 py-2"></div>
+                </div>
+                <div>
+                    <label class="block font-semibold mb-1">Tim Kerja <span class="text-[10px] font-normal text-slate-400">(Bisa pilih lebih dari 1)</span></label>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-36 overflow-y-auto p-2.5 rounded-xl border border-slate-200 bg-slate-50/60">
+                        @foreach($timKerjas as $tim)
+                            <label class="inline-flex items-center gap-2 text-[11px] text-slate-700 cursor-pointer py-0.5">
+                                <input type="checkbox" name="tim_kerja_ids[]" value="{{ $tim->id }}" x-model="editPegawai.tim_kerja_ids" class="rounded border-slate-300 text-slate-800">
+                                <span class="truncate">{{ $tim->nama }}</span>
+                            </label>
+                        @endforeach
+                    </div>
                 </div>
                 <div class="flex justify-end gap-2 pt-3">
                     <button type="button" @click="editPegawai = null" class="px-4 py-2 rounded-xl border border-slate-200">Batal</button>

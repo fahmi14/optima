@@ -352,10 +352,19 @@ class PenugasanController extends Controller
     {
         $sub->load([
             'periodeKegiatan.masterKegiatan',
-            'penugasans' => fn ($q) => $q->with(['user:id,name,nip,role', 'kecamatan:id,kode,nama']),
+            'penugasans' => fn ($q) => $q->with(['user:id,name,nip,role', 'pengawas:id,name', 'kecamatan:id,kode,nama']),
         ]);
 
         $isPersiapanOrMonev = in_array(mb_strtolower(trim((string) $sub->jenis_tahapan)), ['persiapan', 'monev'], true);
+        $isPengawasanSub = ($sub->kategori_sbml === 'pengawasan');
+        $subPengawasan = (!$isPersiapanOrMonev && !$isPengawasanSub)
+            ? SubKegiatan::where('periode_kegiatan_id', $sub->periode_kegiatan_id)
+                ->where('nama', 'Pengawasan ' . $sub->nama)
+                ->first()
+            : null;
+        $pmlPenugasanMap = $subPengawasan
+            ? $subPengawasan->penugasans()->get()->keyBy('user_id')
+            : collect();
         $level = $sub->level_wilayah ?: 'kecamatan';
         $neededLabels = [];
         if (!$isPersiapanOrMonev) {
@@ -372,43 +381,66 @@ class PenugasanController extends Controller
         }
         $labelToCode = $isPersiapanOrMonev ? [] : $this->buildLabelToCodeMap($level, array_keys($neededLabels));
 
-        $rows = $sub->penugasans
-            ->values()
-            ->map(function (Penugasan $p) use ($labelToCode, $isPersiapanOrMonev) {
-                $labels = is_array($p->wilayah_tugas)
-                    ? array_values(array_filter(array_map('trim', $p->wilayah_tugas)))
-                    : [];
+        $rows = [];
+        foreach ($sub->penugasans->values() as $pIdx => $p) {
+            $labels = is_array($p->wilayah_tugas)
+                ? array_values(array_filter(array_map('trim', $p->wilayah_tugas)))
+                : [];
 
-                $codes = [];
-                if (!$isPersiapanOrMonev) {
-                    foreach ($labels as $lbl) {
-                        if (isset($labelToCode[$lbl])) {
-                            $codes[] = $labelToCode[$lbl];
-                        }
-                    }
-
-                    if (empty($codes) && empty($labels) && $p->kecamatan) {
-                        $codes[] = (string) $p->kecamatan->kode;
-                        $labels[] = "Kec. {$p->kecamatan->nama}";
-                    }
+            $pairs = [];
+            if (!$isPersiapanOrMonev) {
+                foreach ($labels as $lbl) {
+                    $pairs[] = [
+                        'code' => $labelToCode[$lbl] ?? '',
+                        'label' => $lbl,
+                    ];
                 }
 
-                return [
+                if (empty($pairs) && $p->kecamatan) {
+                    $pairs[] = [
+                        'code' => (string) $p->kecamatan->kode,
+                        'label' => "Kec. {$p->kecamatan->nama}",
+                    ];
+                }
+            }
+
+            if (empty($pairs)) {
+                $pairs[] = ['code' => '', 'label' => ''];
+            }
+
+            $pmlPenugasan = (!$isPengawasanSub && $p->pengawas_id)
+                ? $pmlPenugasanMap->get($p->pengawas_id)
+                : null;
+
+            $groupSpan = count($pairs);
+            foreach ($pairs as $wIdx => $pair) {
+                $rows[] = [
+                    'row_key' => $p->id . '-' . $wIdx,
                     'id' => $p->id,
+                    'group_no' => $pIdx + 1,
+                    'is_first_of_group' => $wIdx === 0,
+                    'group_span' => $groupSpan,
                     'user_name' => $p->user?->name ?? 'Tanpa Nama',
                     'user_nip' => $p->user?->nip ?: '-',
                     'user_role' => $p->user?->role ?? '-',
+                    'pengawas_id' => $p->pengawas_id,
+                    'pengawas_name' => $p->pengawas?->name ?? '',
                     'catatan' => (string) ($p->catatan ?? ''),
                     'target_volume' => (int) $p->target_volume,
                     'satuan_volume' => (string) $p->satuan_volume,
-                    'id_wilayah' => implode(', ', $codes),
-                    'wilayah_labels' => $labels,
-                    'wilayah_display' => implode('; ', $labels),
+                    'translok_ppl' => $isPengawasanSub ? 0 : (int) ($p->jumlah_hari_transport ?? 0),
+                    'translok_pml' => $isPengawasanSub
+                        ? (int) ($p->jumlah_hari_transport ?? 0)
+                        : ($pmlPenugasan ? (int) ($pmlPenugasan->jumlah_hari_transport ?? 0) : 0),
+                    'has_pml' => $isPengawasanSub || (bool) $pmlPenugasan,
+                    'id_wilayah' => $pair['code'],
+                    'wilayah_labels' => $pair['label'] !== '' ? [$pair['label']] : [],
+                    'wilayah_display' => $pair['label'],
                     'kecamatan_id' => $p->kecamatan_id,
                     'kecamatan_nama' => $p->kecamatan?->nama ?? '',
                 ];
-            })
-            ->all();
+            }
+        }
 
         return view('penugasan.edit_massal', compact('sub', 'rows', 'isPersiapanOrMonev'));
     }
@@ -426,22 +458,33 @@ class PenugasanController extends Controller
 
         foreach ($rows as $row) {
             $id = (int) ($row['id'] ?? 0);
+            $rowKey = (string) ($row['row_key'] ?? $id);
+            $isFirst = array_key_exists('is_first_of_group', $row) ? (bool) $row['is_first_of_group'] : true;
             $target = $row['target_volume'] ?? null;
             $satuan = trim((string) ($row['satuan_volume'] ?? ''));
             $rawIdWilayah = trim((string) ($row['id_wilayah'] ?? ''));
+            $translokPpl = $row['translok_ppl'] ?? 0;
+            $translokPml = $row['translok_pml'] ?? 0;
 
             $errors = [];
             $errorFields = [];
-            if (!is_numeric($target) || (int) $target < 1) {
-                $errors[] = 'Target minimal 1';
-                $errorFields[] = 'target_volume';
-            }
-            if ($satuan === '') {
-                $errors[] = 'Satuan wajib diisi';
-                $errorFields[] = 'satuan_volume';
-            } elseif (mb_strlen($satuan) > 50) {
-                $errors[] = 'Satuan maksimal 50 karakter';
-                $errorFields[] = 'satuan_volume';
+            if ($isFirst) {
+                if (!is_numeric($target) || (int) $target < 1) {
+                    $errors[] = 'Target minimal 1';
+                    $errorFields[] = 'target_volume';
+                }
+                if ($satuan === '' || mb_strlen($satuan) > 50) {
+                    $errors[] = $satuan === '' ? 'Satuan wajib diisi' : 'Satuan maksimal 50 karakter';
+                    $errorFields[] = 'satuan_volume';
+                }
+                if (!is_numeric($translokPpl) || (int) $translokPpl < 0) {
+                    $errors[] = 'Translok PPL minimal 0';
+                    $errorFields[] = 'translok_ppl';
+                }
+                if (!is_numeric($translokPml) || (int) $translokPml < 0) {
+                    $errors[] = 'Translok PML minimal 0';
+                    $errorFields[] = 'translok_pml';
+                }
             }
 
             if ($isPersiapanOrMonev) {
@@ -455,6 +498,7 @@ class PenugasanController extends Controller
             }
 
             $results[] = [
+                'row_key' => $rowKey,
                 'id' => $id,
                 'valid' => empty($errors),
                 'error' => implode('; ', $errors),
@@ -478,16 +522,43 @@ class PenugasanController extends Controller
 
         $sub->load('periodeKegiatan');
         $isPersiapanOrMonev = in_array(mb_strtolower(trim((string) $sub->jenis_tahapan)), ['persiapan', 'monev'], true);
+        $isPengawasanSub = ($sub->kategori_sbml === 'pengawasan');
         $level = $sub->level_wilayah ?: 'kecamatan';
+        $subPengawasan = (!$isPersiapanOrMonev && !$isPengawasanSub)
+            ? SubKegiatan::where('periode_kegiatan_id', $sub->periode_kegiatan_id)
+                ->where('nama', 'Pengawasan ' . $sub->nama)
+                ->first()
+            : null;
+        $pmlPenugasanMap = $subPengawasan
+            ? $subPengawasan->penugasans()->get()->keyBy('user_id')
+            : collect();
+
         $jamPerSatuan = (float) ($sub->estimasi_jam_per_satuan ?: 1);
         $honorSatuan = (float) ($sub->honor_per_satuan ?: 0);
 
         $penugasanMap = $sub->penugasans()->get()->keyBy('id');
-        $prepared = [];
-        $errors = [];
-
+        $groupedRows = [];
         foreach ($rows as $idx => $row) {
             $id = (int) ($row['id'] ?? 0);
+            if (!isset($groupedRows[$id])) {
+                $groupedRows[$id] = [
+                    'first' => $row,
+                    'first_idx' => $idx,
+                    'wilayah_rows' => [],
+                ];
+            }
+            $groupedRows[$id]['wilayah_rows'][] = ['idx' => $idx, 'row' => $row];
+        }
+
+        $prepared = [];
+        $pmlTranslokOverrides = [];
+        $errors = [];
+        $groupOrder = 0;
+
+        foreach ($groupedRows as $id => $group) {
+            $groupOrder++;
+            $row = $group['first'];
+            $idx = $group['first_idx'];
             /** @var Penugasan|null $penugasan */
             $penugasan = $penugasanMap->get($id);
             if (!$penugasan) {
@@ -497,8 +568,9 @@ class PenugasanController extends Controller
 
             $targetRaw = $row['target_volume'] ?? null;
             $satuan = trim((string) ($row['satuan_volume'] ?? ''));
-            $rawIdWilayah = trim((string) ($row['id_wilayah'] ?? ''));
             $catatan = trim((string) ($row['catatan'] ?? ''));
+            $translokPplRaw = $row['translok_ppl'] ?? 0;
+            $translokPmlRaw = $row['translok_pml'] ?? 0;
 
             if (!is_numeric($targetRaw) || (int) $targetRaw < 1) {
                 $errors[] = "Baris " . ($idx + 1) . " ({$penugasan->user?->name}): Target minimal 1.";
@@ -508,17 +580,38 @@ class PenugasanController extends Controller
                 $errors[] = "Baris " . ($idx + 1) . " ({$penugasan->user?->name}): Satuan wajib diisi (maks 50 karakter).";
                 continue;
             }
+            if (!is_numeric($translokPplRaw) || (int) $translokPplRaw < 0 || !is_numeric($translokPmlRaw) || (int) $translokPmlRaw < 0) {
+                $errors[] = "Baris " . ($idx + 1) . " ({$penugasan->user?->name}): Jumlah translok minimal 0.";
+                continue;
+            }
+
+            $combinedLabels = [];
+            $firstKecamatanId = null;
+            $wilayahHasError = false;
 
             if ($isPersiapanOrMonev) {
-                $resolved = [
-                    'valid' => true,
-                    'labels' => is_array($penugasan->wilayah_tugas) ? $penugasan->wilayah_tugas : [],
-                    'kecamatan_id' => $penugasan->kecamatan_id,
-                ];
+                $combinedLabels = is_array($penugasan->wilayah_tugas) ? $penugasan->wilayah_tugas : [];
+                $firstKecamatanId = $penugasan->kecamatan_id;
             } else {
-                $resolved = $this->resolveWilayahIdList($rawIdWilayah, $level);
-                if (!$resolved['valid']) {
-                    $errors[] = "Baris " . ($idx + 1) . " ({$penugasan->user?->name}): {$resolved['error']}";
+                foreach ($group['wilayah_rows'] as $wEntry) {
+                    $wIdx = $wEntry['idx'];
+                    $rawIdWilayah = trim((string) ($wEntry['row']['id_wilayah'] ?? ''));
+                    $resolved = $this->resolveWilayahIdList($rawIdWilayah, $level);
+                    if (!$resolved['valid']) {
+                        $errors[] = "Baris " . ($wIdx + 1) . " ({$penugasan->user?->name}): {$resolved['error']}";
+                        $wilayahHasError = true;
+                        break;
+                    }
+                    foreach ($resolved['labels'] as $lbl) {
+                        if (!in_array($lbl, $combinedLabels, true)) {
+                            $combinedLabels[] = $lbl;
+                        }
+                    }
+                    if ($firstKecamatanId === null && !empty($resolved['kecamatan_id'])) {
+                        $firstKecamatanId = $resolved['kecamatan_id'];
+                    }
+                }
+                if ($wilayahHasError) {
                     continue;
                 }
             }
@@ -526,18 +619,28 @@ class PenugasanController extends Controller
             $targetVol = (int) $targetRaw;
             $jamTotal = round($targetVol * $jamPerSatuan, 2);
             $honorTotal = round($targetVol * $honorSatuan, 2);
+            $newSelfDays = $isPengawasanSub ? max(0, (int) $translokPmlRaw) : max(0, (int) $translokPplRaw);
+            $newPmlDays = max(0, (int) $translokPmlRaw);
+
+            if (!$isPengawasanSub && $penugasan->pengawas_id && $pmlPenugasanMap->has($penugasan->pengawas_id)) {
+                $pmlModel = $pmlPenugasanMap->get($penugasan->pengawas_id);
+                if (!isset($pmlTranslokOverrides[$pmlModel->id]) || $newPmlDays !== (int) $pmlModel->jumlah_hari_transport) {
+                    $pmlTranslokOverrides[$pmlModel->id] = $newPmlDays;
+                }
+            }
 
             $prepared[] = [
                 'model' => $penugasan,
-                'urutan' => $idx + 1,
+                'urutan' => $groupOrder,
                 'catatan' => $catatan !== '' ? $catatan : $penugasan->catatan,
                 'target_volume' => $targetVol,
                 'satuan_volume' => $satuan,
-                'wilayah_tugas' => $resolved['labels'],
-                'kecamatan_id' => $resolved['kecamatan_id'] ?? $penugasan->kecamatan_id,
+                'wilayah_tugas' => $combinedLabels,
+                'kecamatan_id' => $firstKecamatanId ?? $penugasan->kecamatan_id,
                 'estimasi_jam_total' => $jamTotal,
                 'bobot_poin' => (int) round($jamTotal),
                 'honor_total' => $honorTotal,
+                'jumlah_hari_transport' => $newSelfDays,
             ];
         }
 
@@ -549,8 +652,10 @@ class PenugasanController extends Controller
             ], 422);
         }
 
-        DB::transaction(function () use ($prepared, $isPersiapanOrMonev) {
+        DB::transaction(function () use ($sub, $subPengawasan, $prepared, $pmlTranslokOverrides, $isPersiapanOrMonev, $isPengawasanSub) {
             foreach ($prepared as $item) {
+                $oldDays = (int) ($item['model']->jumlah_hari_transport ?? 0);
+                $newDays = (int) $item['jumlah_hari_transport'];
                 $updateData = [
                     'target_volume' => $item['target_volume'],
                     'satuan_volume' => $item['satuan_volume'],
@@ -559,12 +664,71 @@ class PenugasanController extends Controller
                     'estimasi_jam_total' => $item['estimasi_jam_total'],
                     'bobot_poin' => $item['bobot_poin'],
                     'honor_total' => $item['honor_total'],
+                    'jumlah_hari_transport' => $newDays,
                 ];
                 if ($isPersiapanOrMonev) {
                     $updateData['urutan'] = $item['urutan'];
                     $updateData['catatan'] = $item['catatan'];
                 }
                 $item['model']->update($updateData);
+                if ($oldDays !== $newDays) {
+                    $this->syncAlokasiTransportDays($item['model'], $newDays);
+                }
+            }
+
+            // Sinkronkan otomatis alokasi wilayah, target volume (total muatan PPL), satuan, dan translok ke PML terkait
+            if (!$isPersiapanOrMonev && !$isPengawasanSub && $subPengawasan) {
+                $allPpls = $sub->penugasans()->whereNotNull('pengawas_id')->get()->groupBy('pengawas_id');
+                $pmlJamPerSatuan = (float) ($subPengawasan->estimasi_jam_per_satuan ?: 1);
+                $pmlHonorSatuan = (float) ($subPengawasan->honor_per_satuan ?: 0);
+
+                foreach ($subPengawasan->penugasans()->get() as $pmlModel) {
+                    $supervisedPpls = $allPpls->get($pmlModel->user_id);
+                    if ($supervisedPpls && $supervisedPpls->isNotEmpty()) {
+                        $pmlWilayah = [];
+                        $pmlTargetVol = 0;
+                        $pmlSatuan = $pmlModel->satuan_volume;
+                        $pmlKecamatanId = $pmlModel->kecamatan_id;
+
+                        foreach ($supervisedPpls as $ppl) {
+                            $pmlTargetVol += max(1, (int) $ppl->target_volume);
+                            if (trim((string) $ppl->satuan_volume) !== '') {
+                                $pmlSatuan = trim((string) $ppl->satuan_volume);
+                            }
+                            if (is_array($ppl->wilayah_tugas)) {
+                                foreach ($ppl->wilayah_tugas as $lbl) {
+                                    $t = trim((string) $lbl);
+                                    if ($t !== '' && !in_array($t, $pmlWilayah, true)) {
+                                        $pmlWilayah[] = $t;
+                                    }
+                                }
+                            }
+                            if (!$pmlKecamatanId && $ppl->kecamatan_id) {
+                                $pmlKecamatanId = $ppl->kecamatan_id;
+                            }
+                        }
+
+                        $pmlJamTotal = round($pmlTargetVol * $pmlJamPerSatuan, 2);
+                        $pmlHonorTotal = round($pmlTargetVol * $pmlHonorSatuan, 2);
+                        $oldPmlDays = (int) ($pmlModel->jumlah_hari_transport ?? 0);
+                        $newPmlDays = $pmlTranslokOverrides[$pmlModel->id] ?? $oldPmlDays;
+
+                        $pmlModel->update([
+                            'wilayah_tugas' => $pmlWilayah,
+                            'kecamatan_id' => $pmlKecamatanId,
+                            'target_volume' => max(1, $pmlTargetVol),
+                            'satuan_volume' => $pmlSatuan,
+                            'estimasi_jam_total' => $pmlJamTotal,
+                            'bobot_poin' => (int) round($pmlJamTotal),
+                            'honor_total' => $pmlHonorTotal,
+                            'jumlah_hari_transport' => $newPmlDays,
+                        ]);
+
+                        if ($oldPmlDays !== $newPmlDays) {
+                            $this->syncAlokasiTransportDays($pmlModel, $newPmlDays);
+                        }
+                    }
+                }
             }
         });
 
@@ -573,6 +737,44 @@ class PenugasanController extends Controller
             'message' => count($prepared) . ' penugasan berhasil diperbarui secara massal.',
             'redirect' => route('kegiatan.periode.show', $sub->periodeKegiatan),
         ]);
+    }
+
+    private function syncAlokasiTransportDays(Penugasan $penugasan, int $newDays): void
+    {
+        $existing = AlokasiTransport::where('penugasan_id', $penugasan->id)
+            ->orderBy('hari_ke')
+            ->get();
+        $currentCount = $existing->count();
+
+        if ($newDays < $currentCount) {
+            $toRemove = $currentCount - $newDays;
+            AlokasiTransport::where('penugasan_id', $penugasan->id)
+                ->where('status_spj', 'Draft')
+                ->orderByDesc('hari_ke')
+                ->limit($toRemove)
+                ->delete();
+        } elseif ($newDays > $currentCount) {
+            $sub = $penugasan->subKegiatan;
+            $periodeId = $sub?->periode_kegiatan_id;
+            if (!$periodeId) {
+                return;
+            }
+            for ($hari = $currentCount + 1; $hari <= $newDays; $hari++) {
+                AlokasiTransport::create([
+                    'penugasan_id' => $penugasan->id,
+                    'periode_kegiatan_id' => $periodeId,
+                    'user_id' => $penugasan->user_id,
+                    'kecamatan_id' => $penugasan->kecamatan_id,
+                    'hari_ke' => $hari,
+                    'jenis_perjalanan' => $penugasan->jenis_perjalanan ?: 'dalam_kab',
+                    'asal_perjalanan' => $penugasan->asal_perjalanan ?: 'Kecamatan Wonosobo',
+                    'tujuan_luar_kab' => $penugasan->tujuan_luar_kab,
+                    'tujuan_terisi' => false,
+                    'nominal' => 0,
+                    'status_spj' => 'Draft',
+                ]);
+            }
+        }
     }
 
     /**

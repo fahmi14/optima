@@ -66,7 +66,7 @@
             <div class="flex items-start sm:items-center gap-2 text-xs text-slate-600">
                 <i data-lucide="table-2" class="w-4 h-4 text-indigo-500 shrink-0 mt-0.5 sm:mt-0"></i>
                 <span>
-                    Kolom <strong class="text-slate-800">Target</strong>, <strong class="text-slate-800">Satuan</strong>, dan <strong class="text-slate-800">ID Wilayah</strong> dapat diedit langsung atau <em>copy-paste</em> (<kbd class="px-1.5 py-0.5 bg-slate-100 border border-slate-200 rounded text-[10px] font-mono">Ctrl+V</kbd>) dari Excel/Spreadsheet. Kolom <strong class="text-slate-800">Nama Wilayah Tugas</strong> dikunci dan terisi otomatis dari Master Wilayah.
+                    Kolom <strong class="text-slate-800">Target</strong>, <strong class="text-slate-800">Satuan</strong>, <strong class="text-slate-800">ID Wilayah</strong>, <strong class="text-slate-800">Translok PPL</strong>, dan <strong class="text-slate-800">Translok PML</strong> dapat diedit langsung atau <em>copy-paste</em> (<kbd class="px-1.5 py-0.5 bg-slate-100 border border-slate-200 rounded text-[10px] font-mono">Ctrl+V</kbd>) dari Excel/Spreadsheet. Kolom <strong class="text-slate-800">Nama Wilayah Tugas</strong> dikunci dan terisi otomatis dari Master Wilayah.
                 </span>
             </div>
             <div class="flex items-center gap-2 shrink-0 text-[11px] font-semibold">
@@ -147,11 +147,17 @@
                                     </span>
                                 </th>
                             @endif
+                            <th class="py-3 px-2.5 w-28 border-r border-slate-200/70 bg-emerald-50/50 text-emerald-700 text-center">
+                                Translok PPL
+                            </th>
+                            <th class="py-3 px-2.5 w-28 border-r border-slate-200/70 bg-sky-50/50 text-sky-700 text-center">
+                                Translok PML
+                            </th>
                             <th class="py-3 px-3 min-w-[150px]">Status Validasi</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-200/80">
-                        <template x-for="(row, rIdx) in rows" :key="row.id">
+                        <template x-for="(row, rIdx) in rows" :key="row.row_key || row.id">
                             <tr :data-row="rIdx"
                                 @if($isPersiapanOrMonev)
                                     draggable="true"
@@ -164,22 +170,22 @@
                                 class="transition-colors"
                                 :class="row.status === 'invalid' ? 'bg-rose-50/70 border-l-4 border-l-rose-500' : (dragOverIdx === rIdx ? 'bg-indigo-50/80 ring-2 ring-inset ring-indigo-300' : (row.dirty ? 'bg-amber-50/20' : 'hover:bg-slate-50/60'))">
                                 @if($isPersiapanOrMonev)
-                                    <td class="py-2 px-2 text-center border-r border-slate-200/70 bg-slate-50/60 cursor-grab active:cursor-grabbing text-slate-400 hover:text-slate-700 select-none" title="Seret untuk mengubah urutan">
+                                    <td :rowspan="row.group_span || 1" x-show="row.is_first_of_group !== false" class="py-2 px-2 text-center border-r border-slate-200/70 bg-slate-50/60 cursor-grab active:cursor-grabbing text-slate-400 hover:text-slate-700 select-none align-middle" title="Seret untuk mengubah urutan">
                                         <span class="font-mono text-sm leading-none">⋮⋮</span>
                                     </td>
                                 @endif
                                 {{-- No --}}
-                                <td class="py-2 px-3 text-center text-slate-400 font-mono text-[11px] border-r border-slate-200/70 bg-slate-50/60"
-                                    x-text="rIdx + 1"></td>
+                                <td :rowspan="row.group_span || 1" x-show="row.is_first_of_group !== false" class="py-2 px-3 text-center text-slate-400 font-mono text-[11px] border-r border-slate-200/70 bg-slate-50/60 align-middle"
+                                    x-text="row.group_no || (rIdx + 1)"></td>
 
-                                {{-- Petugas (Locked) --}}
-                                <td class="py-2 px-3.5 border-r border-slate-200/70 bg-slate-50/60 select-none">
+                                {{-- Petugas (Locked + Rowspan) --}}
+                                <td :rowspan="row.group_span || 1" x-show="row.is_first_of_group !== false" class="py-2 px-3.5 border-r border-slate-200/70 bg-slate-50/60 select-none align-middle">
                                     <div class="font-semibold text-slate-800 leading-tight" x-text="row.user_name"></div>
                                     <div class="text-[10px] text-slate-400 mt-0.5" x-text="row.user_role"></div>
                                 </td>
 
-                                {{-- Target (Editable) --}}
-                                <td class="p-0 border-r border-slate-200/70 relative"
+                                {{-- Target (Editable + Rowspan) --}}
+                                <td :rowspan="row.group_span || 1" x-show="row.is_first_of_group !== false" class="p-0 border-r border-slate-200/70 relative align-middle"
                                     :class="cellClass(rIdx, 0)">
                                     <input type="text" inputmode="numeric"
                                            x-model="row.target_volume"
@@ -193,8 +199,8 @@
                                            class="w-full h-11 px-2.5 bg-transparent text-slate-800 font-medium text-right focus:outline-none focus:bg-indigo-50/50 focus:ring-2 focus:ring-inset focus:ring-indigo-400 transition">
                                 </td>
 
-                                {{-- Satuan (Editable) --}}
-                                <td class="p-0 border-r border-slate-200/70 relative"
+                                {{-- Satuan (Editable + Rowspan) --}}
+                                <td :rowspan="row.group_span || 1" x-show="row.is_first_of_group !== false" class="p-0 border-r border-slate-200/70 relative align-middle"
                                     :class="cellClass(rIdx, 1)">
                                     <input type="text" maxlength="50"
                                            x-model="row.satuan_volume"
@@ -252,6 +258,37 @@
                                     </td>
                                 @endif
 
+                                {{-- Translok PPL (Editable + Rowspan) --}}
+                                <td :rowspan="row.group_span || 1" x-show="row.is_first_of_group !== false" class="p-0 border-r border-slate-200/70 relative align-middle"
+                                    :class="cellClass(rIdx, 3)">
+                                    <input type="text" inputmode="numeric"
+                                           x-model="row.translok_ppl"
+                                           :data-cell="`3-${rIdx}`"
+                                           @mousedown="startSelect($event, rIdx, 3)"
+                                           @mouseenter="dragSelect(rIdx, 3)"
+                                           @focus="focusCellState(rIdx, 3)"
+                                           @input="row.translok_ppl = String(row.translok_ppl).replace(/[^\d]/g, ''); markDirty(row)"
+                                           @paste="handlePaste($event, rIdx, 3)"
+                                           @keydown="handleKeydown($event, rIdx, 3)"
+                                           class="w-full h-11 px-2.5 bg-transparent text-slate-800 font-semibold text-right focus:outline-none focus:bg-emerald-50/50 focus:ring-2 focus:ring-inset focus:ring-emerald-400 transition">
+                                </td>
+
+                                {{-- Translok PML (Editable + Rowspan) --}}
+                                <td :rowspan="row.group_span || 1" x-show="row.is_first_of_group !== false" class="p-0 border-r border-slate-200/70 relative align-middle"
+                                    :class="cellClass(rIdx, 4)"
+                                    :title="row.pengawas_name ? ('PML: ' + row.pengawas_name) : 'Belum ada PML'">
+                                    <input type="text" inputmode="numeric"
+                                           x-model="row.translok_pml"
+                                           :data-cell="`4-${rIdx}`"
+                                           @mousedown="startSelect($event, rIdx, 4)"
+                                           @mouseenter="dragSelect(rIdx, 4)"
+                                           @focus="focusCellState(rIdx, 4)"
+                                           @input="row.translok_pml = String(row.translok_pml).replace(/[^\d]/g, ''); markDirty(row)"
+                                           @paste="handlePaste($event, rIdx, 4)"
+                                           @keydown="handleKeydown($event, rIdx, 4)"
+                                           class="w-full h-11 px-2.5 bg-transparent text-slate-800 font-semibold text-right focus:outline-none focus:bg-sky-50/50 focus:ring-2 focus:ring-inset focus:ring-sky-400 transition">
+                                </td>
+
                                 {{-- Status --}}
                                 <td class="py-2 px-3">
                                     <template x-if="row.status === 'valid'">
@@ -301,7 +338,7 @@
             </div>
 
             <div class="max-h-80 overflow-y-auto divide-y divide-slate-100">
-                <template x-for="item in errorList" :key="item.id">
+                <template x-for="item in errorList" :key="item.row_key || item.id">
                     <button type="button" @click="jumpToError(item)"
                             class="w-full text-left px-5 py-3 hover:bg-rose-50/50 transition flex items-start justify-between gap-3 cursor-pointer group">
                         <div class="space-y-0.5">
@@ -335,8 +372,8 @@ function editMassalSpreadsheet() {
     const initialRows = @json($rows);
     const isPersiapanOrMonev = @json($isPersiapanOrMonev);
     const cols = isPersiapanOrMonev
-        ? ['target_volume', 'satuan_volume', 'catatan']
-        : ['target_volume', 'satuan_volume', 'id_wilayah'];
+        ? ['target_volume', 'satuan_volume', 'catatan', 'translok_ppl', 'translok_pml']
+        : ['target_volume', 'satuan_volume', 'id_wilayah', 'translok_ppl', 'translok_pml'];
 
     return {
         rows: [],
@@ -510,9 +547,9 @@ function editMassalSpreadsheet() {
             if (rIdx < 0 || rIdx >= this.rows.length || cIdx < 0 || cIdx >= cols.length) return;
             const row = this.rows[rIdx];
             const key = cols[cIdx];
-            if (key === 'target_volume') {
+            if (key === 'target_volume' || key === 'translok_ppl' || key === 'translok_pml') {
                 const num = parseInt(String(rawVal).replace(/[^\d]/g, ''), 10);
-                row.target_volume = Number.isNaN(num) ? 0 : num;
+                row[key] = Number.isNaN(num) ? 0 : num;
             } else {
                 row[key] = String(rawVal).trim();
             }
@@ -638,11 +675,15 @@ function editMassalSpreadsheet() {
                     },
                     body: JSON.stringify({
                         rows: this.rows.map(r => ({
+                            row_key: r.row_key,
                             id: r.id,
+                            is_first_of_group: r.is_first_of_group !== false,
                             target_volume: r.target_volume,
                             satuan_volume: r.satuan_volume,
                             id_wilayah: r.id_wilayah,
                             catatan: r.catatan,
+                            translok_ppl: r.translok_ppl,
+                            translok_pml: r.translok_pml,
                         })),
                     }),
                 });
@@ -653,10 +694,10 @@ function editMassalSpreadsheet() {
                     return false;
                 }
 
-                const byId = new Map((data.results || []).map(item => [Number(item.id), item]));
+                const byKey = new Map((data.results || []).map(item => [String(item.row_key || item.id), item]));
                 let allValid = true;
                 for (const r of this.rows) {
-                    const check = byId.get(Number(r.id));
+                    const check = byKey.get(String(r.row_key || r.id));
                     if (!check) continue;
                     r.wilayah_display = check.wilayah_display || '';
                     if (check.code_normalized !== undefined && check.valid) {
@@ -710,11 +751,15 @@ function editMassalSpreadsheet() {
                     },
                     body: JSON.stringify({
                         rows: this.rows.map(r => ({
+                            row_key: r.row_key,
                             id: r.id,
+                            is_first_of_group: r.is_first_of_group !== false,
                             target_volume: r.target_volume,
                             satuan_volume: r.satuan_volume,
                             id_wilayah: r.id_wilayah,
                             catatan: r.catatan,
+                            translok_ppl: r.translok_ppl,
+                            translok_pml: r.translok_pml,
                         })),
                     }),
                 });

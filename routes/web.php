@@ -224,6 +224,8 @@ Route::middleware('auth')->group(function () {
     Route::middleware('role:admin,katim,keuangan,pimpinan')->group(function () {
         Route::get('/matriks-alokasi', [MatriksAlokasiController::class, 'index'])->name('matriks.alokasi.index');
         Route::get('/rekap-kegiatan', [RekapKegiatanController::class, 'index'])->name('rekap-kegiatan.index');
+        Route::get('/rekap-kegiatan/data', [RekapKegiatanController::class, 'data'])->name('rekap-kegiatan.data');
+        Route::get('/rekap-kegiatan/detail', [RekapKegiatanController::class, 'detail'])->name('rekap-kegiatan.detail');
     });
 
     Route::middleware('role:admin,katim,keuangan')->group(function () {

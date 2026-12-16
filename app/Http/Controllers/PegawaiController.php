@@ -22,7 +22,7 @@ class PegawaiController extends Controller
 
     public function index(Request $request): View
     {
-        $query = User::with(['timKerja', 'kecamatan', 'penugasans' => function ($q) {
+        $query = User::with(['timKerja', 'timKerjas', 'kecamatan', 'penugasans' => function ($q) {
             $q->where('status', '!=', 'Selesai');
         }])->where('tipe', 'organik');
 
@@ -31,7 +31,11 @@ class PegawaiController extends Controller
         }
 
         if ($request->filled('tim_kerja_id')) {
-            $query->where('tim_kerja_id', $request->tim_kerja_id);
+            $timId = (int) $request->tim_kerja_id;
+            $query->where(function ($q) use ($timId) {
+                $q->where('tim_kerja_id', $timId)
+                    ->orWhereHas('timKerjas', fn ($tq) => $tq->where('tim_kerjas.id', $timId));
+            });
         }
 
         if ($request->filled('search')) {
@@ -75,14 +79,22 @@ class PegawaiController extends Controller
             'alamat' => ['nullable', 'string'],
             'kapasitas_maks' => ['nullable', 'integer', 'min:1', 'max:1000'],
             'tim_kerja_id' => ['nullable', 'exists:tim_kerjas,id'],
+            'tim_kerja_ids' => ['nullable', 'array'],
+            'tim_kerja_ids.*' => ['exists:tim_kerjas,id'],
             'kecamatan_id' => ['nullable', 'exists:kecamatans,id'],
         ]);
+
+        $timKerjaIds = $data['tim_kerja_ids'] ?? (!empty($data['tim_kerja_id']) ? [$data['tim_kerja_id']] : []);
+        unset($data['tim_kerja_ids']);
+        $data['tim_kerja_id'] = !empty($timKerjaIds) ? (int) reset($timKerjaIds) : ($data['tim_kerja_id'] ?? null);
 
         $data['tipe'] = 'organik';
         $data['password'] = Hash::make($data['password']);
         $data['kapasitas_maks'] = $data['kapasitas_maks'] ?? 100;
 
-        User::create($data);
+        $created = User::create($data);
+        $created->syncTimKerjas($timKerjaIds);
+        TimKerja::syncKetuaFromUsers();
 
         return redirect()->route('pegawai.index')->with('success', 'Data pegawai berhasil ditambahkan.');
     }
@@ -103,8 +115,14 @@ class PegawaiController extends Controller
             'alamat' => ['nullable', 'string'],
             'kapasitas_maks' => ['nullable', 'integer', 'min:1', 'max:1000'],
             'tim_kerja_id' => ['nullable', 'exists:tim_kerjas,id'],
+            'tim_kerja_ids' => ['nullable', 'array'],
+            'tim_kerja_ids.*' => ['exists:tim_kerjas,id'],
             'kecamatan_id' => ['nullable', 'exists:kecamatans,id'],
         ]);
+
+        $timKerjaIds = $data['tim_kerja_ids'] ?? (!empty($data['tim_kerja_id']) ? [$data['tim_kerja_id']] : []);
+        unset($data['tim_kerja_ids']);
+        $data['tim_kerja_id'] = !empty($timKerjaIds) ? (int) reset($timKerjaIds) : ($data['tim_kerja_id'] ?? null);
 
         if (!empty($data['password'])) {
             $data['password'] = Hash::make($data['password']);
@@ -113,6 +131,8 @@ class PegawaiController extends Controller
         }
 
         $pegawai->update($data);
+        $pegawai->syncTimKerjas($timKerjaIds);
+        TimKerja::syncKetuaFromUsers();
 
         return redirect()->route('pegawai.index')->with('success', 'Data pegawai berhasil diperbarui.');
     }
@@ -124,6 +144,7 @@ class PegawaiController extends Controller
         }
 
         $pegawai->delete();
+        TimKerja::syncKetuaFromUsers();
 
         return redirect()->route('pegawai.index')->with('success', 'Data pegawai berhasil dihapus.');
     }

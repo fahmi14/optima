@@ -368,9 +368,9 @@
 
                 <div class="md:col-span-4">
                     <label for="tim_kerja_id" class="block text-xs font-semibold text-slate-700 mb-2">
-                        Tim Kerja <span class="text-slate-400 font-normal">(Opsional)</span>
+                        Tim Kerja <span class="text-slate-400 font-normal">({{ $canChooseTimKerja ? 'Pilih Tim' : 'Otomatis' }})</span>
                     </label>
-                    @if($isKatim)
+                    @if(!$canChooseTimKerja)
                         <input type="hidden" name="tim_kerja_id" :value="timKerjaId">
                         <div class="w-full flex items-center justify-between gap-2 px-4 py-3 text-xs font-semibold text-slate-700 bg-slate-100/90 border border-slate-200 rounded-2xl cursor-not-allowed">
                             <span class="truncate">
@@ -382,10 +382,12 @@
                             </span>
                         </div>
                     @else
-                        <select id="tim_kerja_id" name="tim_kerja_id" x-model="timKerjaId"
+                        <select id="tim_kerja_id" name="tim_kerja_id" x-model="timKerjaId" {{ $isAdminUser ? '' : 'required' }}
                             class="w-full px-4 py-3 text-xs text-slate-800 bg-slate-50/80 border border-slate-200 rounded-2xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-200 focus:border-sky-300 transition">
-                            <option value="">-- Semua / Lintas Tim --</option>
-                            @foreach($timKerjas as $tim)
+                            @if($isAdminUser)
+                                <option value="">-- Semua / Lintas Tim --</option>
+                            @endif
+                            @foreach($selectableTimKerjas as $tim)
                                 <option value="{{ $tim->id }}">{{ $tim->nama }}</option>
                             @endforeach
                         </select>

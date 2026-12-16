@@ -9,10 +9,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Laravel\Sanctum\HasApiTokens;
 
 class User extends Authenticatable
 {
-    use HasFactory, Notifiable;
+    use HasApiTokens, HasFactory, Notifiable;
 
     protected $fillable = [
         'name',
@@ -70,6 +71,31 @@ class User extends Authenticatable
     public function timKerja(): BelongsTo
     {
         return $this->belongsTo(TimKerja::class, 'tim_kerja_id');
+    }
+
+    public function timKerjas(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
+    {
+        return $this->belongsToMany(TimKerja::class, 'tim_kerja_user')->withTimestamps();
+    }
+
+    /**
+     * Simpan daftar tim kerja (mendukung > 1 tim) dan jaga kolom tim_kerja_id sebagai tim utama.
+     *
+     * @param  array<int|string>  $timKerjaIds
+     */
+    public function syncTimKerjas(array $timKerjaIds): void
+    {
+        $ids = array_values(array_unique(array_filter(
+            array_map('intval', $timKerjaIds),
+            fn (int $id) => $id > 0
+        )));
+
+        $this->timKerjas()->sync($ids);
+
+        $primaryId = $ids[0] ?? null;
+        if ($this->tim_kerja_id !== $primaryId) {
+            $this->forceFill(['tim_kerja_id' => $primaryId])->saveQuietly();
+        }
     }
 
     public function kecamatan(): BelongsTo
@@ -190,6 +216,12 @@ class User extends Authenticatable
         $ids = [];
         if ($this->tim_kerja_id) {
             $ids[] = (int) $this->tim_kerja_id;
+        }
+        $pivotIds = $this->relationLoaded('timKerjas')
+            ? $this->timKerjas->pluck('id')->all()
+            : $this->timKerjas()->pluck('tim_kerjas.id')->all();
+        foreach ($pivotIds as $pid) {
+            $ids[] = (int) $pid;
         }
 
         $normalize = static function (?string $name): string {
