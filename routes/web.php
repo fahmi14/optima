@@ -18,6 +18,8 @@ use App\Http\Controllers\MatriksAlokasiController;
 use App\Http\Controllers\MitraController;
 use App\Http\Controllers\NoSuratController;
 use App\Http\Controllers\PegawaiController;
+use App\Http\Controllers\MatriksJarakWaktuController;
+use App\Http\Controllers\MisiLapanganController;
 use App\Http\Controllers\PengaturanController;
 use App\Http\Controllers\PenugasanController;
 use App\Http\Controllers\PenugasanWizardController;
@@ -81,6 +83,19 @@ Route::middleware('auth')->group(function () {
     Route::put('/perjadin/{perjadin}', [PerjadinController::class, 'update'])->name('perjadin.update');
     Route::delete('/perjadin/{perjadin}', [PerjadinController::class, 'destroy'])->name('perjadin.destroy');
     Route::get('/perjadin/{perjadin}/pdf', [PerjadinController::class, 'downloadPdf'])->name('perjadin.pdf');
+
+    // Misi Lapangan (Terbuka untuk semua user login; Approval oleh Ketua Tim anggaran / Admin)
+    Route::get('/misi-lapangan', [MisiLapanganController::class, 'index'])->name('misi-lapangan.index');
+    Route::get('/misi-lapangan/form-options', [MisiLapanganController::class, 'formOptions'])->name('misi-lapangan.form-options');
+    Route::post('/misi-lapangan/calculate', [MisiLapanganController::class, 'calculate'])->name('misi-lapangan.calculate');
+    Route::post('/misi-lapangan', [MisiLapanganController::class, 'store'])->name('misi-lapangan.store');
+    Route::post('/misi-lapangan/{misi}/approve', [MisiLapanganController::class, 'approve'])->name('misi-lapangan.approve');
+    Route::post('/misi-lapangan/{misi}/reject', [MisiLapanganController::class, 'reject'])->name('misi-lapangan.reject');
+
+    // Master Matriks Jarak & Waktu (View semua user, Edit admin)
+    Route::get('/master/matriks-jarak', [MatriksJarakWaktuController::class, 'index'])->name('master.matriks-jarak.index');
+    Route::get('/master/matriks-jarak/data', [MatriksJarakWaktuController::class, 'data'])->name('master.matriks-jarak.data');
+    Route::put('/master/matriks-jarak/{matriksJarak}', [MatriksJarakWaktuController::class, 'update'])->middleware('role:admin')->name('master.matriks-jarak.update');
 
     // Autocomplete API Wilayah Tugas (Kecamatan, Desa, SLS, Sub-SLS, NKS)
     Route::get('/api/wilayah/search', [MasterWilayahController::class, 'search'])->name('api.wilayah.search');

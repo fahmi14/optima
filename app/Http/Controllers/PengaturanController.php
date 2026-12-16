@@ -26,6 +26,8 @@ class PengaturanController extends Controller
             'sbml_mitra_pengawasan' => ['required', 'numeric', 'min:0'],
             'sbml_mitra_pengolahan' => ['required', 'numeric', 'min:0'],
             'jam_kerja_per_hari' => ['required', 'numeric', 'min:1', 'max:24'],
+            'tarif_transport_misi_lapangan' => ['required', 'numeric', 'min:0'],
+            'min_jam_misi_lapangan' => ['required', 'numeric', 'min:1', 'max:24'],
         ]);
 
         $labels = [
@@ -36,6 +38,8 @@ class PengaturanController extends Controller
             'sbml_mitra_pengawasan' => 'SBML Mitra - Pengawasan (Rp)',
             'sbml_mitra_pengolahan' => 'SBML Mitra - Pengolahan (Rp)',
             'jam_kerja_per_hari' => 'Standar Jam Kerja per Hari',
+            'tarif_transport_misi_lapangan' => 'Tarif Transport Misi Lapangan (Rp)',
+            'min_jam_misi_lapangan' => 'Minimal Jam Kerja Misi Lapangan (Jam)',
         ];
 
         foreach ($data as $key => $val) {

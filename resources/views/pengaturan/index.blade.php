@@ -1,12 +1,12 @@
 @extends('layouts.app')
 
-@section('title', 'Pengaturan Standar & SBML')
+@section('title', 'Satuan Pekerjaan')
 
 @section('content')
 <div class="max-w-2xl mx-auto space-y-5">
     <div>
-        <h1 class="text-lg font-bold text-slate-800">Pengaturan Standar Biaya (SBML) &amp; Jam Kerja</h1>
-        <p class="text-xs text-slate-500">Konfigurasi batas maksimal honor mitra per bulan (SBML) dan standar jam kerja per hari untuk menghitung kuota bulanan petugas.</p>
+        <h1 class="text-lg font-bold text-slate-800">Satuan Pekerjaan (Administrasi, SBML &amp; Jam Kerja)</h1>
+        <p class="text-xs text-slate-500">Konfigurasi batas maksimal honor (SBML), standar jam kerja, dan tarif transport Misi Lapangan.</p>
     </div>
 
     @if(session('success'))
@@ -77,6 +77,43 @@
                             </div>
                         </div>
                     @endforeach
+                </div>
+            </div>
+
+            <div class="p-4 rounded-2xl bg-amber-50/50 border border-amber-200/80 space-y-3">
+                <div class="flex items-center gap-2 pb-2 border-b border-amber-200/60">
+                    <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+                    <h2 class="text-xs font-bold text-amber-900 uppercase tracking-wider">Pengaturan Administrasi &amp; Misi Lapangan</h2>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Tarif Transport Misi Lapangan (Rp)</label>
+                        <div class="relative">
+                            <span class="absolute left-3.5 top-2 text-slate-400 font-bold">Rp</span>
+                            <input
+                                type="number"
+                                step="1000"
+                                min="0"
+                                name="tarif_transport_misi_lapangan"
+                                value="{{ old('tarif_transport_misi_lapangan', \App\Models\Pengaturan::get('tarif_transport_misi_lapangan', 170000)) }}"
+                                required
+                                class="w-full border border-slate-200 rounded-xl pl-10 pr-3 py-2 text-xs font-semibold text-slate-800 bg-white focus:outline-none focus:ring-1 focus:ring-amber-400"
+                            >
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Minimal Jam Kerja Misi Lapangan (Jam)</label>
+                        <input
+                            type="number"
+                            step="0.5"
+                            min="1"
+                            max="24"
+                            name="min_jam_misi_lapangan"
+                            value="{{ old('min_jam_misi_lapangan', \App\Models\Pengaturan::get('min_jam_misi_lapangan', 5)) }}"
+                            required
+                            class="w-full border border-slate-200 rounded-xl px-3.5 py-2 text-xs font-semibold text-slate-800 bg-white focus:outline-none focus:ring-1 focus:ring-amber-400"
+                        >
+                    </div>
                 </div>
             </div>
 

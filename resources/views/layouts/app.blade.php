@@ -243,14 +243,86 @@
             box-sizing: border-box !important;
         }
         .flatpickr-months {
-            padding-bottom: 0.5rem !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: space-between !important;
+            gap: 0.35rem !important;
+            padding-bottom: 0.6rem !important;
             border-bottom: 1px solid #f1f5f9;
             margin-bottom: 0.5rem;
         }
+        .flatpickr-months .flatpickr-month {
+            height: auto !important;
+            min-height: 34px !important;
+            overflow: visible !important;
+            flex: 1 1 auto !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+        }
+        .flatpickr-months .flatpickr-prev-month,
+        .flatpickr-months .flatpickr-next-month {
+            position: static !important;
+            height: 30px !important;
+            width: 30px !important;
+            padding: 0 !important;
+            display: inline-flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            border-radius: 0.65rem !important;
+            flex-shrink: 0 !important;
+            transition: background-color 0.15s ease;
+        }
+        .flatpickr-months .flatpickr-prev-month:hover,
+        .flatpickr-months .flatpickr-next-month:hover {
+            background: #f1f5f9 !important;
+        }
         .flatpickr-current-month {
+            position: static !important;
+            left: auto !important;
+            width: auto !important;
+            height: auto !important;
+            padding: 0 !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            gap: 0.4rem !important;
             font-size: 0.85rem !important;
             font-weight: 700 !important;
             color: #1e293b !important;
+        }
+        .flatpickr-current-month .flatpickr-monthDropdown-months {
+            height: 30px !important;
+            min-height: 30px !important;
+            width: auto !important;
+            margin: 0 !important;
+            padding: 0.15rem 1.75rem 0.15rem 0.65rem !important;
+            font-size: 0.78rem !important;
+            font-weight: 700 !important;
+            line-height: 1.2 !important;
+            border-radius: 0.65rem !important;
+            border: 1px solid #e2e8f0 !important;
+            background-color: #f8fafc !important;
+            color: #1e293b !important;
+            box-sizing: border-box !important;
+        }
+        .flatpickr-current-month .numInputWrapper {
+            width: 4.35rem !important;
+            height: 30px !important;
+            display: inline-flex !important;
+            align-items: center !important;
+        }
+        .flatpickr-current-month input.cur-year {
+            height: 30px !important;
+            padding: 0.15rem 0.45rem !important;
+            font-size: 0.78rem !important;
+            font-weight: 700 !important;
+            line-height: 1.2 !important;
+            border-radius: 0.65rem !important;
+            border: 1px solid #e2e8f0 !important;
+            background-color: #f8fafc !important;
+            color: #1e293b !important;
+            box-sizing: border-box !important;
         }
         .flatpickr-weekdays {
             margin-bottom: 0.25rem;
@@ -427,14 +499,9 @@
                         <span>Kalender Pekerjaan</span>
                     </a>
 
-                    <a href="{{ route('planning.index') }}" class="flex items-center gap-3 px-3.5 py-2.5 text-xs font-semibold rounded-xl transition-all {{ request()->routeIs('planning.*') ? 'bg-slate-800 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
-                        <i data-lucide="calendar-check" class="w-4 h-4 {{ request()->routeIs('planning.*') ? 'text-white' : 'text-slate-400' }}"></i>
-                        <span>Planning &amp; KIPAPP</span>
-                    </a>
-
-                    <a href="{{ route('perjadin.index') }}" class="flex items-center gap-3 px-3.5 py-2.5 text-xs font-semibold rounded-xl transition-all {{ request()->routeIs('perjadin.*') ? 'bg-slate-800 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
-                        <i data-lucide="map-pin" class="w-4 h-4 {{ request()->routeIs('perjadin.*') ? 'text-white' : 'text-slate-400' }}"></i>
-                        <span>Laporan Perjadin</span>
+                    <a href="{{ route('misi-lapangan.index') }}" class="flex items-center gap-3 px-3.5 py-2.5 text-xs font-semibold rounded-xl transition-all {{ request()->routeIs('misi-lapangan.*') ? 'bg-slate-800 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
+                        <i data-lucide="compass" class="w-4 h-4 {{ request()->routeIs('misi-lapangan.*') ? 'text-white' : 'text-slate-400' }}"></i>
+                        <span>Misi Lapangan</span>
                     </a>
                 </div>
             </div>
@@ -552,7 +619,12 @@
                     </a>
                     <a href="{{ route('pengaturan.index') }}" class="flex items-center gap-3 px-3.5 py-2.5 text-xs font-semibold rounded-xl transition-all {{ request()->routeIs('pengaturan.*') ? 'bg-slate-800 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
                         <i data-lucide="settings" class="w-4 h-4 {{ request()->routeIs('pengaturan.*') ? 'text-white' : 'text-slate-400' }}"></i>
-                        <span>SBML &amp; Jam Kerja</span>
+                        <span>Satuan Pekerjaan</span>
+                    </a>
+
+                    <a href="{{ route('master.matriks-jarak.index') }}" class="flex items-center gap-3 px-3.5 py-2.5 text-xs font-semibold rounded-xl transition-all {{ request()->routeIs('master.matriks-jarak.*') ? 'bg-slate-800 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
+                        <i data-lucide="route" class="w-4 h-4 {{ request()->routeIs('master.matriks-jarak.*') ? 'text-white' : 'text-slate-400' }}"></i>
+                        <span>Matriks Jarak &amp; Waktu</span>
                     </a>
                     <a href="{{ route('hari-libur.index') }}" class="flex items-center gap-3 px-3.5 py-2.5 text-xs font-semibold rounded-xl transition-all {{ request()->routeIs('hari-libur.*') ? 'bg-slate-800 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
                         <i data-lucide="calendar-off" class="w-4 h-4 {{ request()->routeIs('hari-libur.*') ? 'text-white' : 'text-slate-400' }}"></i>
