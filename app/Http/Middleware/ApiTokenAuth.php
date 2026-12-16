@@ -12,7 +12,9 @@ class ApiTokenAuth
     public function handle(Request $request, Closure $next): Response
     {
         $header = $request->header('Authorization', '');
-        $token = str_starts_with($header, 'Bearer ') ? substr($header, 7) : $request->query('api_token');
+        $token = str_starts_with($header, 'Bearer ')
+            ? substr($header, 7)
+            : ($request->header('X-API-TOKEN') ?: $request->query('api_token'));
 
         if (!$token) {
             return response()->json(['message' => 'Token autentikasi tidak ditemukan.'], 401);

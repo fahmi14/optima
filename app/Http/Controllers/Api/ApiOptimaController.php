@@ -4,13 +4,16 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\PerjadinController;
+use App\Models\AlokasiTransport;
 use App\Models\Desa;
 use App\Models\Kecamatan;
 use App\Models\LaporanPerjadin;
 use App\Models\LaporanPerjadinFoto;
 use App\Models\LaporanPerjadinItem;
+use App\Models\MisiLapangan;
 use App\Models\Penugasan;
 use App\Models\RencanaHarian;
+use App\Services\MisiLapanganService;
 use App\Services\WorkloadService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -20,7 +23,8 @@ use Illuminate\Support\Str;
 class ApiOptimaController extends Controller
 {
     public function __construct(
-        private readonly WorkloadService $workloadService
+        private readonly WorkloadService $workloadService,
+        private readonly MisiLapanganService $misiService
     ) {}
 
     /**
@@ -115,6 +119,20 @@ class ApiOptimaController extends Controller
                 'capaian' => $rh->capaian ?? '',
             ])->values();
 
+        $misiLapangans = MisiLapangan::with([
+            'items.penugasan.subKegiatan.periodeKegiatan.masterKegiatan',
+            'pokItem:id,uraian_rincian',
+            'approverTimKerja:id,nama,ketua_tim',
+        ])
+            ->where('user_id', $user->id)
+            ->orderByDesc('tanggal_misi')
+            ->orderByDesc('id')
+            ->get()
+            ->map(fn (MisiLapangan $m) => $this->formatMisiForApi($m))
+            ->values();
+
+        $misiTasks = $this->misiService->buildTaskFormOptions($user->id, null);
+
         return response()->json([
             'workload' => $workload,
             'tasks' => $penugasans,
@@ -122,7 +140,131 @@ class ApiOptimaController extends Controller
             'desas' => $desas,
             'recorded_perjadin' => $recordedPerjadin,
             'recorded_planning' => $recordedPlanning,
+            'misi_lapangans' => $misiLapangans,
+            'misi_tasks' => $misiTasks,
         ]);
+    }
+
+    public function calculateMisiLapangan(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'tanggal_misi' => ['nullable', 'date'],
+            'items' => ['required', 'array', 'min:1'],
+            'items.*.penugasan_id' => ['required', 'integer', 'exists:penugasans,id'],
+            'items.*.desa_iddesa' => ['required', 'string', 'max:15'],
+            'items.*.jumlah_satuan' => ['required', 'integer', 'min:1'],
+        ]);
+
+        $tgl = !empty($data['tanggal_misi']) ? \Carbon\Carbon::parse($data['tanggal_misi'])->format('Y-m-d') : null;
+        $calc = $this->misiService->computeMissionChain($data['items'], $request->user()->id, $tgl);
+
+        return response()->json($calc, $calc['ok'] ? 200 : 422);
+    }
+
+    public function storeMisiLapangan(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'tanggal_misi' => ['required', 'date'],
+            'sumber_anggaran_key' => ['required', 'string'],
+            'items' => ['required', 'array', 'min:1'],
+            'items.*.penugasan_id' => ['required', 'integer', 'exists:penugasans,id'],
+            'items.*.desa_iddesa' => ['required', 'string', 'max:15'],
+            'items.*.jumlah_satuan' => ['required', 'integer', 'min:1'],
+        ]);
+
+        $user = $request->user();
+        $tanggal = \Carbon\Carbon::parse($data['tanggal_misi'])->format('Y-m-d');
+        $conflict = AlokasiTransport::where('user_id', $user->id)
+            ->whereDate('tgl_tugas', $tanggal)
+            ->where('status_spj', '!=', 'Ditolak')
+            ->exists();
+        if ($conflict) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'Anda sudah memiliki alokasi transport pada tanggal ' . \Carbon\Carbon::parse($tanggal)->format('d/m/Y') . '.',
+            ], 422);
+        }
+
+        $res = $this->misiService->saveMission($user->id, $tanggal, $data['sumber_anggaran_key'], $data['items']);
+        if (!$res['ok']) {
+            return response()->json(['ok' => false, 'message' => $res['message']], $res['status'] ?? 422);
+        }
+
+        return response()->json([
+            'ok' => true,
+            'message' => 'Misi Lapangan berhasil diajukan.',
+            'misi' => $this->formatMisiForApi($res['misi']),
+        ]);
+    }
+
+    public function updateMisiLapangan(Request $request, MisiLapangan $misi): JsonResponse
+    {
+        $user = $request->user();
+        abort_unless((int) $misi->user_id === (int) $user->id, 403);
+
+        $data = $request->validate([
+            'tanggal_misi' => ['required', 'date'],
+            'sumber_anggaran_key' => ['required', 'string'],
+            'items' => ['required', 'array', 'min:1'],
+            'items.*.penugasan_id' => ['required', 'integer', 'exists:penugasans,id'],
+            'items.*.desa_iddesa' => ['required', 'string', 'max:15'],
+            'items.*.jumlah_satuan' => ['required', 'integer', 'min:1'],
+        ]);
+
+        $res = $this->misiService->saveMission($user->id, $data['tanggal_misi'], $data['sumber_anggaran_key'], $data['items'], $misi);
+        if (!$res['ok']) {
+            return response()->json(['ok' => false, 'message' => $res['message']], $res['status'] ?? 422);
+        }
+
+        return response()->json([
+            'ok' => true,
+            'message' => 'Misi Lapangan berhasil diperbarui.',
+            'misi' => $this->formatMisiForApi($res['misi']),
+        ]);
+    }
+
+    public function destroyMisiLapangan(Request $request, MisiLapangan $misi): JsonResponse
+    {
+        $user = $request->user();
+        abort_unless((int) $misi->user_id === (int) $user->id, 403);
+
+        if ($misi->status === 'Disetujui') {
+            return response()->json(['ok' => false, 'message' => 'Misi Lapangan yang sudah disetujui tidak dapat dihapus.'], 422);
+        }
+
+        $misi->delete();
+
+        return response()->json(['ok' => true, 'message' => 'Misi Lapangan berhasil dihapus.']);
+    }
+
+    private function formatMisiForApi(MisiLapangan $m): array
+    {
+        return [
+            'id' => $m->id,
+            'tanggal_misi' => $m->tanggal_misi?->format('Y-m-d') ?? '',
+            'sumber_anggaran_key' => ($m->sumber_anggaran_sub_kegiatan_id && $m->sumber_anggaran_pok_item_id)
+                ? "{$m->sumber_anggaran_sub_kegiatan_id}:{$m->sumber_anggaran_pok_item_id}"
+                : '',
+            'sumber_anggaran_label' => $m->pokItem?->uraian_rincian ?? '-',
+            'approver_nama' => $m->approverTimKerja?->ketua_tim ?: ($m->approverTimKerja?->nama ?? '-'),
+            'total_jarak_km' => (float) $m->total_jarak_km,
+            'total_waktu_perjalanan_jam' => (float) $m->total_waktu_perjalanan_jam,
+            'total_waktu_pekerjaan_jam' => (float) $m->total_waktu_pekerjaan_jam,
+            'total_waktu_jam' => (float) $m->total_waktu_jam,
+            'nominal_transport' => (float) $m->nominal_transport,
+            'status' => $m->status,
+            'items' => $m->items->map(fn ($it) => [
+                'penugasan_id' => $it->penugasan_id,
+                'sub_kegiatan_id' => $it->sub_kegiatan_id,
+                'kegiatan_nama' => ($it->penugasan?->subKegiatan?->periodeKegiatan?->masterKegiatan?->nama_lengkap ?: $it->penugasan?->subKegiatan?->periodeKegiatan?->masterKegiatan?->nama ?? '-') . ' — ' . ($it->penugasan?->subKegiatan?->nama ?? '-'),
+                'desa_iddesa' => $it->desa_iddesa,
+                'desa_nama' => $it->desa_nama,
+                'kecamatan_nama' => $it->kecamatan_nama,
+                'jumlah_satuan' => (int) $it->jumlah_satuan,
+                'estimasi_jam_per_satuan' => (float) $it->estimasi_jam_per_satuan,
+                'total_jam_kerja' => (float) $it->total_jam_kerja,
+            ])->values(),
+        ];
     }
 
     /**
@@ -317,15 +459,32 @@ class ApiOptimaController extends Controller
                     $foto->move($uploadDir, $filename);
 
                     $itemIdx = $meta['item_index'] ?? null;
+                    $savedPath = 'uploads/bukti/' . $filename;
                     LaporanPerjadinFoto::create([
                         'laporan_perjadin_id' => $perjadin->id,
                         'laporan_perjadin_item_id' => ($itemIdx !== null && isset($itemModels[$itemIdx])) ? $itemModels[$itemIdx]->id : null,
-                        'file_path' => 'uploads/bukti/' . $filename,
+                        'file_path' => $savedPath,
                         'lat' => $meta['lat'] ?? null,
                         'lng' => $meta['lng'] ?? null,
                         'taken_at' => $meta['taken_at'] ?? now(),
                         'caption' => $meta['caption'] ?? null,
                     ]);
+
+                    if ($itemIdx !== null && isset($items[$itemIdx]['penugasan_id'])) {
+                        Penugasan::where('id', (int) $items[$itemIdx]['penugasan_id'])
+                            ->where('user_id', $user->id)
+                            ->whereNull('file_bukti')
+                            ->update(['file_bukti' => $savedPath]);
+                    }
+                }
+            }
+
+            foreach ($items as $it) {
+                if (!empty($it['penugasan_id'])) {
+                    Penugasan::where('id', (int) $it['penugasan_id'])
+                        ->where('user_id', $user->id)
+                        ->where('status', 'Belum Mulai')
+                        ->update(['status' => 'Berjalan']);
                 }
             }
 

@@ -358,18 +358,25 @@ class MisiLapanganController extends Controller
             abort_unless($auth->hasRole('katim') && in_array((int) $misi->approver_tim_kerja_id, $managedIds, true), 403);
         }
 
-        if ($misi->status !== 'Menunggu Persetujuan') {
-            return back()->with('error', 'Misi Lapangan ini sudah diproses sebelumnya.');
+        if ($misi->status === 'Ditolak') {
+            return back()->with('error', 'Misi Lapangan ini sudah berstatus Ditolak.');
         }
 
-        $misi->update([
-            'status' => 'Ditolak',
-            'approved_by' => $auth->id,
-            'approved_at' => now(),
-            'catatan_approval' => $request->input('catatan_approval', 'Ditolak oleh Ketua Tim.'),
-        ]);
+        DB::transaction(function () use ($misi, $auth, $request) {
+            if ($misi->alokasi_transport_id) {
+                AlokasiTransport::where('id', $misi->alokasi_transport_id)->delete();
+            }
 
-        return back()->with('success', 'Pengajuan Misi Lapangan telah ditolak.');
+            $misi->update([
+                'status' => 'Ditolak',
+                'approved_by' => $auth->id,
+                'approved_at' => now(),
+                'catatan_approval' => $request->input('catatan_approval', 'Ditolak oleh Ketua Tim.'),
+                'alokasi_transport_id' => null,
+            ]);
+        });
+
+        return back()->with('success', 'Status Misi Lapangan diubah menjadi Ditolak (alokasi transport dibatalkan jika ada).');
     }
 
     public function destroy(MisiLapangan $misi): RedirectResponse

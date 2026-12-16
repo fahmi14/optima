@@ -18,6 +18,10 @@ Route::prefix('v1')->group(function () {
         Route::get('/bootstrap', [ApiOptimaController::class, 'bootstrapData']);
         Route::post('/planning/sync', [ApiOptimaController::class, 'syncPlanning']);
         Route::post('/perjadin/sync', [ApiOptimaController::class, 'syncPerjadin']);
+        Route::post('/misi-lapangan/calculate', [ApiOptimaController::class, 'calculateMisiLapangan']);
+        Route::post('/misi-lapangan', [ApiOptimaController::class, 'storeMisiLapangan']);
+        Route::put('/misi-lapangan/{misi}', [ApiOptimaController::class, 'updateMisiLapangan']);
+        Route::delete('/misi-lapangan/{misi}', [ApiOptimaController::class, 'destroyMisiLapangan']);
     });
 
     // Mobile Sanctum API (lokal)

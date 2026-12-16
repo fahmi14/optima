@@ -399,8 +399,19 @@
                                             <button type="submit" class="misi-ease active:scale-[0.97] px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-bold cursor-pointer">Tolak</button>
                                         </form>
                                     </div>
+                                @elseif($ap->status === 'Disetujui')
+                                    <div class="inline-flex items-center gap-2">
+                                        <span class="px-3 py-1 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Disetujui</span>
+                                        <form method="POST" action="{{ route('misi-lapangan.reject', $ap) }}"
+                                            onsubmit="return optimaConfirm(event, 'Ubah status Misi Lapangan ini menjadi Ditolak? Alokasi transport yang terkait akan dibatalkan.', 'Ubah ke Ditolak', 'danger', 'Ya, Tolak')">
+                                            @csrf
+                                            <button type="submit" class="misi-ease active:scale-[0.97] px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[10px] font-bold cursor-pointer">
+                                                Ubah ke Ditolak
+                                            </button>
+                                        </form>
+                                    </div>
                                 @else
-                                    <span class="px-3 py-1 rounded-full text-[10px] font-bold {{ $ap->status === 'Disetujui' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-rose-50 text-rose-700 border border-rose-200' }}">{{ $ap->status }}</span>
+                                    <span class="px-3 py-1 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">{{ $ap->status }}</span>
                                 @endif
                             </td>
                         </tr>
