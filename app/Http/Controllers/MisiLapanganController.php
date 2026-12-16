@@ -102,16 +102,9 @@ class MisiLapanganController extends Controller
             $periode = $sub->periodeKegiatan;
             $master = $periode?->masterKegiatan;
 
-            $overlapsDate = true;
-            if ($targetDate) {
-                $start = $sub->tgl_mulai_tahapan?->format('Y-m-d') ?? $periode?->tgl_mulai?->format('Y-m-d');
-                $end = $sub->deadline_tahapan?->format('Y-m-d') ?? $p->deadline_tugas?->format('Y-m-d') ?? $periode?->tgl_selesai?->format('Y-m-d');
-                if ($start && $targetDate < $start) {
-                    $overlapsDate = false;
-                }
-                if ($end && $targetDate > $end) {
-                    $overlapsDate = false;
-                }
+            $overlapsDate = $this->penugasanOverlapsDate($p, $targetDate);
+            if (!$overlapsDate) {
+                continue;
             }
 
             $desaInfo = $this->resolveDesasForPenugasan($p, $allDesas, $allKecamatans);
@@ -218,7 +211,7 @@ class MisiLapanganController extends Controller
             ], 422);
         }
 
-        $calc = $this->computeMissionChain($data['items'], $auth->id);
+        $calc = $this->computeMissionChain($data['items'], $auth->id, $tanggal);
         if (!$calc['ok']) {
             return response()->json($calc, 422);
         }
@@ -379,6 +372,25 @@ class MisiLapanganController extends Controller
         return back()->with('success', 'Pengajuan Misi Lapangan telah ditolak.');
     }
 
+    public function destroy(MisiLapangan $misi): RedirectResponse
+    {
+        $auth = auth()->user();
+        abort_unless((int) $misi->user_id === (int) $auth->id || $auth->isAdmin(), 403);
+
+        if ($misi->status === 'Disetujui' && !$auth->isAdmin()) {
+            return back()->with('error', 'Misi Lapangan yang sudah disetujui tidak dapat dihapus.');
+        }
+
+        DB::transaction(function () use ($misi) {
+            if ($misi->alokasi_transport_id) {
+                AlokasiTransport::where('id', $misi->alokasi_transport_id)->delete();
+            }
+            $misi->delete();
+        });
+
+        return back()->with('success', 'Riwayat pengajuan Misi Lapangan berhasil dihapus.');
+    }
+
     private function resolveDesasForPenugasan(Penugasan $p, $allDesas, $allKecamatans): array
     {
         $level = strtolower((string) ($p->subKegiatan?->level_wilayah ?: $p->level_wilayah ?: 'kecamatan'));
@@ -437,7 +449,27 @@ class MisiLapanganController extends Controller
         ];
     }
 
-    private function computeMissionChain(array $items, int $userId): array
+    private function penugasanOverlapsDate(Penugasan $p, ?string $targetDate): bool
+    {
+        if (!$targetDate) {
+            return true;
+        }
+        $sub = $p->subKegiatan;
+        $periode = $sub?->periodeKegiatan;
+        $start = $sub?->tgl_mulai_tahapan?->format('Y-m-d') ?? $periode?->tgl_mulai?->format('Y-m-d');
+        $end = $sub?->deadline_tahapan?->format('Y-m-d') ?? $p->deadline_tugas?->format('Y-m-d') ?? $periode?->tgl_selesai?->format('Y-m-d');
+
+        if ($start && $targetDate < $start) {
+            return false;
+        }
+        if ($end && $targetDate > $end) {
+            return false;
+        }
+
+        return true;
+    }
+
+    private function computeMissionChain(array $items, int $userId, ?string $targetDate = null): array
     {
         $penugasanIds = collect($items)->pluck('penugasan_id')->map(fn ($id) => (int) $id)->unique()->all();
         $penugasanMap = Penugasan::with(['subKegiatan.periodeKegiatan.masterKegiatan'])
@@ -461,6 +493,9 @@ class MisiLapanganController extends Controller
             $p = $penugasanMap->get((int) $item['penugasan_id']);
             if (!$p || !$p->subKegiatan) {
                 return ['ok' => false, 'message' => 'Penugasan tidak ditemukan atau bukan milik Anda.'];
+            }
+            if ($targetDate && !$this->penugasanOverlapsDate($p, $targetDate)) {
+                return ['ok' => false, 'message' => 'Terdapat kegiatan yang di luar rentang tanggal Misi Lapangan.'];
             }
 
             $desaId = trim((string) $item['desa_iddesa']);

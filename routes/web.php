@@ -91,6 +91,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/misi-lapangan', [MisiLapanganController::class, 'store'])->name('misi-lapangan.store');
     Route::post('/misi-lapangan/{misi}/approve', [MisiLapanganController::class, 'approve'])->name('misi-lapangan.approve');
     Route::post('/misi-lapangan/{misi}/reject', [MisiLapanganController::class, 'reject'])->name('misi-lapangan.reject');
+    Route::delete('/misi-lapangan/{misi}', [MisiLapanganController::class, 'destroy'])->name('misi-lapangan.destroy');
 
     // Master Matriks Jarak & Waktu (View semua user, Edit admin)
     Route::get('/master/matriks-jarak', [MatriksJarakWaktuController::class, 'index'])->name('master.matriks-jarak.index');
