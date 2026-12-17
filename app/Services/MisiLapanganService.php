@@ -122,6 +122,15 @@ class MisiLapanganService
                 continue;
             }
 
+            $wilayahList = array_values(array_filter(
+                is_array($p->wilayah_tugas) ? $p->wilayah_tugas : [],
+                fn ($w) => trim((string) $w) !== ''
+            ));
+            $isAllocated = ((int) $p->target_volume > 0) && ($p->kecamatan_id !== null || !empty($wilayahList));
+            if (!$isAllocated) {
+                continue;
+            }
+
             if ($targetDate && !$this->penugasanOverlapsDate($p, $targetDate)) {
                 continue;
             }
