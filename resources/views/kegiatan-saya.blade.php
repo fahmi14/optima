@@ -123,6 +123,10 @@
                                     <span>Misi: {{ $misisOnDate->first()->status }}</span>
                                 </a>
                             @endif
+                            <a href="{{ route('perjadin.edit', ['perjadin' => $lp, 'from' => 'kegiatan-saya']) }}" class="inline-flex items-center gap-1 px-3 py-1.5 text-[11px] font-semibold rounded-lg bg-amber-500 text-white hover:bg-amber-600 transition">
+                                <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                                <span>Edit</span>
+                            </a>
                             <a href="{{ $pdfUrl }}" target="_blank" class="inline-flex items-center gap-1 px-3 py-1.5 text-[11px] font-semibold rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 transition">
                                 <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
                                 <span>Lihat PDF</span>
@@ -142,51 +146,18 @@
                         </div>
                     </div>
 
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div class="flex flex-wrap gap-2">
                         @foreach($lp->items as $item)
-                            <div class="p-3.5 rounded-xl bg-slate-50/70 border border-slate-200/70 space-y-1.5 text-xs">
-                                <div class="flex items-start justify-between gap-2">
-                                    <p class="font-bold text-slate-800">{{ $item->nama_kegiatan ?: ($item->penugasan?->subKegiatan?->nama ?? 'Kegiatan Lapangan') }}</p>
-                                    <span class="px-2 py-0.5 text-[10px] font-semibold rounded-full border {{ strtolower((string)$item->status) === 'selesai' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-700 border-amber-200' }}">
-                                        {{ $item->status ?: 'Berjalan' }}
-                                    </span>
-                                </div>
-                                <p class="text-[11px] text-slate-500">
-                                    Lokasi: <strong class="text-slate-700">{{ $item->desa_tujuan ? 'Desa ' . $item->desa_tujuan . ', ' : '' }}{{ $item->kecamatan_tujuan ? 'Kec. ' . $item->kecamatan_tujuan : '-' }}</strong>
-                                </p>
-                                @if($item->pejabat_ditemui)
-                                    <p class="text-[11px] text-slate-600">Pejabat Ditemui: <strong>{{ $item->pejabat_ditemui }}</strong></p>
-                                @endif
-                                @if($item->rincian_kegiatan)
-                                    <p class="text-[11px] text-slate-600">Temuan / Rincian: {{ $item->rincian_kegiatan }}</p>
-                                @endif
+                            <div class="px-3 py-2 rounded-xl bg-slate-50/80 border border-slate-200/70 text-xs flex items-center gap-2">
+                                <span class="font-bold text-slate-800">{{ $item->nama_kegiatan ?: ($item->penugasan?->subKegiatan?->nama ?? 'Kegiatan Lapangan') }}</span>
+                                <span class="text-slate-400">&bull;</span>
+                                <span class="text-[11px] text-slate-500">{{ $item->desa_tujuan ? 'Desa ' . $item->desa_tujuan . ', ' : '' }}{{ $item->kecamatan_tujuan ? 'Kec. ' . $item->kecamatan_tujuan : '-' }}</span>
+                                <span class="px-2 py-0.5 text-[10px] font-semibold rounded-full border {{ strtolower((string)$item->status) === 'selesai' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-700 border-amber-200' }}">
+                                    {{ $item->status ?: 'Berjalan' }}
+                                </span>
                             </div>
                         @endforeach
                     </div>
-
-                    @if($lp->fotos->isNotEmpty())
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
-                            @foreach($lp->fotos as $foto)
-                                @php
-                                    $itemObj = $lp->items->firstWhere('id', $foto->laporan_perjadin_item_id);
-                                    $responden = $itemObj?->pejabat_ditemui ?: ($lp->pejabat_dikunjungi ?: '-');
-                                @endphp
-                                <div class="rounded-2xl border border-slate-200/80 bg-white overflow-hidden shadow-xs">
-                                    <a href="{{ asset($foto->file_path) }}" target="_blank" class="block bg-slate-100">
-                                        <img src="{{ asset($foto->file_path) }}" alt="Foto Kunjungan" class="w-full h-auto max-h-[520px] object-contain mx-auto">
-                                    </a>
-                                    <div class="p-3 border-t border-slate-100 space-y-1 text-xs">
-                                        <p class="font-bold text-slate-800">
-                                            Responden / Pejabat Ditemui: <span class="text-emerald-700">{{ $responden }}</span>
-                                        </p>
-                                        @if($foto->caption)
-                                            <p class="text-[11px] text-slate-500">{{ $foto->caption }}</p>
-                                        @endif
-                                    </div>
-                                </div>
-                            @endforeach
-                        </div>
-                    @endif
                 </div>
             @empty
                 <div class="py-12 text-center text-xs text-slate-400">

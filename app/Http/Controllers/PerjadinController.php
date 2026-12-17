@@ -399,6 +399,11 @@ class PerjadinController extends Controller
             }
         });
 
+        if ($request->input('from') === 'kegiatan-saya') {
+            return redirect()->route('kegiatan-saya.index')
+                ->with('success', 'Laporan kunjungan berhasil diperbarui.');
+        }
+
         return redirect()->route('perjadin.index', ['tanggal' => $data['tanggal']])
             ->with('success', 'Laporan Perjalanan Dinas berhasil diperbarui.');
     }

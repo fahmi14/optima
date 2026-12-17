@@ -18,6 +18,7 @@
     <form method="POST" action="{{ route('perjadin.update', $perjadin) }}" enctype="multipart/form-data" class="bg-white border border-slate-200/80 rounded-2xl shadow-xs p-6 space-y-5">
         @csrf
         @method('PUT')
+        <input type="hidden" name="from" value="{{ request('from', '') }}">
 
         <div class="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-xs">
             <div>
@@ -122,15 +123,29 @@
         <div class="space-y-3 text-xs">
             <h3 class="font-bold text-slate-800 uppercase tracking-wider">Foto Bukti Saat Ini ({{ $perjadin->fotos->count() }} foto)</h3>
             @if($perjadin->fotos->isNotEmpty())
-                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     @foreach($perjadin->fotos as $foto)
-                        <label class="border border-slate-200 rounded-xl p-2 bg-slate-50 space-y-1.5 cursor-pointer">
-                            <img src="{{ asset($foto->file_path) }}" alt="Foto Perjadin" class="w-full h-28 object-cover rounded-lg">
-                            <div class="flex items-center gap-1.5 text-[11px] text-rose-600 font-semibold">
-                                <input type="checkbox" name="hapus_foto_ids[]" value="{{ $foto->id }}" class="rounded border-slate-300 text-rose-600">
-                                <span>Hapus foto ini</span>
+                        @php
+                            $itemObj = $perjadin->items->firstWhere('id', $foto->laporan_perjadin_item_id);
+                            $responden = $itemObj?->pejabat_ditemui ?: ($perjadin->pejabat_dikunjungi ?: '-');
+                        @endphp
+                        <div class="border border-slate-200 rounded-2xl overflow-hidden bg-white shadow-xs">
+                            <a href="{{ asset($foto->file_path) }}" target="_blank" class="block bg-slate-100">
+                                <img src="{{ asset($foto->file_path) }}" alt="Foto Perjadin" class="w-full h-auto max-h-[520px] object-contain mx-auto">
+                            </a>
+                            <div class="p-3 space-y-1.5 border-t border-slate-100">
+                                <p class="text-xs font-bold text-slate-800">
+                                    Responden / Pejabat Ditemui: <span class="text-emerald-700">{{ $responden }}</span>
+                                </p>
+                                @if($foto->caption)
+                                    <p class="text-[11px] text-slate-500">{{ $foto->caption }}</p>
+                                @endif
+                                <label class="inline-flex items-center gap-1.5 text-[11px] text-rose-600 font-semibold cursor-pointer pt-1">
+                                    <input type="checkbox" name="hapus_foto_ids[]" value="{{ $foto->id }}" class="rounded border-slate-300 text-rose-600">
+                                    <span>Hapus foto ini</span>
+                                </label>
                             </div>
-                        </label>
+                        </div>
                     @endforeach
                 </div>
             @endif
