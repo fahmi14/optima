@@ -403,9 +403,9 @@ class PerjadinController extends Controller
             ->with('success', 'Laporan Perjalanan Dinas berhasil diperbarui.');
     }
 
-    public function destroy(LaporanPerjadin $perjadin): RedirectResponse
+    public function destroy(Request $request, LaporanPerjadin $perjadin): RedirectResponse
     {
-        if ($perjadin->user_id !== auth()->id()) {
+        if ($perjadin->user_id !== auth()->id() && !auth()->user()->isAdmin()) {
             abort(403);
         }
 
@@ -422,8 +422,95 @@ class PerjadinController extends Controller
             $perjadin->delete();
         });
 
+        if ($request->input('redirect_to') === 'kegiatan-saya' || str_contains((string) url()->previous(), 'kegiatan-saya')) {
+            return redirect()->route('kegiatan-saya.index')
+                ->with('success', 'Laporan kunjungan berhasil dihapus.');
+        }
+
         return redirect()->route('perjadin.index')
             ->with('success', 'Laporan Perjalanan Dinas berhasil dihapus.');
+    }
+
+    public function exportWord(LaporanPerjadin $perjadin)
+    {
+        if ($perjadin->user_id !== auth()->id() && !auth()->user()->hasAnyRole(['admin', 'katim', 'keuangan', 'pimpinan'])) {
+            abort(403);
+        }
+
+        $perjadin->load(['user', 'items', 'fotos.item']);
+
+        $phpWord = new \PhpOffice\PhpWord\PhpWord();
+        $phpWord->setDefaultFontName('Calibri');
+        $phpWord->setDefaultFontSize(11);
+
+        $section = $phpWord->addSection([
+            'marginTop' => 900,
+            'marginBottom' => 900,
+            'marginLeft' => 1100,
+            'marginRight' => 1100,
+        ]);
+
+        $section->addText('LAPORAN PERJALANAN DINAS / KUNJUNGAN LAPANGAN', ['bold' => true, 'size' => 13], ['alignment' => \PhpOffice\PhpWord\SimpleType\Jc::CENTER]);
+        $section->addText('BPS Kabupaten Wonosobo', ['size' => 10, 'color' => '64748B'], ['alignment' => \PhpOffice\PhpWord\SimpleType\Jc::CENTER]);
+        $section->addTextBreak(1);
+
+        $infoTable = $section->addTable(['borderSize' => 0, 'cellMargin' => 60]);
+        $rows = [
+            ['Nama Petugas', $perjadin->user?->name ?? '-'],
+            ['Tanggal Kunjungan', $perjadin->tanggal?->translatedFormat('d F Y') ?? '-'],
+            ['Waktu Berangkat', $perjadin->waktu_berangkat?->format('H:i') ?? '-'],
+            ['Waktu Pulang', $perjadin->waktu_pulang?->format('H:i') ?? '-'],
+            ['Status', $perjadin->status ?: 'Draft'],
+        ];
+        foreach ($rows as [$k, $v]) {
+            $infoTable->addRow();
+            $infoTable->addCell(2800)->addText($k, ['bold' => true, 'size' => 10]);
+            $infoTable->addCell(6200)->addText(': ' . $v, ['size' => 10]);
+        }
+
+        $section->addTextBreak(1);
+        $section->addText('Rincian Kegiatan Lapangan', ['bold' => true, 'size' => 11]);
+
+        $tbl = $section->addTable(['borderSize' => 6, 'borderColor' => 'CBD5E1', 'cellMargin' => 80]);
+        $tbl->addRow();
+        foreach (['No', 'Kegiatan', 'Lokasi', 'Pejabat / Responden', 'Temuan / Rincian', 'Status'] as $hdr) {
+            $tbl->addCell(1500, ['bgColor' => 'F1F5F9'])->addText($hdr, ['bold' => true, 'size' => 9]);
+        }
+        foreach ($perjadin->items as $idx => $it) {
+            $tbl->addRow();
+            $tbl->addCell(600)->addText((string) ($idx + 1), ['size' => 9]);
+            $tbl->addCell(2200)->addText($it->nama_kegiatan ?: '-', ['size' => 9]);
+            $tbl->addCell(1800)->addText(trim(($it->desa_tujuan ? 'Desa ' . $it->desa_tujuan . ', ' : '') . ($it->kecamatan_tujuan ? 'Kec. ' . $it->kecamatan_tujuan : '-')), ['size' => 9]);
+            $tbl->addCell(1600)->addText($it->pejabat_ditemui ?: '-', ['size' => 9]);
+            $tbl->addCell(2000)->addText($it->rincian_kegiatan ?: '-', ['size' => 9]);
+            $tbl->addCell(900)->addText($it->status ?: '-', ['size' => 9]);
+        }
+
+        if ($perjadin->fotos->isNotEmpty()) {
+            $section->addTextBreak(1);
+            $section->addText('Dokumentasi Foto Lapangan', ['bold' => true, 'size' => 11]);
+            foreach ($perjadin->fotos as $foto) {
+                $fullPath = public_path($foto->file_path);
+                if (is_file($fullPath)) {
+                    $section->addImage($fullPath, ['width' => 360]);
+                    $responden = $foto->item?->pejabat_ditemui ?: $perjadin->pejabat_dikunjungi ?: '-';
+                    $section->addText('Responden / Pejabat Ditemui: ' . $responden, ['bold' => true, 'size' => 9]);
+                    if ($foto->caption) {
+                        $section->addText($foto->caption, ['size' => 9, 'color' => '475569']);
+                    }
+                    $section->addTextBreak(1);
+                }
+            }
+        }
+
+        $safeName = preg_replace('/[^A-Za-z0-9_\- ]/', '', $perjadin->user?->name ?? 'Petugas');
+        $tglStr = $perjadin->tanggal?->format('Y-m-d') ?? date('Y-m-d');
+        $filename = "{$safeName} {$tglStr} Laporan_Perjadin.docx";
+
+        $tmpFile = tempnam(sys_get_temp_dir(), 'perjadin_docx_');
+        \PhpOffice\PhpWord\IOFactory::createWriter($phpWord, 'Word2007')->save($tmpFile);
+
+        return response()->download($tmpFile, $filename)->deleteFileAfterSend(true);
     }
 
     public function downloadPdf(LaporanPerjadin $perjadin): Response

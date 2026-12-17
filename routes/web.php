@@ -84,6 +84,7 @@ Route::middleware('auth')->group(function () {
     Route::put('/perjadin/{perjadin}', [PerjadinController::class, 'update'])->name('perjadin.update');
     Route::delete('/perjadin/{perjadin}', [PerjadinController::class, 'destroy'])->name('perjadin.destroy');
     Route::get('/perjadin/{perjadin}/pdf', [PerjadinController::class, 'downloadPdf'])->name('perjadin.pdf');
+    Route::get('/perjadin/{perjadin}/word', [PerjadinController::class, 'exportWord'])->name('perjadin.word');
 
     // Misi Lapangan (Terbuka untuk semua user login; Approval oleh Ketua Tim anggaran / Admin)
     Route::get('/misi-lapangan', [MisiLapanganController::class, 'index'])->name('misi-lapangan.index');

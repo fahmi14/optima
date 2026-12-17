@@ -338,7 +338,7 @@
                                 <td class="py-3.5 px-5 text-center whitespace-nowrap">
                                     @if($m->status !== 'Disetujui' || auth()->user()->isAdmin())
                                         <button type="button"
-                                            @click="openDeleteModal({{ $m->id }}, '{{ $m->tanggal_misi->format('d/m/Y') }}', '{{ addslashes($m->pokItem?->uraian_rincian ?? '-') }}')"
+                                            @click="openDeleteModal({{ $m->id }}, '{{ $m->tanggal_misi->format('d/m/Y') }}', '{{ addslashes($m->pokItem?->uraian_rincian ?? '') }}')"
                                             title="Hapus Pengajuan"
                                             class="misi-ease inline-flex items-center justify-center w-8 h-8 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200/70 cursor-pointer">
                                             <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
@@ -458,8 +458,8 @@
                 </div>
             </div>
             <div class="p-6 space-y-3 text-xs text-slate-600">
-                <p>Anda yakin ingin menghapus pengajuan Misi Lapangan ini?</p>
-                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-[11px] font-semibold text-slate-700" x-text="deleteModal.anggaran"></div>
+                <p>Anda yakin ingin menghapus pengajuan Misi Lapangan tanggal <strong x-text="deleteModal.tanggal"></strong> ini?</p>
+                <div x-show="deleteModal.anggaran && deleteModal.anggaran !== '-'" class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-[11px] font-semibold text-slate-700" x-text="'Sumber Anggaran: ' + deleteModal.anggaran"></div>
             </div>
             <div class="px-6 py-4 bg-slate-50/80 border-t border-slate-100 flex items-center justify-end gap-2.5">
                 <button type="button" @click="deleteModal.open = false"

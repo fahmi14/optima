@@ -45,6 +45,8 @@ class ApiOptimaController extends Controller
             ->where('user_id', $user->id)
             ->orderByRaw('deadline_tugas IS NULL, deadline_tugas ASC')
             ->get()
+            ->filter(fn (Penugasan $p) => (int) $p->jumlah_hari_transport > 0 || $p->alokasiTransports->isNotEmpty())
+            ->values()
             ->map(function (Penugasan $p) use ($allKecamatans, $allDesas) {
                 $tglMulai = $p->subKegiatan?->periodeKegiatan?->tgl_mulai;
                 $kategori = 'aktif';
@@ -78,7 +80,7 @@ class ApiOptimaController extends Controller
                     'status' => $p->status,
                     'kategori' => $kategori,
                     'deadline' => $p->deadline_tugas?->format('Y-m-d'),
-                    'has_transport' => $p->alokasiTransports->isNotEmpty(),
+                    'has_transport' => ((int) $p->jumlah_hari_transport > 0) || $p->alokasiTransports->isNotEmpty(),
                 ];
             });
 
