@@ -119,7 +119,7 @@
                 </div>
 
                 <div class="space-y-3">
-                    <template x-for="task in tasks" :key="task.penugasan_id">
+                    <template x-for="task in tasks.filter(t => t.overlaps_date || t.selected)" :key="task.penugasan_id">
                         <div class="misi-ease misi-card-hover p-4 sm:p-5 rounded-2xl border"
                              :class="task.selected ? 'bg-gradient-to-r from-indigo-50/50 via-white to-sky-50/40 border-indigo-300 ring-1 ring-indigo-200/80' : (task.overlaps_date ? 'bg-white border-slate-200/90 hover:border-slate-300' : 'bg-slate-50/70 border-slate-200/70 opacity-80')">
                             <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">

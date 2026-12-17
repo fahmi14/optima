@@ -146,6 +146,7 @@ class MisiLapanganService
                 'estimasi_jam_per_satuan' => (float) ($sub->estimasi_jam_per_satuan ?: 1),
                 'tgl_mulai' => $sub->tgl_mulai_tahapan?->format('Y-m-d') ?? $periode?->tgl_mulai?->format('Y-m-d') ?? '',
                 'tgl_selesai' => $sub->deadline_tahapan?->format('Y-m-d') ?? $p->deadline_tugas?->format('Y-m-d') ?? $periode?->tgl_selesai?->format('Y-m-d') ?? '',
+                'overlaps_date' => true,
                 'tim_kerja_id' => $timKerja?->id,
                 'tim_kerja_nama' => $timKerja?->nama ?? '-',
                 'ketua_tim' => $timKerja?->ketua_tim ?: '-',

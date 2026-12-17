@@ -160,9 +160,24 @@ class MisiLapanganController extends Controller
             return back()->with('error', 'Data tahapan atau periode anggaran tidak ditemukan.');
         }
 
-        $conflict = AlokasiTransport::where('user_id', $misi->user_id)
-            ->whereDate('tgl_tugas', $misi->tanggal_misi->format('Y-m-d'))
+        $misiDate = $misi->tanggal_misi->format('Y-m-d');
+        $claimedAlokasiIds = MisiLapangan::where('id', '!=', $misi->id)
+            ->whereNotNull('alokasi_transport_id')
+            ->pluck('alokasi_transport_id')
+            ->all();
+
+        $existingSlot = AlokasiTransport::where('penugasan_id', $primaryItem->penugasan_id)
+            ->where('user_id', $misi->user_id)
             ->where('status_spj', '!=', 'Ditolak')
+            ->when(!empty($claimedAlokasiIds), fn ($q) => $q->whereNotIn('id', $claimedAlokasiIds))
+            ->orderByRaw('CASE WHEN DATE(tgl_tugas) = ? THEN 0 WHEN tgl_tugas IS NULL THEN 1 ELSE 2 END', [$misiDate])
+            ->orderBy('hari_ke')
+            ->first();
+
+        $conflict = AlokasiTransport::where('user_id', $misi->user_id)
+            ->whereDate('tgl_tugas', $misiDate)
+            ->where('status_spj', '!=', 'Ditolak')
+            ->when($existingSlot, fn ($q) => $q->where('id', '!=', $existingSlot->id))
             ->exists();
         if ($conflict) {
             return back()->with('error', 'Petugas sudah memiliki alokasi transport pada tanggal tersebut.');
@@ -170,29 +185,53 @@ class MisiLapanganController extends Controller
 
         $terpakai = (float) AlokasiTransport::where('periode_kegiatan_id', $periode->id)
             ->where('status_spj', '!=', 'Ditolak')
+            ->when($existingSlot, fn ($q) => $q->where('id', '!=', $existingSlot->id))
             ->sum('nominal');
         $pagu = (float) $periode->pagu_transport;
         if ($pagu > 0 && ($terpakai + (float) $misi->nominal_transport) > $pagu) {
-            return back()->with('error', 'Melebihi pagu transport periode ' . $periode->nama_periode . '.');
+            $sisa = max(0, $pagu - $terpakai);
+            return back()->with(
+                'error',
+                sprintf(
+                    'Melebihi pagu transport periode %s. Sisa pagu: Rp %s, dibutuhkan: Rp %s.',
+                    $periode->nama_periode,
+                    number_format($sisa, 0, ',', '.'),
+                    number_format((float) $misi->nominal_transport, 0, ',', '.')
+                )
+            );
         }
 
         $firstDesa = Desa::where('kd_desa', $primaryItem->desa_iddesa)->first();
 
-        DB::transaction(function () use ($misi, $auth, $periode, $primaryItem, $firstDesa, $request) {
-            $alokasi = AlokasiTransport::create([
-                'penugasan_id' => $primaryItem->penugasan_id,
-                'periode_kegiatan_id' => $periode->id,
-                'user_id' => $misi->user_id,
-                'kecamatan_id' => $firstDesa?->id_kec,
-                'hari_ke' => 1,
-                'jenis_perjalanan' => 'dalam_kab',
-                'asal_perjalanan' => self::OFFICE_LABEL,
-                'tujuan_terisi' => true,
-                'tgl_tugas' => $misi->tanggal_misi->format('Y-m-d'),
-                'nominal' => $misi->nominal_transport,
-                'status_spj' => 'Disetujui',
-                'catatan_spj' => 'Misi Lapangan #' . $misi->id,
-            ]);
+        DB::transaction(function () use ($misi, $auth, $periode, $primaryItem, $firstDesa, $request, $existingSlot, $misiDate) {
+            if ($existingSlot) {
+                $existingSlot->update([
+                    'kecamatan_id' => $firstDesa?->id_kec ?? $existingSlot->kecamatan_id,
+                    'jenis_perjalanan' => 'dalam_kab',
+                    'asal_perjalanan' => self::OFFICE_LABEL,
+                    'tujuan_terisi' => true,
+                    'tgl_tugas' => $misiDate,
+                    'nominal' => $misi->nominal_transport,
+                    'status_spj' => 'Disetujui',
+                    'catatan_spj' => 'Misi Lapangan #' . $misi->id,
+                ]);
+                $alokasi = $existingSlot;
+            } else {
+                $alokasi = AlokasiTransport::create([
+                    'penugasan_id' => $primaryItem->penugasan_id,
+                    'periode_kegiatan_id' => $periode->id,
+                    'user_id' => $misi->user_id,
+                    'kecamatan_id' => $firstDesa?->id_kec,
+                    'hari_ke' => 1,
+                    'jenis_perjalanan' => 'dalam_kab',
+                    'asal_perjalanan' => self::OFFICE_LABEL,
+                    'tujuan_terisi' => true,
+                    'tgl_tugas' => $misiDate,
+                    'nominal' => $misi->nominal_transport,
+                    'status_spj' => 'Disetujui',
+                    'catatan_spj' => 'Misi Lapangan #' . $misi->id,
+                ]);
+            }
 
             $misi->update([
                 'status' => 'Disetujui',
@@ -220,7 +259,17 @@ class MisiLapanganController extends Controller
 
         DB::transaction(function () use ($misi, $auth, $request) {
             if ($misi->alokasi_transport_id) {
-                AlokasiTransport::where('id', $misi->alokasi_transport_id)->delete();
+                $alokasi = AlokasiTransport::with('penugasan')->find($misi->alokasi_transport_id);
+                if ($alokasi && ($alokasi->penugasan?->jumlah_hari_transport ?? 0) > 0) {
+                    $alokasi->update([
+                        'status_spj' => 'Draft',
+                        'tgl_tugas' => null,
+                        'tujuan_terisi' => false,
+                        'catatan_spj' => null,
+                    ]);
+                } elseif ($alokasi) {
+                    $alokasi->delete();
+                }
             }
 
             $misi->update([
@@ -246,7 +295,17 @@ class MisiLapanganController extends Controller
 
         DB::transaction(function () use ($misi) {
             if ($misi->alokasi_transport_id) {
-                AlokasiTransport::where('id', $misi->alokasi_transport_id)->delete();
+                $alokasi = AlokasiTransport::with('penugasan')->find($misi->alokasi_transport_id);
+                if ($alokasi && ($alokasi->penugasan?->jumlah_hari_transport ?? 0) > 0) {
+                    $alokasi->update([
+                        'status_spj' => 'Draft',
+                        'tgl_tugas' => null,
+                        'tujuan_terisi' => false,
+                        'catatan_spj' => null,
+                    ]);
+                } elseif ($alokasi) {
+                    $alokasi->delete();
+                }
             }
             $misi->delete();
         });
