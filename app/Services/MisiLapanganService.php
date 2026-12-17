@@ -131,16 +131,24 @@ class MisiLapanganService
                 continue;
             }
 
+            if ((int) $p->jumlah_hari_transport <= 0) {
+                continue;
+            }
+
             if ($targetDate && !$this->penugasanOverlapsDate($p, $targetDate)) {
                 continue;
             }
 
             $periode = $sub->periodeKegiatan;
             $master = $periode?->masterKegiatan;
-            $desaInfo = $this->resolveDesasForPenugasan($p, $allDesas, $allKecamatans);
             $timKerja = $sub->timKerja ?: $master?->timKerja;
 
             $budgetOptions = $this->resolveBudgetOptionsForSub($sub, $periode, $master, $timKerja, $p, $userId);
+            if (empty($budgetOptions)) {
+                continue;
+            }
+
+            $desaInfo = $this->resolveDesasForPenugasan($p, $allDesas, $allKecamatans);
 
             $tasks[] = [
                 'penugasan_id' => $p->id,
