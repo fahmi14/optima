@@ -131,7 +131,7 @@ class MisiLapanganService
             $desaInfo = $this->resolveDesasForPenugasan($p, $allDesas, $allKecamatans);
             $timKerja = $sub->timKerja ?: $master?->timKerja;
 
-            $budgetOptions = $this->resolveBudgetOptionsForSub($sub, $periode, $master, $timKerja);
+            $budgetOptions = $this->resolveBudgetOptionsForSub($sub, $periode, $master, $timKerja, $p, $userId);
 
             $tasks[] = [
                 'penugasan_id' => $p->id,
@@ -158,7 +158,7 @@ class MisiLapanganService
         return $tasks;
     }
 
-    public function resolveBudgetOptionsForSub(SubKegiatan $sub, $periode, $master, $timKerja): array
+    public function resolveBudgetOptionsForSub(SubKegiatan $sub, $periode, $master, $timKerja, ?Penugasan $penugasan = null, ?int $userId = null): array
     {
         $budgetOptions = [];
         $pokIds = [];
@@ -175,6 +175,16 @@ class MisiLapanganService
         }
         $pokIds = array_values(array_unique(array_filter($pokIds)));
 
+        $kuotaHari = (int) ($penugasan?->jumlah_hari_transport ?? 0);
+        $terpakaiHari = 0;
+        if ($userId) {
+            $terpakaiHari = MisiLapangan::where('user_id', $userId)
+                ->where('sumber_anggaran_sub_kegiatan_id', $sub->id)
+                ->whereIn('status', ['Menunggu Persetujuan', 'Disetujui'])
+                ->count();
+        }
+        $sisaKuota = max(0, $kuotaHari - $terpakaiHari);
+
         if (!empty($pokIds)) {
             $pokModels = PokItem::whereIn('id', $pokIds)->get();
             foreach ($pokModels as $pok) {
@@ -185,7 +195,10 @@ class MisiLapanganService
                     'tim_kerja_id' => $timKerja?->id,
                     'tim_kerja_nama' => $timKerja?->nama ?? '-',
                     'ketua_tim' => $timKerja?->ketua_tim ?: '-',
-                    'label' => "{$pok->uraian_rincian} — " . ($master?->nama_lengkap ?: $master?->nama) . " ({$sub->nama})",
+                    'kuota_hari' => $kuotaHari,
+                    'terpakai_hari' => $terpakaiHari,
+                    'sisa_kuota_hari' => $sisaKuota,
+                    'label' => "{$pok->uraian_rincian} — " . ($master?->nama_lengkap ?: $master?->nama) . " ({$sub->nama}) • Sisa Kuota: {$sisaKuota}/{$kuotaHari} hr",
                 ];
             }
         }
@@ -347,6 +360,25 @@ class MisiLapanganService
         $budgetPok = PokItem::find($budgetPokId);
         if (!$budgetSub || !$budgetPok) {
             return ['ok' => false, 'status' => 422, 'message' => 'Sumber anggaran tidak valid atau belum disandingkan pada tahapan.'];
+        }
+
+        // Validasi kuota hari translok pada penugasan tahapan sumber anggaran
+        $budgetPenugasan = Penugasan::where('user_id', $userId)
+            ->where('sub_kegiatan_id', $budgetSub->id)
+            ->first();
+        $kuotaHari = (int) ($budgetPenugasan?->jumlah_hari_transport ?? 0);
+        $terpakaiHari = MisiLapangan::where('user_id', $userId)
+            ->where('sumber_anggaran_sub_kegiatan_id', $budgetSub->id)
+            ->whereIn('status', ['Menunggu Persetujuan', 'Disetujui'])
+            ->when($existing, fn ($q) => $q->where('id', '!=', $existing->id))
+            ->count();
+
+        if ($kuotaHari <= 0 || $terpakaiHari >= $kuotaHari) {
+            return [
+                'ok' => false,
+                'status' => 422,
+                'message' => "Kuota translok Anda pada tahapan {$budgetSub->nama} sudah habis ({$terpakaiHari}/{$kuotaHari} hari).",
+            ];
         }
 
         $approverTimId = $budgetSub->tim_kerja_id ?: $budgetSub->periodeKegiatan?->masterKegiatan?->tim_kerja_id;

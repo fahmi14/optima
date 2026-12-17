@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\AlokasiTransport;
 use App\Models\HariLibur;
 use App\Models\Kecamatan;
+use App\Models\MisiLapangan;
 use App\Models\Penugasan;
 use App\Models\TimKerja;
 use App\Models\User;
@@ -245,7 +246,67 @@ class KalenderController extends Controller
         $kecNamesById = Kecamatan::pluck('nama', 'id');
         $translokByDate = [];
 
-        // 2. Proses Alokasi Transport (Jadwal Turun Lapangan di tanggal spesifik)
+        // 2. Daftar Jadwal Turun Lapangan dari Misi Lapangan (scoped per role)
+        $misiQuery = MisiLapangan::with([
+            'user:id,name,tipe,role',
+            'items.penugasan.subKegiatan.periodeKegiatan.masterKegiatan',
+            'approverTimKerja:id,nama',
+        ])
+            ->where('status', '!=', 'Ditolak')
+            ->whereBetween('tanggal_misi', [$rangeStart->toDateString(), $rangeEnd->toDateString()]);
+
+        if ($user->isAdmin()) {
+            if ($request->filled('user_id')) {
+                $misiQuery->where('user_id', $request->user_id);
+            }
+            if ($request->filled('tim_kerja_id')) {
+                $misiQuery->where('approver_tim_kerja_id', $request->tim_kerja_id);
+            }
+        } elseif ($user->hasRole('katim')) {
+            $managedTimIds = $user->managedTimKerjaIds();
+            $misiQuery->whereIn('approver_tim_kerja_id', !empty($managedTimIds) ? $managedTimIds : [0]);
+            if ($request->filled('user_id')) {
+                $misiQuery->where('user_id', $request->user_id);
+            }
+        } else {
+            $misiQuery->where('user_id', $user->id);
+        }
+
+        foreach ($misiQuery->orderBy('tanggal_misi')->orderBy('id')->get() as $misi) {
+            $dateKey = $misi->tanggal_misi->format('Y-m-d');
+            $kegiatanNames = $misi->items
+                ->map(fn ($it) => $it->penugasan?->subKegiatan?->periodeKegiatan?->masterKegiatan?->nama)
+                ->filter()
+                ->unique()
+                ->values()
+                ->all();
+            $tahapanNames = $misi->items
+                ->map(fn ($it) => $it->penugasan?->subKegiatan?->nama)
+                ->filter()
+                ->unique()
+                ->values()
+                ->all();
+            $ruteParts = $misi->items
+                ->map(fn ($it) => trim(($it->desa_nama ?? '') . ($it->kecamatan_nama ? ' (Kec. ' . $it->kecamatan_nama . ')' : '')))
+                ->filter()
+                ->values()
+                ->all();
+
+            $translokByDate[$dateKey][] = [
+                'id' => $misi->id,
+                'nama' => $misi->user?->name ?? '-',
+                'tipe' => strtolower($misi->user?->tipe ?? ($misi->user?->role ?? 'organik')),
+                'kegiatan' => !empty($kegiatanNames) ? implode(' + ', $kegiatanNames) : 'Misi Lapangan',
+                'tahapan' => !empty($tahapanNames) ? implode(', ', $tahapanNames) : ($misi->approverTimKerja?->nama ?? 'Misi Lapangan'),
+                'asal' => $misi->asal_label ?: 'Kantor BPS Kab. Wonosobo',
+                'tujuan' => !empty($ruteParts) ? implode(' -> ', $ruteParts) : '-',
+                'wilayah_tugas' => !empty($ruteParts) ? implode(', ', $ruteParts) : '-',
+                'nominal' => (float) ($misi->memenuhi_syarat ? $misi->nominal_transport : 0),
+                'status_spj' => $misi->status ?? 'Menunggu Persetujuan',
+            ];
+        }
+
+        // 3. Proses Alokasi Transport untuk slot kegiatan kalender
         foreach ($transportQuery->get() as $tr) {
             $dateKey = $tr->tgl_tugas->format('Y-m-d');
             $master = $tr->periodeKegiatan?->masterKegiatan;
@@ -258,71 +319,6 @@ class KalenderController extends Controller
 
             $legendKey = $masterKey . '_' . $namaTahapan;
             $style = $getLegendStyle($legendKey, $namaMaster, $namaTahapan);
-
-            // Hitung tujuan translok (dari rute_kecamatan_ids / tujuan_luar_kab / kecamatan_id)
-            if ($tr->jenis_perjalanan === 'luar_kab' && $tr->tujuan_luar_kab) {
-                $tujuanLabel = 'Luar Kab: ' . $tr->tujuan_luar_kab;
-            } elseif (is_array($tr->rute_kecamatan_ids) && !empty($tr->rute_kecamatan_ids)) {
-                $ruteNames = collect($tr->rute_kecamatan_ids)
-                    ->map(fn ($kid) => isset($kecNamesById[$kid]) ? 'Kec. ' . $kecNamesById[$kid] : null)
-                    ->filter()
-                    ->unique()
-                    ->values()
-                    ->all();
-                $tujuanLabel = !empty($ruteNames) ? implode(' -> ', $ruteNames) : ($tr->kecamatan?->nama ? 'Kec. ' . $tr->kecamatan->nama : '-');
-            } else {
-                $tujuanLabel = $tr->kecamatan?->nama ? 'Kec. ' . $tr->kecamatan->nama : '-';
-            }
-
-            if ($tr->tujuan_terisi || ($tujuanLabel !== '-' && $tujuanLabel !== '')) {
-                $wt = $tr->penugasan?->wilayah_tugas;
-                $joinedWt = is_array($wt)
-                    ? implode(', ', array_filter(array_map('strval', $wt)))
-                    : trim((string) ($wt ?? ''));
-                $wtItems = $joinedWt !== ''
-                    ? array_values(array_filter(array_map('trim', preg_split('/,\s*(?![^()]*\))/', $joinedWt) ?: [])))
-                    : [];
-
-                $targetKecNames = [];
-                if ($tr->jenis_perjalanan === 'dalam_kab') {
-                    $idsForDay = is_array($tr->rute_kecamatan_ids) && !empty($tr->rute_kecamatan_ids)
-                        ? $tr->rute_kecamatan_ids
-                        : ($tr->kecamatan_id ? [$tr->kecamatan_id] : []);
-                    foreach ($idsForDay as $kid) {
-                        if (isset($kecNamesById[$kid])) {
-                            $targetKecNames[] = strtolower(trim($kecNamesById[$kid]));
-                        }
-                    }
-                }
-
-                $filteredWt = [];
-                if (!empty($targetKecNames) && !empty($wtItems)) {
-                    foreach ($wtItems as $itemLabel) {
-                        $lowerItem = strtolower($itemLabel);
-                        foreach ($targetKecNames as $kName) {
-                            if (str_contains($lowerItem, $kName)) {
-                                $filteredWt[] = $itemLabel;
-                                break;
-                            }
-                        }
-                    }
-                }
-
-                $wilayahHariIni = !empty($filteredWt) ? implode(', ', $filteredWt) : $tujuanLabel;
-
-                $translokByDate[$dateKey][] = [
-                    'id' => $tr->id,
-                    'nama' => $tr->user?->name ?? '-',
-                    'tipe' => strtolower($tr->user?->tipe ?? ($tr->user?->role ?? 'organik')),
-                    'kegiatan' => $namaMaster,
-                    'tahapan' => $namaTahapan,
-                    'asal' => $tr->asal_perjalanan ?: 'Kecamatan Wonosobo',
-                    'tujuan' => $tujuanLabel,
-                    'wilayah_tugas' => $wilayahHariIni,
-                    'nominal' => (float) $tr->nominal,
-                    'status_spj' => $tr->status_spj ?? 'Draft',
-                ];
-            }
 
             if (!isset($kegiatanByDate[$dateKey][$masterKey])) {
                 $kegiatanByDate[$dateKey][$masterKey] = [

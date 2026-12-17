@@ -189,9 +189,19 @@
                             class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-xs font-semibold bg-slate-50/80 focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-200">
                             <option value="">-- Pilih Sumber Anggaran Tahapan --</option>
                             <template x-for="opt in budgetOptions" :key="opt.key">
-                                <option :value="opt.key" x-text="opt.label + ' (Approver: ' + opt.ketua_tim + ')'"></option>
+                                <option :value="opt.key" :disabled="(opt.sisa_kuota_hari ?? 0) <= 0" x-text="opt.label + ' (Approver: ' + opt.ketua_tim + ')'"></option>
                             </template>
                         </select>
+                        <template x-if="selectedBudgetOption">
+                            <div class="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
+                                <span class="px-2.5 py-1 rounded-lg border"
+                                      :class="(selectedBudgetOption.sisa_kuota_hari ?? 0) > 0 ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200'"
+                                      x-text="'Kuota Translok: Sisa ' + (selectedBudgetOption.sisa_kuota_hari ?? 0) + ' dari ' + (selectedBudgetOption.kuota_hari ?? 0) + ' hari (Terpakai: ' + (selectedBudgetOption.terpakai_hari ?? 0) + ' hari)'"></span>
+                                <span x-show="(selectedBudgetOption.sisa_kuota_hari ?? 0) <= 0" class="text-rose-600">
+                                    Kuota translok pada tahapan ini sudah habis!
+                                </span>
+                            </div>
+                        </template>
                         <p x-show="budgetOptions.length === 0" class="text-[11px] text-rose-600 font-semibold">
                             Tahapan yang dipilih belum memiliki POK Translok yang disandingkan. Hubungi Ketua Tim / Admin.
                         </p>
@@ -262,9 +272,9 @@
                     </div>
 
                     <div class="flex justify-end pt-1">
-                        <button type="button" @click="submitMisi()" :disabled="submitting || !calcResult?.memenuhi_syarat || !sumberAnggaranKey"
+                        <button type="button" @click="submitMisi()" :disabled="submitting || !calcResult?.memenuhi_syarat || !sumberAnggaranKey || (selectedBudgetOption && (selectedBudgetOption.sisa_kuota_hari ?? 0) <= 0)"
                             class="misi-ease active:scale-[0.98] inline-flex items-center gap-2 px-6 py-3 min-h-[44px] rounded-2xl text-xs font-bold shadow-xs"
-                            :class="(calcResult?.memenuhi_syarat && sumberAnggaranKey) ? 'bg-slate-800 hover:bg-slate-900 text-white cursor-pointer' : 'bg-slate-200 text-slate-400 cursor-not-allowed'">
+                            :class="(calcResult?.memenuhi_syarat && sumberAnggaranKey && (!selectedBudgetOption || (selectedBudgetOption.sisa_kuota_hari ?? 0) > 0)) ? 'bg-slate-800 hover:bg-slate-900 text-white cursor-pointer' : 'bg-slate-200 text-slate-400 cursor-not-allowed'">
                             <i data-lucide="send" class="w-4 h-4"></i>
                             <span x-text="submitting ? 'Mengirim...' : 'Ajukan Misi Lapangan'"></span>
                         </button>
@@ -516,6 +526,10 @@ function misiLapanganApp() {
                 });
             });
             return opts;
+        },
+
+        get selectedBudgetOption() {
+            return (this.budgetOptions || []).find(o => o.key === this.sumberAnggaranKey) || null;
         },
 
         async loadTasks() {

@@ -12,6 +12,7 @@ use App\Models\Pengaturan;
 use App\Models\Penugasan;
 use App\Models\PokItem;
 use App\Models\SubKegiatan;
+use App\Services\MisiLapanganService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -71,103 +72,19 @@ class MisiLapanganController extends Controller
         ));
     }
 
-    public function formOptions(Request $request): JsonResponse
+    public function formOptions(Request $request, MisiLapanganService $misiService): JsonResponse
     {
         $auth = auth()->user();
         $tanggal = $request->input('tanggal_misi');
         $targetDate = $tanggal ? Carbon::parse($tanggal)->format('Y-m-d') : null;
 
-        $penugasans = Penugasan::with([
-            'kecamatan:id,kode,nama',
-            'subKegiatan:id,periode_kegiatan_id,tim_kerja_id,nama,jenis_tahapan,level_wilayah,estimasi_jam_per_satuan,tgl_mulai_tahapan,deadline_tahapan,pok_transport_item_id',
-            'subKegiatan.timKerja:id,nama,ketua_tim',
-            'subKegiatan.pokTransportItem:id,kode_item,uraian_rincian,pagu',
-            'subKegiatan.periodeKegiatan:id,master_kegiatan_id,nama_periode,tgl_mulai,tgl_selesai,pok_transport_item_id,translok_pok_item_ids',
-            'subKegiatan.periodeKegiatan.masterKegiatan:id,nama,nama_lengkap,tim_kerja_id,tahun',
-            'subKegiatan.periodeKegiatan.masterKegiatan.timKerja:id,nama,ketua_tim',
-        ])
-            ->where('user_id', $auth->id)
-            ->orderByDesc('id')
-            ->get();
-
-        $allDesas = Desa::with('kecamatan:id,kode,nama')->orderBy('desa')->get();
-        $allKecamatans = Kecamatan::all()->keyBy('id');
-
-        $tasks = [];
-        foreach ($penugasans as $p) {
-            $sub = $p->subKegiatan;
-            if (!$sub) {
-                continue;
-            }
-            $periode = $sub->periodeKegiatan;
-            $master = $periode?->masterKegiatan;
-
-            $overlapsDate = $this->penugasanOverlapsDate($p, $targetDate);
-            if (!$overlapsDate) {
-                continue;
-            }
-
-            $desaInfo = $this->resolveDesasForPenugasan($p, $allDesas, $allKecamatans);
-            $timKerja = $sub->timKerja ?: $master?->timKerja;
-
-            // Kumpulkan opsi anggaran translok pada tahapan/periode ini
-            $budgetOptions = [];
-            $pokIds = [];
-            if ($sub->pok_transport_item_id) {
-                $pokIds[] = (int) $sub->pok_transport_item_id;
-            }
-            if ($periode && is_array($periode->translok_pok_item_ids)) {
-                foreach ($periode->translok_pok_item_ids as $pid) {
-                    $pokIds[] = (int) $pid;
-                }
-            }
-            if ($periode && $periode->pok_transport_item_id) {
-                $pokIds[] = (int) $periode->pok_transport_item_id;
-            }
-            $pokIds = array_values(array_unique(array_filter($pokIds)));
-
-            if (!empty($pokIds)) {
-                $pokModels = PokItem::whereIn('id', $pokIds)->get();
-                foreach ($pokModels as $pok) {
-                    $budgetOptions[] = [
-                        'pok_item_id' => $pok->id,
-                        'sub_kegiatan_id' => $sub->id,
-                        'tim_kerja_id' => $timKerja?->id,
-                        'tim_kerja_nama' => $timKerja?->nama ?? '-',
-                        'ketua_tim' => $timKerja?->ketua_tim ?: '-',
-                        'label' => "{$pok->uraian_rincian} — " . ($master?->nama_lengkap ?: $master?->nama) . " ({$sub->nama})",
-                    ];
-                }
-            }
-
-            $tasks[] = [
-                'penugasan_id' => $p->id,
-                'sub_kegiatan_id' => $sub->id,
-                'kegiatan_nama' => $master?->nama_lengkap ?: ($master?->nama ?? '-'),
-                'periode_nama' => $periode?->nama_periode ?? '-',
-                'tahapan_nama' => $sub->nama,
-                'jenis_tahapan' => $sub->jenis_tahapan,
-                'level_wilayah' => $sub->level_wilayah ?: $p->level_wilayah ?: 'kecamatan',
-                'target_volume' => (int) $p->target_volume,
-                'satuan_volume' => $p->satuan_volume ?: 'Dokumen',
-                'estimasi_jam_per_satuan' => (float) ($sub->estimasi_jam_per_satuan ?: 1),
-                'tim_kerja_id' => $timKerja?->id,
-                'tim_kerja_nama' => $timKerja?->nama ?? '-',
-                'ketua_tim' => $timKerja?->ketua_tim ?: '-',
-                'overlaps_date' => $overlapsDate,
-                'needs_desa_confirmation' => $desaInfo['needs_confirmation'],
-                'desas' => $desaInfo['desas'],
-                'budget_options' => $budgetOptions,
-            ];
-        }
-
         return response()->json([
             'ok' => true,
             'office' => [
-                'iddesa' => self::OFFICE_IDDESA,
-                'label' => self::OFFICE_LABEL,
+                'iddesa' => MisiLapanganService::OFFICE_IDDESA,
+                'label' => MisiLapanganService::OFFICE_LABEL,
             ],
-            'tasks' => $tasks,
+            'tasks' => $misiService->buildTaskFormOptions($auth->id, $targetDate),
         ]);
     }
 
@@ -211,71 +128,10 @@ class MisiLapanganController extends Controller
             ], 422);
         }
 
-        $calc = $this->computeMissionChain($data['items'], $auth->id, $tanggal);
-        if (!$calc['ok']) {
-            return response()->json($calc, 422);
+        $res = app(MisiLapanganService::class)->saveMission($auth->id, $tanggal, $data['sumber_anggaran_key'], $data['items']);
+        if (!$res['ok']) {
+            return response()->json(['ok' => false, 'message' => $res['message']], $res['status'] ?? 422);
         }
-
-        if (!$calc['memenuhi_syarat']) {
-            return response()->json([
-                'ok' => false,
-                'message' => sprintf(
-                    'Total waktu misi (%.2f jam) belum memenuhi syarat minimal %.1f jam.',
-                    $calc['total_waktu_jam'],
-                    $calc['min_jam']
-                ),
-            ], 422);
-        }
-
-        $parts = explode(':', $data['sumber_anggaran_key']);
-        $budgetSubId = (int) ($parts[0] ?? 0);
-        $budgetPokId = (int) ($parts[1] ?? 0);
-
-        $budgetSub = SubKegiatan::with(['periodeKegiatan.masterKegiatan'])->find($budgetSubId);
-        $budgetPok = PokItem::find($budgetPokId);
-        if (!$budgetSub || !$budgetPok) {
-            return response()->json([
-                'ok' => false,
-                'message' => 'Sumber anggaran tidak valid atau belum disandingkan pada tahapan.',
-            ], 422);
-        }
-
-        $approverTimId = $budgetSub->tim_kerja_id ?: $budgetSub->periodeKegiatan?->masterKegiatan?->tim_kerja_id;
-
-        DB::transaction(function () use ($auth, $tanggal, $budgetSub, $budgetPok, $approverTimId, $calc) {
-            $misi = MisiLapangan::create([
-                'user_id' => $auth->id,
-                'tanggal_misi' => $tanggal,
-                'sumber_anggaran_pok_item_id' => $budgetPok->id,
-                'sumber_anggaran_sub_kegiatan_id' => $budgetSub->id,
-                'approver_tim_kerja_id' => $approverTimId,
-                'asal_iddesa' => self::OFFICE_IDDESA,
-                'asal_label' => self::OFFICE_LABEL,
-                'total_jarak_km' => $calc['total_jarak_km'],
-                'total_waktu_perjalanan_jam' => $calc['total_waktu_perjalanan_jam'],
-                'total_waktu_pekerjaan_jam' => $calc['total_waktu_pekerjaan_jam'],
-                'total_waktu_jam' => $calc['total_waktu_jam'],
-                'memenuhi_syarat' => $calc['memenuhi_syarat'],
-                'nominal_transport' => $calc['tarif_transport'],
-                'status' => 'Menunggu Persetujuan',
-                'rute_ringkasan' => $calc['legs'],
-            ]);
-
-            foreach ($calc['resolved_items'] as $idx => $item) {
-                MisiLapanganItem::create([
-                    'misi_lapangan_id' => $misi->id,
-                    'penugasan_id' => $item['penugasan_id'],
-                    'sub_kegiatan_id' => $item['sub_kegiatan_id'],
-                    'desa_iddesa' => $item['desa_iddesa'],
-                    'desa_nama' => $item['desa_nama'],
-                    'kecamatan_nama' => $item['kecamatan_nama'],
-                    'jumlah_satuan' => $item['jumlah_satuan'],
-                    'estimasi_jam_per_satuan' => $item['estimasi_jam_per_satuan'],
-                    'total_jam_kerja' => $item['total_jam_kerja'],
-                    'urutan' => $idx + 1,
-                ]);
-            }
-        });
 
         return response()->json([
             'ok' => true,

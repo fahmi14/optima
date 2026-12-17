@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\AlokasiTransport;
 use App\Models\Kecamatan;
 use App\Models\MasterKegiatan;
+use App\Models\MisiLapangan;
 use App\Models\Penugasan;
 use App\Models\PeriodeKegiatan;
 use App\Models\TimKerja;
@@ -27,92 +28,12 @@ class DashboardController extends Controller
         $user = auth()->user();
 
         if ($user->hasAnyRole(['organik', 'mitra'])) {
-            $filter = $request->input('filter', 'aktif');
-            if (!in_array($filter, ['aktif', 'mendatang', 'selesai', 'semua'], true)) {
-                $filter = 'aktif';
-            }
-
-            $tahun = $request->input('tahun');
-            $tglMulaiFilter = $request->input('tgl_mulai');
-            $tglSelesaiFilter = $request->input('tgl_selesai');
-            $search = trim((string) $request->input('search', ''));
-
-            $rawUserTasks = Penugasan::with([
-                'subKegiatan.periodeKegiatan.masterKegiatan.timKerja',
-                'kecamatan',
-                'alokasiTransports',
-            ])
+            $rawUserTasks = Penugasan::with(['subKegiatan.periodeKegiatan'])
                 ->where('user_id', $user->id)
-                ->orderByRaw('deadline_tugas IS NULL, deadline_tugas ASC')
-                ->get();
+                ->get(['id', 'sub_kegiatan_id', 'status', 'deadline_tugas']);
 
-            $tahunList = $rawUserTasks
-                ->map(fn ($t) => $t->subKegiatan?->periodeKegiatan?->masterKegiatan?->tahun)
-                ->filter()
-                ->unique()
-                ->sortDesc()
-                ->values();
-
-            $allUserTasks = $rawUserTasks->filter(function ($t) use ($tahun, $tglMulaiFilter, $tglSelesaiFilter, $search) {
-                $kegTahun = (string) ($t->subKegiatan?->periodeKegiatan?->masterKegiatan?->tahun ?? '');
-                if ($tahun && $kegTahun !== (string) $tahun) {
-                    return false;
-                }
-
-                $start = $t->subKegiatan?->periodeKegiatan?->tgl_mulai?->format('Y-m-d')
-                    ?? $t->deadline_tugas?->format('Y-m-d');
-                $end = $t->subKegiatan?->periodeKegiatan?->tgl_selesai?->format('Y-m-d')
-                    ?? $t->deadline_tugas?->format('Y-m-d')
-                    ?? $start;
-
-                if ($tglMulaiFilter || $tglSelesaiFilter) {
-                    if (!$start && !$end) {
-                        return false;
-                    }
-                    $s = $start ?: $end;
-                    $e = $end ?: $start;
-                    if ($tglMulaiFilter && $e < $tglMulaiFilter) {
-                        return false;
-                    }
-                    if ($tglSelesaiFilter && $s > $tglSelesaiFilter) {
-                        return false;
-                    }
-                }
-
-                if ($search !== '') {
-                    $haystack = mb_strtolower(trim(
-                        ($t->subKegiatan?->nama ?? '') . ' ' .
-                        ($t->subKegiatan?->periodeKegiatan?->masterKegiatan?->nama ?? '') . ' ' .
-                        ($t->subKegiatan?->periodeKegiatan?->nama_periode ?? '') . ' ' .
-                        ($t->kecamatan?->nama ?? '')
-                    ));
-                    if (!str_contains($haystack, mb_strtolower($search))) {
-                        return false;
-                    }
-                }
-
-                return true;
-            })->values();
-
-            $aktifTasks = $allUserTasks->where('status', '!=', 'Selesai');
-            $mendatangTasks = $allUserTasks->filter(function ($t) {
-                $tglMulai = $t->subKegiatan?->periodeKegiatan?->tgl_mulai;
-                return $t->status === 'Belum Mulai' || ($tglMulai && $tglMulai->gt(today()));
-            });
-            $selesaiTasks = $allUserTasks->where('status', 'Selesai');
-
-            $tugasList = match ($filter) {
-                'mendatang' => $mendatangTasks->values(),
-                'selesai' => $selesaiTasks->values(),
-                'semua' => $allUserTasks->values(),
-                default => $aktifTasks->values(),
-            };
-
-            $countAktif = $aktifTasks->count();
-            $countMendatang = $mendatangTasks->count();
-            $countSelesai = $selesaiTasks->count();
-
-            $totalTugasAktif = $countAktif;
+            $aktifTasks = $rawUserTasks->where('status', '!=', 'Selesai');
+            $totalTugasAktif = $aktifTasks->count();
             $tugasMendekatiDeadline = $aktifTasks->filter(function ($t) {
                 return $t->deadline_tugas
                     && $t->deadline_tugas->isBetween(today(), today()->addDays(3));
@@ -126,37 +47,38 @@ class DashboardController extends Controller
                 ->where('status_spj', '!=', 'Ditolak')
                 ->sum('nominal');
 
-            $recordedPerjadinUrls = \App\Models\LaporanPerjadin::where('user_id', $user->id)
-                ->get(['id', 'tanggal'])
-                ->mapWithKeys(fn ($lp) => [$lp->tanggal->format('Y-m-d') => route('perjadin.edit', $lp->id)])
-                ->all();
+            $bulanIniStart = now()->startOfMonth()->toDateString();
+            $bulanIniEnd = now()->endOfMonth()->toDateString();
+            $misiBulanIniList = MisiLapangan::with([
+                'items.penugasan.subKegiatan.periodeKegiatan.masterKegiatan',
+                'approverTimKerja:id,nama',
+            ])
+                ->where('user_id', $user->id)
+                ->where('status', '!=', 'Ditolak')
+                ->whereBetween('tanggal_misi', [$bulanIniStart, $bulanIniEnd])
+                ->orderByDesc('tanggal_misi')
+                ->orderByDesc('id')
+                ->get();
 
-            $recordedPlanningDates = \App\Models\RencanaHarian::where('user_id', $user->id)
-                ->pluck('tanggal')
-                ->map(fn ($t) => \Carbon\Carbon::parse($t)->format('Y-m-d'))
-                ->unique()
-                ->values()
-                ->all();
+            $misiBulanIniCount = $misiBulanIniList->count();
+            $totalWaktuBulanIniJam = round((float) $misiBulanIniList->sum('total_waktu_jam'), 2);
+            $totalJarakBulanIniKm = round((float) $misiBulanIniList->sum('total_jarak_km'), 2);
+            $totalNominalMisiBulanIni = (float) $misiBulanIniList
+                ->where('memenuhi_syarat', true)
+                ->sum('nominal_transport');
 
             return view('dashboard-pegawai', [
-                'tugasAktif' => $tugasList,
-                'wizardTasks' => $rawUserTasks,
-                'recordedPerjadinUrls' => $recordedPerjadinUrls,
-                'recordedPlanningDates' => $recordedPlanningDates,
-                'filter' => $filter,
-                'tahunList' => $tahunList,
-                'tahun' => $tahun,
-                'tglMulai' => $tglMulaiFilter,
-                'tglSelesai' => $tglSelesaiFilter,
-                'search' => $search,
-                'countAktif' => $countAktif,
-                'countMendatang' => $countMendatang,
-                'countSelesai' => $countSelesai,
                 'totalTugasAktif' => $totalTugasAktif,
                 'tugasMendekatiDeadline' => $tugasMendekatiDeadline,
                 'tugasOverdue' => $tugasOverdue,
                 'workload' => $workload,
                 'totalHakTransport' => $totalHakTransport,
+                'misiBulanIniCount' => $misiBulanIniCount,
+                'totalWaktuBulanIniJam' => $totalWaktuBulanIniJam,
+                'totalJarakBulanIniKm' => $totalJarakBulanIniKm,
+                'totalNominalMisiBulanIni' => $totalNominalMisiBulanIni,
+                'misiBulanIniList' => $misiBulanIniList,
+                'bulanLabel' => now()->translatedFormat('F Y'),
             ]);
         }
 
@@ -439,5 +361,118 @@ class DashboardController extends Controller
         })->sortByDesc('total_honor')->values();
 
         return DataTables::collection($rows)->toJson();
+    }
+
+    public function kegiatanSaya(Request $request): View
+    {
+        $user = auth()->user();
+
+        $filter = $request->input('filter', 'aktif');
+        if (!in_array($filter, ['aktif', 'mendatang', 'selesai', 'semua'], true)) {
+            $filter = 'aktif';
+        }
+
+        $tahun = $request->input('tahun');
+        $tglMulaiFilter = $request->input('tgl_mulai');
+        $tglSelesaiFilter = $request->input('tgl_selesai');
+        $search = trim((string) $request->input('search', ''));
+
+        $rawUserTasks = Penugasan::with([
+            'subKegiatan.periodeKegiatan.masterKegiatan.timKerja',
+            'kecamatan',
+            'alokasiTransports',
+        ])
+            ->where('user_id', $user->id)
+            ->orderByRaw('deadline_tugas IS NULL, deadline_tugas ASC')
+            ->get();
+
+        $tahunList = $rawUserTasks
+            ->map(fn ($t) => $t->subKegiatan?->periodeKegiatan?->masterKegiatan?->tahun)
+            ->filter()
+            ->unique()
+            ->sortDesc()
+            ->values();
+
+        $allUserTasks = $rawUserTasks->filter(function ($t) use ($tahun, $tglMulaiFilter, $tglSelesaiFilter, $search) {
+            $kegTahun = (string) ($t->subKegiatan?->periodeKegiatan?->masterKegiatan?->tahun ?? '');
+            if ($tahun && $kegTahun !== (string) $tahun) {
+                return false;
+            }
+
+            $start = $t->subKegiatan?->periodeKegiatan?->tgl_mulai?->format('Y-m-d')
+                ?? $t->deadline_tugas?->format('Y-m-d');
+            $end = $t->subKegiatan?->periodeKegiatan?->tgl_selesai?->format('Y-m-d')
+                ?? $t->deadline_tugas?->format('Y-m-d')
+                ?? $start;
+
+            if ($tglMulaiFilter || $tglSelesaiFilter) {
+                if (!$start && !$end) {
+                    return false;
+                }
+                $s = $start ?: $end;
+                $e = $end ?: $start;
+                if ($tglMulaiFilter && $e < $tglMulaiFilter) {
+                    return false;
+                }
+                if ($tglSelesaiFilter && $s > $tglSelesaiFilter) {
+                    return false;
+                }
+            }
+
+            if ($search !== '') {
+                $haystack = mb_strtolower(trim(
+                    ($t->subKegiatan?->nama ?? '') . ' ' .
+                    ($t->subKegiatan?->periodeKegiatan?->masterKegiatan?->nama ?? '') . ' ' .
+                    ($t->subKegiatan?->periodeKegiatan?->nama_periode ?? '') . ' ' .
+                    ($t->kecamatan?->nama ?? '')
+                ));
+                if (!str_contains($haystack, mb_strtolower($search))) {
+                    return false;
+                }
+            }
+
+            return true;
+        })->values();
+
+        $aktifTasks = $allUserTasks->where('status', '!=', 'Selesai');
+        $mendatangTasks = $allUserTasks->filter(function ($t) {
+            $tglMulai = $t->subKegiatan?->periodeKegiatan?->tgl_mulai;
+            return $t->status === 'Belum Mulai' || ($tglMulai && $tglMulai->gt(today()));
+        });
+        $selesaiTasks = $allUserTasks->where('status', 'Selesai');
+
+        $tugasList = match ($filter) {
+            'mendatang' => $mendatangTasks->values(),
+            'selesai' => $selesaiTasks->values(),
+            'semua' => $allUserTasks->values(),
+            default => $aktifTasks->values(),
+        };
+
+        // Link Misi Lapangan yang sudah dibuat per penugasan_id
+        $misiByPenugasan = \App\Models\MisiLapanganItem::with('misiLapangan:id,user_id,tanggal_misi,status,total_jarak_km,total_waktu_jam,nominal_transport,memenuhi_syarat')
+            ->whereIn('penugasan_id', $rawUserTasks->pluck('id'))
+            ->whereHas('misiLapangan', fn ($q) => $q->where('user_id', $user->id))
+            ->get()
+            ->groupBy('penugasan_id')
+            ->map(fn ($items) => $items->pluck('misiLapangan')->filter()->unique('id')->sortByDesc('tanggal_misi')->values());
+
+        $totalHakTransport = (float) $user->alokasiTransports()
+            ->where('status_spj', '!=', 'Ditolak')
+            ->sum('nominal');
+
+        return view('kegiatan-saya', [
+            'tugasAktif' => $tugasList,
+            'misiByPenugasan' => $misiByPenugasan,
+            'filter' => $filter,
+            'tahunList' => $tahunList,
+            'tahun' => $tahun,
+            'tglMulai' => $tglMulaiFilter,
+            'tglSelesai' => $tglSelesaiFilter,
+            'search' => $search,
+            'countAktif' => $aktifTasks->count(),
+            'countMendatang' => $mendatangTasks->count(),
+            'countSelesai' => $selesaiTasks->count(),
+            'totalHakTransport' => $totalHakTransport,
+        ]);
     }
 }

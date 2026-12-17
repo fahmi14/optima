@@ -63,6 +63,7 @@ Route::middleware('auth')->group(function () {
 
     // Dashboard Utama / Eksekutif
     Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
+    Route::get('/kegiatan-saya', [DashboardController::class, 'kegiatanSaya'])->name('kegiatan-saya.index');
     Route::get('/dashboard/beban-organik-data', [DashboardController::class, 'bebanOrganikData'])->name('dashboard.beban_organik_data');
     Route::get('/dashboard/beban-mitra-data', [DashboardController::class, 'bebanMitraData'])->name('dashboard.beban_mitra_data');
     Route::get('/dashboard/alokasi-honor-data', [DashboardController::class, 'alokasiHonorData'])->name('dashboard.alokasi_honor_data');
