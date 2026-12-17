@@ -264,10 +264,10 @@ class RencanaKegiatanController extends Controller
             ->get();
 
         $users = $this->buildAllocatedPetugasQuery($tahun, $tipe, $bulan, $timKerjaId)
-            ->select(['users.id', 'users.name', 'users.tipe', 'users.nip', 'users.tim_kerja_id'])
+            ->select(['users.id', 'users.name', 'users.email', 'users.tipe', 'users.nip', 'users.tim_kerja_id'])
             ->with([
                 'timKerja:id,nama',
-                'masterMitra:id,user_id,sobat_id',
+                'masterMitra:id,user_id,sobat_id,email',
                 'rencanaKegiatans' => function ($q) use ($tahun, $bulan, $timKerjaId) {
                     $this->applyRencanaFilters($q, $tahun, $bulan, $timKerjaId, 'rencana_kegiatans.');
                     $q->select('rencana_kegiatans.id');
@@ -283,14 +283,16 @@ class RencanaKegiatanController extends Controller
         $sheet = $spreadsheet->getActiveSheet();
         $sheet->setTitle('Rencana Kegiatan ' . $tahun);
 
-        $totalCols = 2 + $rencanas->count();
+        $totalCols = 3 + $rencanas->count();
         $lastColLetter = Coordinate::stringFromColumnIndex($totalCols);
 
         // Baris 1-3 Header persis seperti tabel matriks di menu Rencana Kegiatan
-        $sheet->setCellValue('A1', 'Petugas');
+        $sheet->setCellValue('A1', 'Email');
         $sheet->mergeCells('A1:A3');
-        $sheet->setCellValue('B1', 'Total Kegiatan');
+        $sheet->setCellValue('B1', 'Petugas');
         $sheet->mergeCells('B1:B3');
+        $sheet->setCellValue('C1', 'Total Kegiatan');
+        $sheet->mergeCells('C1:C3');
 
         // Merge Tim Kerja pada baris 1
         $timGroups = [];
@@ -304,7 +306,7 @@ class RencanaKegiatanController extends Controller
             }
         }
 
-        $colCursor = 3;
+        $colCursor = 4;
         foreach ($timGroups as $tg) {
             $startCol = Coordinate::stringFromColumnIndex($colCursor);
             $endCol = Coordinate::stringFromColumnIndex($colCursor + $tg['count'] - 1);
@@ -317,7 +319,7 @@ class RencanaKegiatanController extends Controller
 
         // Baris 2: Bulan & Baris 3: Nama Kegiatan
         foreach ($rencanas as $idx => $rencana) {
-            $colLetter = Coordinate::stringFromColumnIndex(3 + $idx);
+            $colLetter = Coordinate::stringFromColumnIndex(4 + $idx);
             $bMulai = $bulanNames[$rencana->bulan_mulai] ?? $rencana->bulan_mulai;
             $bSelesai = $bulanNames[$rencana->bulan_selesai] ?? $rencana->bulan_selesai;
             $bulanHeader = $rencana->bulan_mulai === $rencana->bulan_selesai ? $bMulai : "{$bMulai} – {$bSelesai}";
@@ -335,12 +337,14 @@ class RencanaKegiatanController extends Controller
                 ? ($user->timKerja?->nama ?? 'Organik BPS')
                 : ('SOBAT: ' . ($user->masterMitra?->sobat_id ?? '-'));
             $involvedSet = $user->rencanaKegiatans->pluck('id')->map(fn ($id) => (int) $id)->flip();
+            $email = $user->email ?: ($user->masterMitra?->email ?? '-');
 
-            $sheet->setCellValue("A{$rowNum}", $this->properPersonName((string) $user->name) . " ({$subLabel})");
-            $sheet->setCellValue("B{$rowNum}", (int) $user->total_kegiatan);
+            $sheet->setCellValue("A{$rowNum}", $email);
+            $sheet->setCellValue("B{$rowNum}", $this->properPersonName((string) $user->name) . " ({$subLabel})");
+            $sheet->setCellValue("C{$rowNum}", (int) $user->total_kegiatan);
 
             foreach ($rencanas as $idx => $rencana) {
-                $colLetter = Coordinate::stringFromColumnIndex(3 + $idx);
+                $colLetter = Coordinate::stringFromColumnIndex(4 + $idx);
                 if (isset($involvedSet[(int) $rencana->id])) {
                     $sheet->setCellValue("{$colLetter}{$rowNum}", '✓');
                     $colTotals[$idx]++;
@@ -350,10 +354,11 @@ class RencanaKegiatanController extends Controller
         }
 
         // Footer Total Petugas
-        $sheet->setCellValue("A{$rowNum}", 'Total Petugas');
-        $sheet->setCellValue("B{$rowNum}", $users->count());
+        $sheet->setCellValue("A{$rowNum}", '');
+        $sheet->setCellValue("B{$rowNum}", 'Total Petugas');
+        $sheet->setCellValue("C{$rowNum}", $users->count());
         foreach ($rencanas as $idx => $rencana) {
-            $colLetter = Coordinate::stringFromColumnIndex(3 + $idx);
+            $colLetter = Coordinate::stringFromColumnIndex(4 + $idx);
             $sheet->setCellValue("{$colLetter}{$rowNum}", $colTotals[$idx]);
         }
 
@@ -366,37 +371,38 @@ class RencanaKegiatanController extends Controller
                 'wrapText' => true,
             ],
         ]);
-        $sheet->getStyle('A1:B3')->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB('FFF8FAFC');
-        if ($totalCols > 2) {
-            $sheet->getStyle("C1:{$lastColLetter}1")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB('FFEEF2FF');
-            $sheet->getStyle("C2:{$lastColLetter}2")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB('FFF0F9FF');
-            $sheet->getStyle("C3:{$lastColLetter}3")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB('FFF8FAFC');
+        $sheet->getStyle('A1:C3')->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB('FFF8FAFC');
+        if ($totalCols > 3) {
+            $sheet->getStyle("D1:{$lastColLetter}1")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB('FFEEF2FF');
+            $sheet->getStyle("D2:{$lastColLetter}2")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB('FFF0F9FF');
+            $sheet->getStyle("D3:{$lastColLetter}3")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB('FFF8FAFC');
         }
 
         if ($rowNum > 4) {
             $lastDataRow = $rowNum - 1;
-            $sheet->getStyle("B4:{$lastColLetter}{$lastDataRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+            $sheet->getStyle("C4:{$lastColLetter}{$lastDataRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
         }
 
         $sheet->getStyle("A{$rowNum}:{$lastColLetter}{$rowNum}")->applyFromArray([
             'font' => ['bold' => true, 'size' => 10],
             'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['ARGB' => 'FFF1F5F9']],
         ]);
-        $sheet->getStyle("B{$rowNum}:{$lastColLetter}{$rowNum}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+        $sheet->getStyle("C{$rowNum}:{$lastColLetter}{$rowNum}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
 
         $sheet->getStyle("A1:{$lastColLetter}{$rowNum}")->getBorders()->getAllBorders()
             ->setBorderStyle(\PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN)
             ->getColor()->setARGB('FFE2E8F0');
 
-        $sheet->getColumnDimension('A')->setWidth(36);
-        $sheet->getColumnDimension('B')->setWidth(15);
-        for ($c = 3; $c <= $totalCols; $c++) {
+        $sheet->getColumnDimension('A')->setWidth(28);
+        $sheet->getColumnDimension('B')->setWidth(36);
+        $sheet->getColumnDimension('C')->setWidth(15);
+        for ($c = 4; $c <= $totalCols; $c++) {
             $sheet->getColumnDimension(Coordinate::stringFromColumnIndex($c))->setWidth(20);
         }
         $sheet->getRowDimension(1)->setRowHeight(24);
         $sheet->getRowDimension(2)->setRowHeight(20);
         $sheet->getRowDimension(3)->setRowHeight(34);
-        $sheet->freezePane('C4');
+        $sheet->freezePane('D4');
 
         $fileName = "Rencana_Kegiatan_{$tahun}.xlsx";
         return response()->streamDownload(function () use ($spreadsheet) {
