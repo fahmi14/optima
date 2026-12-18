@@ -418,7 +418,13 @@
                                 @endforeach
                             </td>
                             <td class="py-3.5 px-5 text-[11px] text-slate-700 font-semibold">
-                                {{ $ap->formatSumberAnggaranLabel() }}
+                                <div>{{ $ap->formatSumberAnggaranLabel() }}</div>
+                                @if(!$ap->hasSuratTugas())
+                                    <div class="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-semibold">
+                                        <i data-lucide="alert-triangle" class="w-3 h-3 shrink-0"></i>
+                                        <span>Belum ada No. Surat Tugas</span>
+                                    </div>
+                                @endif
                             </td>
                             <td class="py-3.5 px-5 text-right whitespace-nowrap">
                                 <div class="font-semibold">{{ number_format((float) $ap->total_jarak_km, 2, ',', '.') }} km</div>
@@ -427,7 +433,8 @@
                             <td class="py-3.5 px-5 text-center whitespace-nowrap">
                                 @if($ap->status === 'Menunggu Persetujuan')
                                     <div class="inline-flex items-center gap-2">
-                                        <form method="POST" action="{{ route('misi-lapangan.approve', $ap) }}">
+                                        <form method="POST" action="{{ route('misi-lapangan.approve', $ap) }}"
+                                            @if(!$ap->hasSuratTugas()) onsubmit="return confirm('Perhatian: Tahapan kegiatan ini belum memiliki Nomor Surat Tugas. Sebaiknya lengkapi surat tugas terlebih dahulu agar laporan dapat di-generate dengan sempurna.\n\nTetap lanjutkan menyetujui misi ini?')" @endif>
                                             @csrf
                                             <button type="submit" class="misi-ease active:scale-[0.97] px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold cursor-pointer shadow-2xs">Setujui</button>
                                         </form>

@@ -450,7 +450,7 @@ class NoSuratController extends Controller
     {
         $tglStr = $date->format('Y-m-d');
         $tahun = $date->year;
-        $stepPerDay = 5;
+        $stepPerDay = ($jenis === NoSurat::JENIS_SK && $date->month === 1) ? 10 : 5;
 
         $usedQuery = NoSurat::query()
             ->where('jenis', $jenis)
@@ -460,7 +460,7 @@ class NoSuratController extends Controller
         }
         $used = $usedQuery->count();
 
-        if ($jenis === NoSurat::JENIS_SURAT_TUGAS) {
+        if (in_array($jenis, [NoSurat::JENIS_SURAT_TUGAS, NoSurat::JENIS_SK], true)) {
             $holidayMap = HariLibur::mapByDate($tahun);
             $targetDay = $date->copy()->startOfDay();
             $holLabel = HariLibur::holidayLabel($targetDay, $holidayMap);
@@ -472,7 +472,7 @@ class NoSuratController extends Controller
                     'is_full' => true,
                     'next_urut' => null,
                     'range_label' => null,
-                    'error' => "Tanggal yang dipilih adalah {$holLabel}. Nomor Surat Tugas hanya dialokasikan pada hari kerja.",
+                    'error' => "Tanggal yang dipilih adalah {$holLabel}. " . ($jenis === NoSurat::JENIS_SK ? 'Nomor SK' : 'Nomor Surat Tugas') . ' hanya dialokasikan pada hari kerja.',
                 ];
             }
 
@@ -544,7 +544,7 @@ class NoSuratController extends Controller
                 'remaining' => 999,
                 'is_full' => false,
                 'next_urut' => $candidate,
-                'range_label' => 'Jarak +5/hari kerja (tanpa kuota)',
+                'range_label' => "Jarak +{$stepPerDay}/hari kerja (tanpa kuota)",
                 'error' => null,
             ];
         }

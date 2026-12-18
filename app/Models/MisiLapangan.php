@@ -96,4 +96,17 @@ class MisiLapangan extends Model
     {
         return $this->belongsTo(AlokasiTransport::class, 'alokasi_transport_id');
     }
+
+    public function hasSuratTugas(): bool
+    {
+        if (!empty(trim((string) ($this->subKegiatan?->no_surat_tugas ?? '')))) {
+            return true;
+        }
+        foreach ($this->items as $it) {
+            if (!empty(trim((string) ($it->penugasan?->subKegiatan?->no_surat_tugas ?? '')))) {
+                return true;
+            }
+        }
+        return false;
+    }
 }

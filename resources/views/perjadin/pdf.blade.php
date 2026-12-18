@@ -97,15 +97,16 @@
 </head>
 <body>
     @php
-        $tujuanList = $perjadin->items->map(function ($it) {
+        $tujuanItems = $perjadin->items->map(function ($it) {
             $parts = [];
             if ($it->desa_tujuan) $parts[] = 'Desa ' . $it->desa_tujuan;
             if ($it->kecamatan_tujuan) $parts[] = 'Kec. ' . $it->kecamatan_tujuan;
             return implode(', ', $parts);
-        })->filter()->unique()->implode('; ');
+        })->filter()->unique()->values();
+        $tujuanText = $tujuanItems->isNotEmpty() ? $tujuanItems->implode("\n") : 'Kabupaten Wonosobo';
+        $tujuanInlineText = $tujuanItems->isNotEmpty() ? $tujuanItems->implode('; ') : 'Kabupaten Wonosobo';
         \Carbon\Carbon::setLocale('id');
-        $tujuanText = $tujuanList ?: 'Kabupaten Wonosobo';
-        $jadwalText = $perjadin->tanggal->locale('id')->translatedFormat('l, d F Y');
+        $jadwalText = $perjadin->tanggal->locale('id')->translatedFormat('d F Y');
         $waktuMulai = $perjadin->waktu_berangkat ? $perjadin->waktu_berangkat->format('H.i') : '-';
         $waktuPulang = $perjadin->waktu_pulang ? $perjadin->waktu_pulang->format('H.i') : '-';
     @endphp
@@ -125,7 +126,7 @@
         </tr>
         <tr>
             <td class="label-col">2. Tujuan</td>
-            <td class="val-col">{{ $tujuanText }}</td>
+            <td class="val-col">{!! nl2br(e($tujuanText)) !!}</td>
             <td class="label-col">5. Anggaran / Kegiatan Yang<br>&nbsp;&nbsp;&nbsp;Diperiksa</td>
             <td class="val-col" style="text-align:center;">{{ $perjadin->anggaran_diperiksa ?: '054' }}</td>
         </tr>
@@ -143,7 +144,7 @@
         </tr>
         <tr>
             <td style="padding: 10px;">
-                <p style="margin: 0 0 8px 0;">Melakukan perjalanan dari BPS Kab. Wonosobo ke {{ $tujuanText }}</p>
+                <p style="margin: 0 0 8px 0;">Melakukan perjalanan dari BPS Kab. Wonosobo ke {{ $tujuanInlineText }}</p>
                 <p style="margin: 0 0 10px 0;"><strong>Waktu: {{ $waktuMulai }} - {{ $waktuPulang }} WIB</strong></p>
 
                 @foreach($perjadin->items as $idx => $item)
@@ -198,44 +199,53 @@
         </tr>
     </table>
 
-    <table class="box">
-        <tr>
-            <th class="section-header">D. FOTO - FOTO KEGIATAN</th>
-        </tr>
-        <tr>
-            <td style="padding: 6px;">
-                <table class="photo-grid">
-                    @foreach($perjadin->fotos->chunk(2) as $pair)
-                        <tr>
-                            @foreach($pair as $foto)
-                                @php
-                                    $absPath = public_path($foto->file_path);
-                                    $imgSrc = file_exists($absPath) ? 'data:image/' . pathinfo($absPath, PATHINFO_EXTENSION) . ';base64,' . base64_encode(file_get_contents($absPath)) : '';
-                                @endphp
-                                <td class="photo-cell" align="center" style="text-align: center;">
-                                    <div class="photo-wrap" align="center" style="text-align: center;">
-                                        @if($imgSrc)
-                                            @if($isWord ?? false)
-                                                <img src="{{ $imgSrc }}" width="240" style="width: 240px; height: auto;" alt="Foto Kegiatan">
-                                            @else
-                                                <img src="{{ $imgSrc }}" alt="Foto Kegiatan">
-                                            @endif
-                                        @endif
-                                    </div>
-                                    <p class="photo-meta" align="center" style="text-align: center; margin: 6px 0 2px 0;">
-                                        {{ $foto->caption ?: 'Dokumentasi Kegiatan Lapangan' }}
-                                    </p>
-                                </td>
+    @if($perjadin->fotos->isNotEmpty())
+        @foreach($perjadin->fotos->chunk(4) as $pageIdx => $photoPage)
+            @if($isWord ?? false)
+                <br clear="all" style="page-break-before: always;" />
+            @else
+                <div class="page-break"></div>
+            @endif
+            <table class="box" style="page-break-inside: avoid;">
+                <tr>
+                    <th class="section-header">D. FOTO - FOTO KEGIATAN{{ $pageIdx > 0 ? ' (' . ($pageIdx + 1) . ')' : '' }}</th>
+                </tr>
+                <tr>
+                    <td style="padding: 6px;">
+                        <table class="photo-grid">
+                            @foreach($photoPage->chunk(2) as $pair)
+                                <tr>
+                                    @foreach($pair as $foto)
+                                        @php
+                                            $absPath = public_path($foto->file_path);
+                                            $imgSrc = file_exists($absPath) ? 'data:image/' . pathinfo($absPath, PATHINFO_EXTENSION) . ';base64,' . base64_encode(file_get_contents($absPath)) : '';
+                                        @endphp
+                                        <td class="photo-cell" align="center" style="text-align: center;">
+                                            <div class="photo-wrap" align="center" style="text-align: center;">
+                                                @if($imgSrc)
+                                                    @if($isWord ?? false)
+                                                        <img src="{{ $imgSrc }}" width="230" style="width: 230px; height: auto;" alt="Foto Kegiatan">
+                                                    @else
+                                                        <img src="{{ $imgSrc }}" style="width: 100%; max-width: 230px; height: auto; display: block; margin: 0 auto;" alt="Foto Kegiatan">
+                                                    @endif
+                                                @endif
+                                            </div>
+                                            <p class="photo-meta" align="center" style="text-align: center; margin: 6px 0 2px 0;">
+                                                {{ $foto->caption ?: 'Dokumentasi Kegiatan Lapangan' }}
+                                            </p>
+                                        </td>
+                                    @endforeach
+                                    @if($pair->count() === 1)
+                                        <td class="photo-cell">&nbsp;</td>
+                                    @endif
+                                </tr>
                             @endforeach
-                            @if($pair->count() === 1)
-                                <td class="photo-cell">&nbsp;</td>
-                            @endif
-                        </tr>
-                    @endforeach
-                </table>
-            </td>
-        </tr>
-    </table>
+                        </table>
+                    </td>
+                </tr>
+            </table>
+        @endforeach
+    @endif
 
     <!-- HALAMAN 2: SURAT PERNYATAAN -->
     @if($isWord ?? false)

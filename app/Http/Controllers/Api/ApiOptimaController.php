@@ -422,6 +422,7 @@ class ApiOptimaController extends Controller
                 ? "{$m->sumber_anggaran_sub_kegiatan_id}:{$m->sumber_anggaran_pok_item_id}"
                 : '',
             'sumber_anggaran_label' => $m->formatSumberAnggaranLabel(),
+            'has_surat_tugas' => $m->hasSuratTugas(),
             'approver_nama' => $m->approverTimKerja?->ketua_tim ?: ($m->approverTimKerja?->nama ?? '-'),
             'total_jarak_km' => (float) $m->total_jarak_km,
             'total_waktu_perjalanan_jam' => (float) $m->total_waktu_perjalanan_jam,
