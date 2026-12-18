@@ -338,11 +338,10 @@
             <table id="tbl-total-km" class="w-full text-left border-collapse text-xs">
                 <thead>
                     <tr class="bg-slate-50/80 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                        <th class="py-3 px-3">Pegawai / Mitra</th>
-                        <th class="py-3 px-3">Unit / Domisili</th>
+                        <th class="py-3 px-3">Pegawai Organik</th>
                         <th class="py-3 px-3 text-center">Jumlah Misi</th>
-                        <th class="py-3 px-3 text-right">Total Jarak (km)</th>
-                        <th class="py-3 px-3 text-right">Total Waktu (jam)</th>
+                        <th class="py-3 px-3 text-center">Total Jarak (km)</th>
+                        <th class="py-3 px-3 text-center">Total Waktu (jam)</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100"></tbody>
@@ -389,7 +388,7 @@
                     <tr class="bg-slate-50/80 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
                         <th class="py-3 px-3">Mitra Statistik</th>
                         <th class="py-3 px-3">Domisili &amp; Tahapan</th>
-                        <th class="py-3 px-3 text-right">Total Honor</th>
+                        <th class="py-3 px-3 text-center">Total Honor</th>
                         <th class="py-3 px-3 w-56">Indikator SBML</th>
                         <th class="py-3 px-3 text-center">Aksi</th>
                     </tr>
@@ -753,23 +752,13 @@ document.addEventListener('DOMContentLoaded', function () {
         },
         pageLength: 10,
         lengthMenu: [[10, 20, 50, 100], [10, 20, 50, 100]],
-        order: [[3, 'desc']],
+        order: [[2, 'desc']],
         language: dtLanguage,
         columns: [
             {
                 data: 'nama',
                 name: 'nama',
-                render: (data, type, row) => `
-                    <div>
-                        <p class="font-bold text-slate-800">${escapeHtml(row.nama)}</p>
-                        <p class="text-[10px] text-slate-400">${escapeHtml(row.tipe)}</p>
-                    </div>
-                `
-            },
-            {
-                data: 'info_unit',
-                name: 'info_unit',
-                render: (data) => `<span class="text-slate-600">${escapeHtml(data)}</span>`
+                render: (data, type, row) => `<p class="font-bold text-slate-800">${escapeHtml(row.nama)}</p>`
             },
             {
                 data: 'jumlah_misi',
@@ -780,13 +769,13 @@ document.addEventListener('DOMContentLoaded', function () {
             {
                 data: 'total_km',
                 name: 'total_km',
-                className: 'text-right font-bold text-indigo-700',
+                className: 'text-center font-bold text-indigo-700',
                 render: (data) => `${Number(data).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} km`
             },
             {
                 data: 'total_jam',
                 name: 'total_jam',
-                className: 'text-right font-semibold text-emerald-700',
+                className: 'text-center font-semibold text-emerald-700',
                 render: (data) => `${Number(data).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} jam`
             }
         ]
@@ -959,7 +948,7 @@ document.addEventListener('DOMContentLoaded', function () {
             {
                 data: 'total_honor',
                 name: 'total_honor',
-                className: 'text-right',
+                className: 'text-center',
                 render: (data) => `<span class="font-bold text-slate-800">Rp ${formatRupiah(data)}</span>`
             },
             {

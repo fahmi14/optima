@@ -129,7 +129,7 @@
                         <th class="py-3.5 px-4">Kegiatan &amp; Lokasi Kunjungan</th>
                         <th class="py-3.5 px-4 text-center">Foto</th>
                         <th class="py-3.5 px-4 text-center">Status</th>
-                        <th class="py-3.5 px-4 text-right">Aksi</th>
+                        <th class="py-3.5 px-4 text-center">Aksi</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
@@ -170,27 +170,29 @@
                                     {{ $isDone ? 'Clear' : 'Draft' }}
                                 </span>
                             </td>
-                            <td class="py-3.5 px-4 text-right whitespace-nowrap">
-                                <div class="inline-flex flex-wrap items-center justify-end gap-1.5">
-                                    <a href="{{ route('perjadin.edit', ['perjadin' => $lp, 'from' => 'kegiatan-saya']) }}" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold rounded-xl bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 transition">
+                            <td class="py-3.5 px-4 text-center whitespace-nowrap">
+                                <div class="inline-flex items-center justify-center gap-1.5">
+                                    <a href="{{ route('perjadin.edit', ['perjadin' => $lp, 'from' => 'kegiatan-saya']) }}" title="Edit Laporan"
+                                        class="w-8 h-8 rounded-full bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200/80 inline-flex items-center justify-center transition">
                                         <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
-                                        <span>Edit</span>
                                     </a>
-                                    <a href="{{ $pdfUrl }}" target="_blank" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition">
+                                    <a href="{{ $pdfUrl }}" target="_blank" title="Lihat PDF"
+                                        class="w-8 h-8 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200/80 inline-flex items-center justify-center transition">
                                         <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
-                                        <span>PDF</span>
                                     </a>
-                                    <a href="{{ route('perjadin.word', $lp) }}" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold rounded-xl bg-sky-50 text-sky-700 border border-sky-200 hover:bg-sky-100 transition">
+                                    <a href="{{ route('perjadin.word', $lp) }}" title="Download Word"
+                                        class="w-8 h-8 rounded-full bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200/80 inline-flex items-center justify-center transition">
                                         <i data-lucide="file-down" class="w-3.5 h-3.5"></i>
-                                        <span>Word</span>
                                     </a>
-                                    <button type="button" @click="copyLink({{ $lp->id }}, '{{ $pdfUrl }}')" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold rounded-xl bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 transition cursor-pointer">
-                                        <i data-lucide="copy" class="w-3.5 h-3.5"></i>
-                                        <span x-text="copiedId === {{ $lp->id }} ? 'Tersalin!' : 'Salin Link'"></span>
+                                    <button type="button" @click="copyLink({{ $lp->id }}, '{{ $pdfUrl }}')" :title="copiedId === {{ $lp->id }} ? 'Link Tersalin!' : 'Salin Link PDF'"
+                                        :class="copiedId === {{ $lp->id }} ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-slate-50 hover:bg-slate-100 text-slate-600 border-slate-200/80'"
+                                        class="w-8 h-8 rounded-full border inline-flex items-center justify-center transition cursor-pointer">
+                                        <i x-show="copiedId !== {{ $lp->id }}" data-lucide="copy" class="w-3.5 h-3.5"></i>
+                                        <i x-show="copiedId === {{ $lp->id }}" x-cloak data-lucide="check" class="w-3.5 h-3.5"></i>
                                     </button>
-                                    <button type="button" @click="openDeleteModal({{ $lp->id }}, '{{ addslashes($tglIndo) }}')" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold rounded-xl bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 transition cursor-pointer">
+                                    <button type="button" @click="openDeleteModal({{ $lp->id }}, '{{ addslashes($tglIndo) }}')" title="Hapus Laporan"
+                                        class="w-8 h-8 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200/80 inline-flex items-center justify-center transition cursor-pointer">
                                         <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-                                        <span>Hapus</span>
                                     </button>
                                 </div>
                             </td>

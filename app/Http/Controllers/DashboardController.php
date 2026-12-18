@@ -303,7 +303,8 @@ class DashboardController extends Controller
 
         $penugasans = Penugasan::with([
             'user.timKerja',
-            'subKegiatan.periodeKegiatan.masterKegiatan',
+            'subKegiatan.timKerja',
+            'subKegiatan.periodeKegiatan.masterKegiatan.timKerja',
         ])
             ->where(function ($q) {
                 $q->where('jumlah_hari_transport', '>', 0)
@@ -338,10 +339,14 @@ class DashboardController extends Controller
             }
             return true;
         })->map(function (Penugasan $p) {
+            $timNama = $p->subKegiatan?->timKerja?->nama
+                ?: ($p->subKegiatan?->periodeKegiatan?->masterKegiatan?->timKerja?->nama
+                ?: ($p->user?->timKerja?->nama ?? '-'));
+
             return [
                 'user_id' => $p->user_id,
                 'user_name' => $p->user?->name ?? '-',
-                'tim_kerja' => $p->user?->timKerja?->nama ?? '-',
+                'tim_kerja' => $timNama,
                 'kegiatan' => $p->subKegiatan?->periodeKegiatan?->masterKegiatan?->nama ?? '-',
                 'periode' => $p->subKegiatan?->periodeKegiatan?->nama_periode ?? '-',
                 'tahapan' => $p->subKegiatan?->nama ?? '-',
@@ -362,9 +367,10 @@ class DashboardController extends Controller
         $startOfMonth = $bulanFilter->copy()->startOfMonth()->toDateString();
         $endOfMonth = $bulanFilter->copy()->endOfMonth()->toDateString();
 
-        $misis = MisiLapangan::with(['user.timKerja', 'user.kecamatan'])
+        $misis = MisiLapangan::with(['user:id,name,tipe'])
             ->where('status', '!=', 'Ditolak')
             ->whereBetween('tanggal_misi', [$startOfMonth, $endOfMonth])
+            ->whereHas('user', fn ($uq) => $uq->where('tipe', 'organik'))
             ->when($timKerjaId, fn ($q) => $q->where('approver_tim_kerja_id', $timKerjaId))
             ->when($isKatimOnly, function ($q) use ($managedTimIds) {
                 $ids = !empty($managedTimIds) ? $managedTimIds : [0];
