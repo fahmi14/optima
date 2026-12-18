@@ -442,80 +442,81 @@ class PerjadinController extends Controller
             abort(403);
         }
 
+        Carbon::setLocale('id');
         $perjadin->load(['user', 'items', 'fotos.item']);
-
-        $phpWord = new \PhpOffice\PhpWord\PhpWord();
-        $phpWord->setDefaultFontName('Calibri');
-        $phpWord->setDefaultFontSize(11);
-
-        $section = $phpWord->addSection([
-            'marginTop' => 900,
-            'marginBottom' => 900,
-            'marginLeft' => 1100,
-            'marginRight' => 1100,
-        ]);
-
-        $section->addText('LAPORAN PERJALANAN DINAS / KUNJUNGAN LAPANGAN', ['bold' => true, 'size' => 13], ['alignment' => \PhpOffice\PhpWord\SimpleType\Jc::CENTER]);
-        $section->addText('BPS Kabupaten Wonosobo', ['size' => 10, 'color' => '64748B'], ['alignment' => \PhpOffice\PhpWord\SimpleType\Jc::CENTER]);
-        $section->addTextBreak(1);
-
-        $infoTable = $section->addTable(['borderSize' => 0, 'cellMargin' => 60]);
-        $rows = [
-            ['Nama Petugas', $perjadin->user?->name ?? '-'],
-            ['Tanggal Kunjungan', $perjadin->tanggal?->translatedFormat('d F Y') ?? '-'],
-            ['Waktu Berangkat', $perjadin->waktu_berangkat?->format('H:i') ?? '-'],
-            ['Waktu Pulang', $perjadin->waktu_pulang?->format('H:i') ?? '-'],
-            ['Status', $perjadin->status ?: 'Draft'],
-        ];
-        foreach ($rows as [$k, $v]) {
-            $infoTable->addRow();
-            $infoTable->addCell(2800)->addText($k, ['bold' => true, 'size' => 10]);
-            $infoTable->addCell(6200)->addText(': ' . $v, ['size' => 10]);
-        }
-
-        $section->addTextBreak(1);
-        $section->addText('Rincian Kegiatan Lapangan', ['bold' => true, 'size' => 11]);
-
-        $tbl = $section->addTable(['borderSize' => 6, 'borderColor' => 'CBD5E1', 'cellMargin' => 80]);
-        $tbl->addRow();
-        foreach (['No', 'Kegiatan', 'Lokasi', 'Pejabat / Responden', 'Temuan / Rincian', 'Status'] as $hdr) {
-            $tbl->addCell(1500, ['bgColor' => 'F1F5F9'])->addText($hdr, ['bold' => true, 'size' => 9]);
-        }
-        foreach ($perjadin->items as $idx => $it) {
-            $tbl->addRow();
-            $tbl->addCell(600)->addText((string) ($idx + 1), ['size' => 9]);
-            $tbl->addCell(2200)->addText($it->nama_kegiatan ?: '-', ['size' => 9]);
-            $tbl->addCell(1800)->addText(trim(($it->desa_tujuan ? 'Desa ' . $it->desa_tujuan . ', ' : '') . ($it->kecamatan_tujuan ? 'Kec. ' . $it->kecamatan_tujuan : '-')), ['size' => 9]);
-            $tbl->addCell(1600)->addText($it->pejabat_ditemui ?: '-', ['size' => 9]);
-            $tbl->addCell(2000)->addText($it->rincian_kegiatan ?: '-', ['size' => 9]);
-            $tbl->addCell(900)->addText($it->status ?: '-', ['size' => 9]);
-        }
-
-        if ($perjadin->fotos->isNotEmpty()) {
-            $section->addTextBreak(1);
-            $section->addText('Dokumentasi Foto Lapangan', ['bold' => true, 'size' => 11]);
-            foreach ($perjadin->fotos as $foto) {
-                $fullPath = public_path($foto->file_path);
-                if (is_file($fullPath)) {
-                    $section->addImage($fullPath, ['width' => 360]);
-                    $responden = $foto->item?->pejabat_ditemui ?: $perjadin->pejabat_dikunjungi ?: '-';
-                    $section->addText('Responden / Pejabat Ditemui: ' . $responden, ['bold' => true, 'size' => 9]);
-                    if ($foto->caption) {
-                        $section->addText($foto->caption, ['size' => 9, 'color' => '475569']);
-                    }
-                    $section->addTextBreak(1);
-                }
-            }
-        }
 
         $safeName = preg_replace('/[^A-Za-z0-9_\- ]/', '', $perjadin->user?->name ?? 'Petugas');
         $tglStr = $perjadin->tanggal?->format('Y-m-d') ?? date('Y-m-d');
-        $filename = "{$safeName} {$tglStr} Laporan_Perjadin.docx";
+        $filename = "{$safeName} {$tglStr} Laporan_Perjadin.doc";
 
-        $tmpFile = tempnam(sys_get_temp_dir(), 'perjadin_docx_');
-        \PhpOffice\PhpWord\IOFactory::createWriter($phpWord, 'Word2007')->save($tmpFile);
+        $rowsHtml = '';
+        foreach ($perjadin->items as $idx => $it) {
+            $lokasi = trim(($it->desa_tujuan ? 'Desa ' . $it->desa_tujuan . ', ' : '') . ($it->kecamatan_tujuan ? 'Kec. ' . $it->kecamatan_tujuan : '-'));
+            $rowsHtml .= '<tr>'
+                . '<td style="text-align:center;">' . ($idx + 1) . '</td>'
+                . '<td>' . e($it->nama_kegiatan ?: '-') . '</td>'
+                . '<td>' . e($lokasi) . '</td>'
+                . '<td>' . e($it->pejabat_ditemui ?: '-') . '</td>'
+                . '<td>' . e($it->rincian_kegiatan ?: '-') . '</td>'
+                . '<td style="text-align:center;">' . e($it->status ?: '-') . '</td>'
+                . '</tr>';
+        }
 
-        return response()->download($tmpFile, $filename)->deleteFileAfterSend(true);
+        $fotosHtml = '';
+        if ($perjadin->fotos->isNotEmpty()) {
+            $fotosHtml .= '<h4 style="margin-top:18px;">Dokumentasi Foto Lapangan</h4><table style="width:100%; border-collapse:collapse;" border="1" cellpadding="6">';
+            foreach ($perjadin->fotos->chunk(2) as $pair) {
+                $fotosHtml .= '<tr>';
+                foreach ($pair as $foto) {
+                    $absPath = public_path($foto->file_path);
+                    $imgTag = '';
+                    if (is_file($absPath)) {
+                        $ext = strtolower(pathinfo($absPath, PATHINFO_EXTENSION) ?: 'jpeg');
+                        if ($ext === 'jpg') {
+                            $ext = 'jpeg';
+                        }
+                        $b64 = base64_encode((string) file_get_contents($absPath));
+                        $imgTag = '<img src="data:image/' . $ext . ';base64,' . $b64 . '" width="225" style="height:auto;" />';
+                    }
+                    $responden = $foto->item?->pejabat_ditemui ?: ($perjadin->pejabat_dikunjungi ?: '-');
+                    $fotosHtml .= '<td style="width:50%; text-align:center; vertical-align:top;">'
+                        . $imgTag
+                        . '<div style="margin-top:6px; font-size:10pt;"><strong>Responden / Pejabat Ditemui: ' . e($responden) . '</strong></div>'
+                        . ($foto->caption ? '<div style="font-size:9pt; color:#475569;">' . e($foto->caption) . '</div>' : '')
+                        . '</td>';
+                }
+                if ($pair->count() === 1) {
+                    $fotosHtml .= '<td style="width:50%;"></td>';
+                }
+                $fotosHtml .= '</tr>';
+            }
+            $fotosHtml .= '</table>';
+        }
+
+        $html = '<!DOCTYPE html><html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">'
+            . '<head><meta charset="utf-8"><title>Laporan Perjalanan Dinas</title>'
+            . '<style>body{font-family:Calibri,Arial,sans-serif;font-size:11pt;} table{border-collapse:collapse;width:100%;} th,td{border:1px solid #cbd5e1;padding:6px;vertical-align:top;font-size:10pt;} th{background:#f1f5f9;}</style>'
+            . '</head><body>'
+            . '<h3 style="text-align:center;margin-bottom:2px;">LAPORAN PERJALANAN DINAS / KUNJUNGAN LAPANGAN</h3>'
+            . '<p style="text-align:center;margin-top:0;color:#64748b;">BPS Kabupaten Wonosobo</p>'
+            . '<table style="margin-bottom:14px;">'
+            . '<tr><td style="width:28%;font-weight:bold;">Nama Petugas</td><td>' . e($perjadin->user?->name ?? '-') . '</td></tr>'
+            . '<tr><td style="font-weight:bold;">Tanggal Kunjungan</td><td>' . e($perjadin->tanggal?->locale('id')->translatedFormat('l, d F Y') ?? '-') . '</td></tr>'
+            . '<tr><td style="font-weight:bold;">Waktu Berangkat</td><td>' . e($perjadin->waktu_berangkat?->format('H:i') ?? '-') . '</td></tr>'
+            . '<tr><td style="font-weight:bold;">Waktu Pulang</td><td>' . e($perjadin->waktu_pulang?->format('H:i') ?? '-') . '</td></tr>'
+            . '<tr><td style="font-weight:bold;">Status</td><td>' . e($perjadin->status ?: 'Draft') . '</td></tr>'
+            . '</table>'
+            . '<h4>Rincian Kegiatan Lapangan</h4>'
+            . '<table><thead><tr><th>No</th><th>Kegiatan</th><th>Lokasi</th><th>Pejabat / Responden</th><th>Temuan / Rincian</th><th>Status</th></tr></thead><tbody>'
+            . $rowsHtml
+            . '</tbody></table>'
+            . $fotosHtml
+            . '</body></html>';
+
+        return response($html, 200, [
+            'Content-Type' => 'application/msword; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
+        ]);
     }
 
     public function downloadPdf(LaporanPerjadin $perjadin): Response
@@ -536,6 +537,7 @@ class PerjadinController extends Controller
 
     private function renderPdfResponse(LaporanPerjadin $perjadin): Response
     {
+        Carbon::setLocale('id');
         $perjadin->load(['user', 'items', 'fotos']);
 
         $html = view('perjadin.pdf', compact('perjadin'))->render();

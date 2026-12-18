@@ -32,6 +32,8 @@ class MisiLapanganController extends Controller
         $myMisis = MisiLapangan::with([
             'items.penugasan.subKegiatan.periodeKegiatan.masterKegiatan',
             'pokItem',
+            'subKegiatan.pokTransportItem',
+            'subKegiatan.periodeKegiatan.masterKegiatan',
             'approverTimKerja',
             'approver:id,name',
         ])

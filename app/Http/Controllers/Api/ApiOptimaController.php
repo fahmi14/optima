@@ -135,7 +135,32 @@ class ApiOptimaController extends Controller
 
         $misiTasks = $this->misiService->buildTaskFormOptions($user->id, null);
 
+        $canApprove = $user->isAdmin() || $user->hasRole('katim');
+        $pendingApprovals = collect();
+        if ($canApprove) {
+            $apQuery = MisiLapangan::with([
+                'user:id,name',
+                'items.penugasan.subKegiatan.periodeKegiatan.masterKegiatan',
+                'pokItem:id,uraian_rincian',
+                'subKegiatan.pokTransportItem:id,uraian_rincian',
+                'approverTimKerja:id,nama,ketua_tim',
+            ])
+                ->where('status', 'Menunggu Persetujuan')
+                ->orderBy('tanggal_misi')
+                ->orderBy('id');
+            if (!$user->isAdmin()) {
+                $managedIds = $user->managedTimKerjaIds();
+                $apQuery->whereIn('approver_tim_kerja_id', !empty($managedIds) ? $managedIds : [0]);
+            }
+            $pendingApprovals = $apQuery->get()->map(function (MisiLapangan $m) {
+                return array_merge($this->formatMisiForApi($m), [
+                    'petugas_nama' => $m->user?->name ?? '-',
+                ]);
+            })->values();
+        }
+
         return response()->json([
+            'can_approve' => $canApprove,
             'workload' => $workload,
             'tasks' => $penugasans,
             'kecamatans' => $kecamatans,
@@ -144,7 +169,154 @@ class ApiOptimaController extends Controller
             'recorded_planning' => $recordedPlanning,
             'misi_lapangans' => $misiLapangans,
             'misi_tasks' => $misiTasks,
+            'pending_approvals' => $pendingApprovals,
         ]);
+    }
+
+    public function approveMisiLapangan(Request $request, MisiLapangan $misi): JsonResponse
+    {
+        $auth = $request->user();
+        if (!$auth->isAdmin()) {
+            $managedIds = $auth->managedTimKerjaIds();
+            if (!($auth->hasRole('katim') && in_array((int) $misi->approver_tim_kerja_id, $managedIds, true))) {
+                return response()->json(['ok' => false, 'message' => 'Anda tidak berwenang menyetujui misi ini.'], 403);
+            }
+        }
+        if ($misi->status === 'Disetujui') {
+            return response()->json(['ok' => false, 'message' => 'Misi Lapangan sudah berstatus Disetujui.'], 422);
+        }
+
+        $misi->load(['items', 'subKegiatan.periodeKegiatan']);
+        $sub = $misi->subKegiatan;
+        $periode = $sub?->periodeKegiatan;
+        $primaryItem = $misi->items->firstWhere('sub_kegiatan_id', $misi->sumber_anggaran_sub_kegiatan_id) ?? $misi->items->first();
+        if (!$sub || !$periode || !$primaryItem) {
+            return response()->json(['ok' => false, 'message' => 'Data tahapan atau periode anggaran tidak ditemukan.'], 422);
+        }
+
+        $misiDate = $misi->tanggal_misi->format('Y-m-d');
+        $claimedAlokasiIds = MisiLapangan::where('id', '!=', $misi->id)
+            ->whereNotNull('alokasi_transport_id')
+            ->pluck('alokasi_transport_id')
+            ->all();
+
+        $existingSlot = \App\Models\AlokasiTransport::where('penugasan_id', $primaryItem->penugasan_id)
+            ->where('user_id', $misi->user_id)
+            ->where('status_spj', '!=', 'Ditolak')
+            ->when(!empty($claimedAlokasiIds), fn ($q) => $q->whereNotIn('id', $claimedAlokasiIds))
+            ->orderByRaw('CASE WHEN DATE(tgl_tugas) = ? THEN 0 WHEN tgl_tugas IS NULL THEN 1 ELSE 2 END', [$misiDate])
+            ->orderBy('hari_ke')
+            ->first();
+
+        $conflict = \App\Models\AlokasiTransport::where('user_id', $misi->user_id)
+            ->whereDate('tgl_tugas', $misiDate)
+            ->where('status_spj', '!=', 'Ditolak')
+            ->when($existingSlot, fn ($q) => $q->where('id', '!=', $existingSlot->id))
+            ->exists();
+        if ($conflict) {
+            return response()->json(['ok' => false, 'message' => 'Petugas sudah memiliki alokasi transport pada tanggal tersebut.'], 422);
+        }
+
+        $terpakai = (float) \App\Models\AlokasiTransport::where('periode_kegiatan_id', $periode->id)
+            ->where('status_spj', '!=', 'Ditolak')
+            ->when($existingSlot, fn ($q) => $q->where('id', '!=', $existingSlot->id))
+            ->sum('nominal');
+        $pagu = (float) $periode->pagu_transport;
+        if ($pagu > 0 && ($terpakai + (float) $misi->nominal_transport) > $pagu) {
+            $sisa = max(0, $pagu - $terpakai);
+            return response()->json([
+                'ok' => false,
+                'message' => sprintf(
+                    'Melebihi pagu transport periode %s. Sisa pagu: Rp %s, dibutuhkan: Rp %s.',
+                    $periode->nama_periode,
+                    number_format($sisa, 0, ',', '.'),
+                    number_format((float) $misi->nominal_transport, 0, ',', '.')
+                ),
+            ], 422);
+        }
+
+        $firstDesa = \App\Models\Desa::where('kd_desa', $primaryItem->desa_iddesa)->first();
+
+        DB::transaction(function () use ($misi, $auth, $periode, $primaryItem, $firstDesa, $request, $existingSlot, $misiDate) {
+            if ($existingSlot) {
+                $existingSlot->update([
+                    'kecamatan_id' => $firstDesa?->id_kec ?? $existingSlot->kecamatan_id,
+                    'jenis_perjalanan' => 'dalam_kab',
+                    'asal_perjalanan' => \App\Services\MisiLapanganService::OFFICE_LABEL,
+                    'tujuan_terisi' => true,
+                    'tgl_tugas' => $misiDate,
+                    'nominal' => $misi->nominal_transport,
+                    'status_spj' => 'Disetujui',
+                    'catatan_spj' => 'Misi Lapangan #' . $misi->id,
+                ]);
+                $alokasi = $existingSlot;
+            } else {
+                $alokasi = \App\Models\AlokasiTransport::create([
+                    'penugasan_id' => $primaryItem->penugasan_id,
+                    'periode_kegiatan_id' => $periode->id,
+                    'user_id' => $misi->user_id,
+                    'kecamatan_id' => $firstDesa?->id_kec,
+                    'hari_ke' => 1,
+                    'jenis_perjalanan' => 'dalam_kab',
+                    'asal_perjalanan' => \App\Services\MisiLapanganService::OFFICE_LABEL,
+                    'tujuan_terisi' => true,
+                    'tgl_tugas' => $misiDate,
+                    'nominal' => $misi->nominal_transport,
+                    'status_spj' => 'Disetujui',
+                    'catatan_spj' => 'Misi Lapangan #' . $misi->id,
+                ]);
+            }
+
+            $misi->update([
+                'status' => 'Disetujui',
+                'approved_by' => $auth->id,
+                'approved_at' => now(),
+                'catatan_approval' => $request->input('catatan_approval'),
+                'alokasi_transport_id' => $alokasi->id,
+            ]);
+        });
+
+        return response()->json(['ok' => true, 'message' => 'Misi Lapangan disetujui.']);
+    }
+
+    public function rejectMisiLapangan(Request $request, MisiLapangan $misi): JsonResponse
+    {
+        $auth = $request->user();
+        if (!$auth->isAdmin()) {
+            $managedIds = $auth->managedTimKerjaIds();
+            if (!($auth->hasRole('katim') && in_array((int) $misi->approver_tim_kerja_id, $managedIds, true))) {
+                return response()->json(['ok' => false, 'message' => 'Anda tidak berwenang menolak misi ini.'], 403);
+            }
+        }
+        if ($misi->status === 'Ditolak') {
+            return response()->json(['ok' => false, 'message' => 'Misi Lapangan sudah berstatus Ditolak.'], 422);
+        }
+
+        DB::transaction(function () use ($misi, $auth, $request) {
+            if ($misi->alokasi_transport_id) {
+                $alokasi = \App\Models\AlokasiTransport::with('penugasan')->find($misi->alokasi_transport_id);
+                if ($alokasi && ($alokasi->penugasan?->jumlah_hari_transport ?? 0) > 0) {
+                    $alokasi->update([
+                        'status_spj' => 'Draft',
+                        'tgl_tugas' => null,
+                        'tujuan_terisi' => false,
+                        'catatan_spj' => null,
+                    ]);
+                } elseif ($alokasi) {
+                    $alokasi->delete();
+                }
+            }
+
+            $misi->update([
+                'status' => 'Ditolak',
+                'approved_by' => $auth->id,
+                'approved_at' => now(),
+                'catatan_approval' => $request->input('catatan_approval', 'Ditolak oleh Ketua Tim.'),
+                'alokasi_transport_id' => null,
+            ]);
+        });
+
+        return response()->json(['ok' => true, 'message' => 'Misi Lapangan ditolak.']);
     }
 
     public function calculateMisiLapangan(Request $request): JsonResponse
@@ -386,8 +558,9 @@ class ApiOptimaController extends Controller
             ->whereDate('tanggal', $data['tanggal'])
             ->first();
         $existingFotoCount = $existingPerjadin ? $existingPerjadin->fotos->count() : 0;
+        $effectiveFotoCount = !empty($uploadedFotos) ? count($uploadedFotos) : $existingFotoCount;
 
-        if ($data['status'] === 'Selesai' && ($existingFotoCount + count($uploadedFotos)) < 2) {
+        if ($data['status'] === 'Selesai' && $effectiveFotoCount < 2) {
             return response()->json(['message' => 'Laporan Perjadin Selesai wajib minimal 2 foto bukti.'], 422);
         }
 
@@ -412,6 +585,15 @@ class ApiOptimaController extends Controller
                     'status' => $data['status'],
                 ]);
                 $existingPerjadin->items()->delete();
+                if (!empty($uploadedFotos)) {
+                    foreach ($existingPerjadin->fotos as $oldFoto) {
+                        $oldPath = public_path($oldFoto->file_path);
+                        if (is_file($oldPath)) {
+                            @unlink($oldPath);
+                        }
+                    }
+                    $existingPerjadin->fotos()->delete();
+                }
                 $perjadin = $existingPerjadin;
             } else {
                 $perjadin = LaporanPerjadin::create([

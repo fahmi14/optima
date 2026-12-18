@@ -3,7 +3,33 @@
 @section('title', 'Misi Lapangan')
 
 @push('styles')
+<link rel="stylesheet" href="https://cdn.datatables.net/1.13.8/css/jquery.dataTables.min.css">
 <style>
+    .dataTables_wrapper .dataTables_length select,
+    .dataTables_wrapper .dataTables_filter input {
+        background-color: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 0.75rem;
+        padding: 0.35rem 0.75rem;
+        font-size: 0.75rem;
+        color: #334155;
+        outline: none;
+    }
+    .dataTables_wrapper .dataTables_length,
+    .dataTables_wrapper .dataTables_filter,
+    .dataTables_wrapper .dataTables_info,
+    .dataTables_wrapper .dataTables_paginate {
+        font-size: 0.75rem;
+        color: #64748b;
+        padding: 0.75rem 1rem;
+    }
+    .dataTables_wrapper .dataTables_paginate .paginate_button.current {
+        background: #0f766e !important;
+        color: #ffffff !important;
+        border: 1px solid #0f766e !important;
+        border-radius: 0.65rem;
+    }
+    table.dataTable.no-footer { border-bottom: 1px solid #f1f5f9; }
     .misi-ease {
         transition: all 0.32s cubic-bezier(0.22, 1, 0.36, 1);
     }
@@ -289,8 +315,8 @@
                 <h3 class="text-sm font-bold text-slate-800">Riwayat Pengajuan Misi Lapangan Saya</h3>
                 <span class="text-[11px] font-semibold text-slate-400">{{ $myMisis->count() }} pengajuan</span>
             </div>
-            <div class="overflow-x-auto">
-                <table class="w-full text-left border-collapse text-xs">
+            <div class="p-4 overflow-x-auto">
+                <table id="tbl-riwayat-misi" class="w-full text-left border-collapse text-xs">
                     <thead>
                         <tr class="bg-slate-50/80 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase">
                             <th class="py-3.5 px-5">Tanggal</th>
@@ -315,7 +341,12 @@
                                     @endforeach
                                 </td>
                                 <td class="py-3.5 px-5 text-[11px]">
-                                    <div class="font-semibold text-slate-700">{{ $m->pokItem?->uraian_rincian ?? '-' }}</div>
+                                    @php
+                                        $sumberLabel = $m->pokItem?->uraian_rincian
+                                            ?: ($m->subKegiatan?->pokTransportItem?->uraian_rincian
+                                            ?: ($m->subKegiatan?->nama ? 'Translok ' . $m->subKegiatan->nama : '-'));
+                                    @endphp
+                                    <div class="font-semibold text-slate-700">{{ $sumberLabel }}</div>
                                     <div class="text-slate-400">Ketua Tim: {{ $m->approverTimKerja?->ketua_tim ?: ($m->approverTimKerja?->nama ?? '-') }}</div>
                                 </td>
                                 <td class="py-3.5 px-5 text-right whitespace-nowrap">
@@ -364,8 +395,8 @@
             <h3 class="text-sm font-bold text-slate-800">Daftar Persetujuan Misi Lapangan</h3>
             <p class="text-[11px] text-slate-500 mt-0.5">Menampilkan pengajuan Misi Lapangan yang menggunakan anggaran tahapan Tim Kerja Anda.</p>
         </div>
-        <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse text-xs">
+        <div class="p-4 overflow-x-auto">
+            <table id="tbl-approval-misi" class="w-full text-left border-collapse text-xs">
                 <thead>
                     <tr class="bg-slate-50/80 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase">
                         <th class="py-3.5 px-5">Petugas &amp; Tanggal</th>
@@ -391,7 +422,12 @@
                                 @endforeach
                             </td>
                             <td class="py-3.5 px-5 text-[11px] text-slate-700 font-semibold">
-                                {{ $ap->pokItem?->uraian_rincian ?? '-' }}
+                                @php
+                                    $apSumberLabel = $ap->pokItem?->uraian_rincian
+                                        ?: ($ap->subKegiatan?->pokTransportItem?->uraian_rincian
+                                        ?: ($ap->subKegiatan?->nama ? 'Translok ' . $ap->subKegiatan->nama : '-'));
+                                @endphp
+                                {{ $apSumberLabel }}
                             </td>
                             <td class="py-3.5 px-5 text-right whitespace-nowrap">
                                 <div class="font-semibold">{{ number_format((float) $ap->total_jarak_km, 2, ',', '.') }} km</div>
@@ -628,5 +664,25 @@ function misiLapanganApp() {
         }
     };
 }
+</script>
+<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const dtLang = {
+        emptyTable: 'Belum ada data.',
+        search: 'Cari:',
+        lengthMenu: 'Tampilkan _MENU_',
+        info: 'Menampilkan _START_–_END_ dari _TOTAL_ data',
+        infoEmpty: '0 data',
+        paginate: { previous: '‹', next: '›' }
+    };
+    if (document.getElementById('tbl-riwayat-misi') && $('#tbl-riwayat-misi tbody tr td[colspan]').length === 0) {
+        $('#tbl-riwayat-misi').DataTable({ pageLength: 10, order: [[0, 'desc']], language: dtLang });
+    }
+    if (document.getElementById('tbl-approval-misi') && $('#tbl-approval-misi tbody tr td[colspan]').length === 0) {
+        $('#tbl-approval-misi').DataTable({ pageLength: 10, order: [[0, 'desc']], language: dtLang });
+    }
+});
 </script>
 @endpush

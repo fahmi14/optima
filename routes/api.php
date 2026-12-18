@@ -22,6 +22,8 @@ Route::prefix('v1')->group(function () {
         Route::post('/misi-lapangan', [ApiOptimaController::class, 'storeMisiLapangan']);
         Route::put('/misi-lapangan/{misi}', [ApiOptimaController::class, 'updateMisiLapangan']);
         Route::delete('/misi-lapangan/{misi}', [ApiOptimaController::class, 'destroyMisiLapangan']);
+        Route::post('/misi-lapangan/{misi}/approve', [ApiOptimaController::class, 'approveMisiLapangan']);
+        Route::post('/misi-lapangan/{misi}/reject', [ApiOptimaController::class, 'rejectMisiLapangan']);
     });
 
     // Mobile Sanctum API (lokal)

@@ -496,7 +496,7 @@
 
                     <a href="{{ route('kegiatan-saya.index') }}" class="flex items-center gap-3 px-3.5 py-2.5 text-xs font-semibold rounded-xl transition-all {{ request()->routeIs('kegiatan-saya.*') ? 'bg-slate-800 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
                         <i data-lucide="briefcase" class="w-4 h-4 {{ request()->routeIs('kegiatan-saya.*') ? 'text-white' : 'text-slate-400' }}"></i>
-                        <span>Kegiatan Saya</span>
+                        <span>Hasil Lapangan</span>
                     </a>
 
                     <a href="{{ route('kalender.index') }}" class="flex items-center gap-3 px-3.5 py-2.5 text-xs font-semibold rounded-xl transition-all {{ request()->routeIs('kalender.*') ? 'bg-slate-800 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">

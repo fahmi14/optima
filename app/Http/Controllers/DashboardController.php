@@ -251,12 +251,23 @@ class DashboardController extends Controller
 
     private function buildBebanData(Request $request, string $tipe): JsonResponse
     {
+        $auth = auth()->user();
+        $isKatimOnly = !$auth->isAdmin() && $auth->hasRole('katim');
+        $managedTimIds = $isKatimOnly ? $auth->managedTimKerjaIds() : [];
+
         $timKerjaId = $request->filled('tim_kerja_id') ? (int) $request->tim_kerja_id : null;
         $bulanFilter = $request->filled('bulan') ? Carbon::createFromFormat('Y-m', $request->bulan) : now();
 
         $users = User::with(['timKerja', 'kecamatan', 'penugasans.subKegiatan.periodeKegiatan'])
             ->where('tipe', $tipe)
             ->when($tipe === 'organik' && $timKerjaId, fn ($q) => $q->where('tim_kerja_id', $timKerjaId))
+            ->when($isKatimOnly, function ($q) use ($managedTimIds) {
+                $ids = !empty($managedTimIds) ? $managedTimIds : [0];
+                $q->where(function ($sub) use ($ids) {
+                    $sub->whereIn('tim_kerja_id', $ids)
+                        ->orWhereHas('penugasans.subKegiatan.periodeKegiatan.masterKegiatan', fn ($mq) => $mq->whereIn('tim_kerja_id', $ids));
+                });
+            })
             ->get();
 
         $rows = $users->map(function (User $u) use ($bulanFilter, $tipe) {
@@ -279,6 +290,104 @@ class DashboardController extends Controller
                 'status' => $w['status'],
             ];
         })->sortByDesc('total_jam')->values();
+
+        return DataTables::collection($rows)->toJson();
+    }
+
+    public function belumMisiData(Request $request): JsonResponse
+    {
+        $auth = auth()->user();
+        $isKatimOnly = !$auth->isAdmin() && $auth->hasRole('katim');
+        $managedTimIds = $isKatimOnly ? $auth->managedTimKerjaIds() : [];
+        $timKerjaId = $request->filled('tim_kerja_id') ? (int) $request->tim_kerja_id : null;
+
+        $penugasans = Penugasan::with([
+            'user.timKerja',
+            'subKegiatan.periodeKegiatan.masterKegiatan',
+        ])
+            ->where(function ($q) {
+                $q->where('jumlah_hari_transport', '>', 0)
+                    ->orWhereHas('alokasiTransports', fn ($aq) => $aq->where('status_spj', '!=', 'Ditolak'));
+            })
+            ->whereHas('user', function ($uq) use ($timKerjaId) {
+                $uq->where('tipe', 'organik')
+                    ->when($timKerjaId, fn ($tq) => $tq->where('tim_kerja_id', $timKerjaId));
+            })
+            ->when($isKatimOnly, function ($q) use ($managedTimIds) {
+                $ids = !empty($managedTimIds) ? $managedTimIds : [0];
+                $q->whereHas('subKegiatan.periodeKegiatan.masterKegiatan', fn ($mq) => $mq->whereIn('tim_kerja_id', $ids));
+            })
+            ->orderBy('user_id')
+            ->get();
+
+        $misiByUser = MisiLapangan::with('items:id,misi_lapangan_id,penugasan_id')
+            ->where('status', '!=', 'Ditolak')
+            ->whereIn('user_id', $penugasans->pluck('user_id')->unique()->values())
+            ->get()
+            ->groupBy('user_id');
+
+        $rows = $penugasans->filter(function (Penugasan $p) use ($misiByUser) {
+            $userMisis = $misiByUser->get($p->user_id, collect());
+            foreach ($userMisis as $m) {
+                if ((int) $m->sumber_anggaran_sub_kegiatan_id === (int) $p->sub_kegiatan_id) {
+                    return false;
+                }
+                if ($m->items->contains('penugasan_id', $p->id)) {
+                    return false;
+                }
+            }
+            return true;
+        })->map(function (Penugasan $p) {
+            return [
+                'user_id' => $p->user_id,
+                'user_name' => $p->user?->name ?? '-',
+                'tim_kerja' => $p->user?->timKerja?->nama ?? '-',
+                'kegiatan' => $p->subKegiatan?->periodeKegiatan?->masterKegiatan?->nama ?? '-',
+                'periode' => $p->subKegiatan?->periodeKegiatan?->nama_periode ?? '-',
+                'tahapan' => $p->subKegiatan?->nama ?? '-',
+                'jumlah_hari' => max(1, (int) $p->jumlah_hari_transport),
+            ];
+        })->values();
+
+        return DataTables::collection($rows)->toJson();
+    }
+
+    public function totalKmData(Request $request): JsonResponse
+    {
+        $auth = auth()->user();
+        $isKatimOnly = !$auth->isAdmin() && $auth->hasRole('katim');
+        $managedTimIds = $isKatimOnly ? $auth->managedTimKerjaIds() : [];
+        $timKerjaId = $request->filled('tim_kerja_id') ? (int) $request->tim_kerja_id : null;
+        $bulanFilter = $request->filled('bulan') ? Carbon::createFromFormat('Y-m', $request->bulan) : now();
+        $startOfMonth = $bulanFilter->copy()->startOfMonth()->toDateString();
+        $endOfMonth = $bulanFilter->copy()->endOfMonth()->toDateString();
+
+        $misis = MisiLapangan::with(['user.timKerja', 'user.kecamatan'])
+            ->where('status', '!=', 'Ditolak')
+            ->whereBetween('tanggal_misi', [$startOfMonth, $endOfMonth])
+            ->when($timKerjaId, fn ($q) => $q->where('approver_tim_kerja_id', $timKerjaId))
+            ->when($isKatimOnly, function ($q) use ($managedTimIds) {
+                $ids = !empty($managedTimIds) ? $managedTimIds : [0];
+                $q->whereIn('approver_tim_kerja_id', $ids);
+            })
+            ->get()
+            ->groupBy('user_id');
+
+        $rows = $misis->map(function ($group) {
+            $first = $group->first();
+            $u = $first->user;
+            return [
+                'user_id' => $first->user_id,
+                'nama' => $u?->name ?? '-',
+                'tipe' => ucfirst((string) ($u?->tipe ?? 'organik')),
+                'info_unit' => $u?->tipe === 'organik'
+                    ? ($u?->timKerja?->nama ?? '-')
+                    : ('Kec. ' . ($u?->kecamatan?->nama ?? '-')),
+                'jumlah_misi' => $group->count(),
+                'total_km' => round((float) $group->sum('total_jarak_km'), 2),
+                'total_jam' => round((float) $group->sum('total_waktu_jam'), 2),
+            ];
+        })->sortByDesc('total_km')->values();
 
         return DataTables::collection($rows)->toJson();
     }

@@ -50,9 +50,13 @@
             position: relative;
             border: 1px solid #cbd5e1;
         }
+        .photo-wrap {
+            text-align: center;
+        }
         .photo-wrap img {
-            width: 100%;
-            height: 190px;
+            width: auto;
+            max-width: 100%;
+            height: 215px;
             object-fit: cover;
             display: block;
         }
@@ -93,8 +97,9 @@
             if ($it->kecamatan_tujuan) $parts[] = 'Kec. ' . $it->kecamatan_tujuan;
             return implode(', ', $parts);
         })->filter()->unique()->implode('; ');
+        \Carbon\Carbon::setLocale('id');
         $tujuanText = $tujuanList ?: 'Kabupaten Wonosobo';
-        $jadwalText = $perjadin->tanggal->translatedFormat('d F Y');
+        $jadwalText = $perjadin->tanggal->locale('id')->translatedFormat('l, d F Y');
         $waktuMulai = $perjadin->waktu_berangkat ? $perjadin->waktu_berangkat->format('H.i') : '-';
         $waktuPulang = $perjadin->waktu_pulang ? $perjadin->waktu_pulang->format('H.i') : '-';
     @endphp
@@ -207,8 +212,15 @@
                                             <img src="{{ $imgSrc }}" alt="Foto Kegiatan">
                                         @endif
                                     </div>
+                                    @php
+                                        $itemFoto = $perjadin->items->firstWhere('id', $foto->laporan_perjadin_item_id);
+                                        $respondenFoto = $itemFoto?->pejabat_ditemui ?: ($perjadin->pejabat_dikunjungi ?: null);
+                                    @endphp
                                     <div class="photo-meta">
-                                        {{ $foto->taken_at?->translatedFormat('l, d F Y H:i') ?? $jadwalText }}
+                                        @if($respondenFoto)
+                                            <strong>Responden / Pejabat: {{ $respondenFoto }}</strong><br>
+                                        @endif
+                                        {{ $foto->taken_at?->locale('id')->translatedFormat('l, d F Y H:i') ?? $jadwalText }}
                                         @if($foto->lat && $foto->lng)
                                             <br>{{ $foto->lat }}, {{ $foto->lng }}
                                         @endif

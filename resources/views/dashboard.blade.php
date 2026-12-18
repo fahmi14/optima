@@ -55,6 +55,10 @@
 <div
     x-data="{
         bebanTab: 'organik',
+        belumMisiView: 'table',
+        bebanView: 'table',
+        honorView: 'table',
+        kmView: 'table',
         detailMitraModal: null,
         activeKegiatanGroup: null
     }"
@@ -143,47 +147,63 @@
         </div>
     </div>
 
-    <!-- CARD BARU: PEGAWAI ORGANIK BELUM INPUT TRANSLOK DI TUGAS SAYA -->
+    <!-- CARD: PEGAWAI ORGANIK BELUM MENGATUR TRANSLOK DI MISI LAPANGAN (YAJRA) -->
     <div class="bg-white border border-amber-200/80 rounded-3xl p-5 sm:p-6 shadow-2xs space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-3 border-b border-amber-100">
             <div>
                 <div class="flex items-center gap-2">
                     <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
-                    <h2 class="text-sm font-bold text-slate-800">Pegawai Organik Belum Input Translok di Tugas Saya</h2>
+                    <h2 class="text-sm font-bold text-slate-800">Pegawai Organik Belum Mengatur Translok di Misi Lapangan</h2>
                 </div>
                 <p class="text-[11px] text-slate-500 mt-0.5">
-                    Pegawai organik yang sudah dialokasikan translok namun belum melengkapi tanggal &amp; tujuan lapangan.
+                    Pegawai organik yang sudah dialokasikan translok namun belum mengajukan/mengatur Misi Lapangan.
                 </p>
             </div>
-            <span class="px-3 py-1 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200 self-start sm:self-auto">
-                {{ $organikBelumInputTranslok->count() }} Penugasan Menunggu Input
-            </span>
+            <div class="flex items-center gap-2 self-start sm:self-auto">
+                <div class="inline-flex items-center bg-slate-100/80 p-1 rounded-xl border border-slate-200/60">
+                    <button type="button" @click="belumMisiView = 'table'; window.adjustDt('belumMisi')" title="Tampilan Tabel"
+                        :class="belumMisiView === 'table' ? 'bg-white text-slate-800 shadow-2xs' : 'text-slate-400 hover:text-slate-700'"
+                        class="p-1.5 rounded-lg transition cursor-pointer">
+                        <i data-lucide="table-2" class="w-4 h-4"></i>
+                    </button>
+                    <button type="button" @click="belumMisiView = 'chart'; window.renderBarChart('belumMisi')" title="Tampilan Diagram"
+                        :class="belumMisiView === 'chart' ? 'bg-white text-slate-800 shadow-2xs' : 'text-slate-400 hover:text-slate-700'"
+                        class="p-1.5 rounded-lg transition cursor-pointer">
+                        <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
         </div>
 
-        @if($organikBelumInputTranslok->isNotEmpty())
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 max-h-64 overflow-y-auto pr-1">
-                @foreach($organikBelumInputTranslok as $item)
-                    <div class="p-3.5 rounded-2xl bg-amber-50/40 border border-amber-200/70 space-y-1.5">
-                        <div class="flex items-start justify-between gap-2">
-                            <div class="min-w-0">
-                                <p class="text-xs font-bold text-slate-800 truncate">{{ $item['user_name'] }}</p>
-                                <p class="text-[10px] text-slate-500 truncate">{{ $item['tim_kerja'] }}</p>
-                            </div>
-                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200 shrink-0">
-                                {{ $item['jumlah_hari'] }} Hari
-                            </span>
-                        </div>
-                        <p class="text-[11px] font-semibold text-slate-700 truncate">{{ $item['kegiatan'] }}</p>
-                        <p class="text-[10px] text-slate-500 truncate">Tahapan: {{ $item['tahapan'] }}</p>
-                    </div>
-                @endforeach
+        <div x-show="belumMisiView === 'table'" class="overflow-x-auto">
+            <table id="tbl-belum-misi" class="w-full text-left border-collapse text-xs">
+                <thead>
+                    <tr class="bg-slate-50/80 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                        <th class="py-3 px-3">Pegawai Organik</th>
+                        <th class="py-3 px-3">Tim Kerja</th>
+                        <th class="py-3 px-3">Kegiatan &amp; Tahapan</th>
+                        <th class="py-3 px-3 text-center">Kuota Translok</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100"></tbody>
+            </table>
+        </div>
+
+        <div x-show="belumMisiView === 'chart'" x-cloak class="space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span id="chart-info-belumMisi" class="text-[11px] font-semibold text-slate-500">Memuat data...</span>
+                <div class="flex items-center gap-1.5">
+                    <button type="button" onclick="window.toggleChartSort('belumMisi')" id="chart-sort-belumMisi" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-[11px] cursor-pointer">Urut: Terbanyak</button>
+                    <button type="button" onclick="window.pageChart('belumMisi', -1)" class="px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold text-[11px] cursor-pointer">&larr; Prev</button>
+                    <button type="button" onclick="window.pageChart('belumMisi', 1)" class="px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold text-[11px] cursor-pointer">Next &rarr;</button>
+                </div>
             </div>
-        @else
-            <div class="p-4 rounded-2xl bg-emerald-50/50 border border-emerald-100 text-xs text-emerald-800 flex items-center gap-2">
-                <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-600 shrink-0"></i>
-                <span>Semua pegawai organik yang teralokasi translok sudah melengkapi input di menu Tugas Saya.</span>
+            <div class="overflow-x-auto pb-2">
+                <div class="min-w-[680px] h-64">
+                    <canvas id="canvas-belumMisi"></canvas>
+                </div>
             </div>
-        @endif
+        </div>
     </div>
 
     <!-- TABBED CARD: BEBAN KERJA ORGANIK vs MITRA (YAJRA DATATABLES) -->
@@ -204,7 +224,7 @@
                 <div class="inline-flex items-center bg-slate-100/80 p-1 rounded-2xl border border-slate-200/60">
                     <button
                         type="button"
-                        @click="bebanTab = 'organik'; window.adjustBebanTable('organik')"
+                        @click="bebanTab = 'organik'; window.adjustBebanTable('organik'); if (bebanView === 'chart') window.renderBarChart('beban')"
                         :class="bebanTab === 'organik' ? 'bg-white text-slate-800 shadow-2xs' : 'text-slate-500 hover:text-slate-800'"
                         class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer"
                     >
@@ -212,11 +232,24 @@
                     </button>
                     <button
                         type="button"
-                        @click="bebanTab = 'mitra'; window.adjustBebanTable('mitra')"
+                        @click="bebanTab = 'mitra'; window.adjustBebanTable('mitra'); if (bebanView === 'chart') window.renderBarChart('beban')"
                         :class="bebanTab === 'mitra' ? 'bg-white text-slate-800 shadow-2xs' : 'text-slate-500 hover:text-slate-800'"
                         class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer"
                     >
                         Beban Mitra ({{ $mitraCount }})
+                    </button>
+                </div>
+
+                <div class="inline-flex items-center bg-slate-100/80 p-1 rounded-xl border border-slate-200/60">
+                    <button type="button" @click="bebanView = 'table'; window.adjustBebanTable(bebanTab)" title="Tampilan Tabel"
+                        :class="bebanView === 'table' ? 'bg-white text-slate-800 shadow-2xs' : 'text-slate-400 hover:text-slate-700'"
+                        class="p-1.5 rounded-lg transition cursor-pointer">
+                        <i data-lucide="table-2" class="w-4 h-4"></i>
+                    </button>
+                    <button type="button" @click="bebanView = 'chart'; window.renderBarChart('beban', bebanTab)" title="Tampilan Diagram"
+                        :class="bebanView === 'chart' ? 'bg-white text-slate-800 shadow-2xs' : 'text-slate-400 hover:text-slate-700'"
+                        class="p-1.5 rounded-lg transition cursor-pointer">
+                        <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
                     </button>
                 </div>
 
@@ -227,7 +260,7 @@
         </div>
 
         <!-- TAB 1: BEBAN ORGANIK -->
-        <div x-show="bebanTab === 'organik'" x-cloak class="overflow-x-auto">
+        <div x-show="bebanView === 'table' && bebanTab === 'organik'" x-cloak class="overflow-x-auto">
             <table id="tbl-beban-organik" class="w-full text-left border-collapse text-xs">
                 <thead>
                     <tr class="bg-slate-50/80 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
@@ -243,7 +276,7 @@
         </div>
 
         <!-- TAB 2: BEBAN MITRA -->
-        <div x-show="bebanTab === 'mitra'" x-cloak class="overflow-x-auto">
+        <div x-show="bebanView === 'table' && bebanTab === 'mitra'" x-cloak class="overflow-x-auto">
             <table id="tbl-beban-mitra" class="w-full text-left border-collapse text-xs">
                 <thead>
                     <tr class="bg-slate-50/80 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
@@ -256,6 +289,80 @@
                 </thead>
                 <tbody class="divide-y divide-slate-100"></tbody>
             </table>
+        </div>
+
+        <div x-show="bebanView === 'chart'" x-cloak class="space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span id="chart-info-beban" class="text-[11px] font-semibold text-slate-500">Memuat data...</span>
+                <div class="flex items-center gap-1.5">
+                    <button type="button" onclick="window.toggleChartSort('beban')" id="chart-sort-beban" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-[11px] cursor-pointer">Urut: Terbanyak</button>
+                    <button type="button" onclick="window.pageChart('beban', -1)" class="px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold text-[11px] cursor-pointer">&larr; Prev</button>
+                    <button type="button" onclick="window.pageChart('beban', 1)" class="px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold text-[11px] cursor-pointer">Next &rarr;</button>
+                </div>
+            </div>
+            <div class="overflow-x-auto pb-2">
+                <div class="min-w-[680px] h-64">
+                    <canvas id="canvas-beban"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- CARD MONITORING TOTAL KM PER PEGAWAI (YAJRA DATATABLES) -->
+    <div class="bg-white border border-slate-200/80 rounded-3xl p-5 sm:p-6 shadow-2xs space-y-4">
+        <div class="pb-3 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div>
+                <div class="flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full bg-indigo-500"></span>
+                    <h2 class="text-sm font-bold text-slate-800">Monitoring Total KM per Pegawai</h2>
+                </div>
+                <p class="text-[11px] text-slate-400 mt-0.5">
+                    Akumulasi jarak tempuh dan waktu Misi Lapangan bulan <strong>{{ $bulanFilter->translatedFormat('F Y') }}</strong>.
+                </p>
+            </div>
+            <div class="inline-flex items-center bg-slate-100/80 p-1 rounded-xl border border-slate-200/60 self-start sm:self-auto">
+                <button type="button" @click="kmView = 'table'; window.adjustDt('totalKm')" title="Tampilan Tabel"
+                    :class="kmView === 'table' ? 'bg-white text-slate-800 shadow-2xs' : 'text-slate-400 hover:text-slate-700'"
+                    class="p-1.5 rounded-lg transition cursor-pointer">
+                    <i data-lucide="table-2" class="w-4 h-4"></i>
+                </button>
+                <button type="button" @click="kmView = 'chart'; window.renderBarChart('totalKm')" title="Tampilan Diagram"
+                    :class="kmView === 'chart' ? 'bg-white text-slate-800 shadow-2xs' : 'text-slate-400 hover:text-slate-700'"
+                    class="p-1.5 rounded-lg transition cursor-pointer">
+                    <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+                </button>
+            </div>
+        </div>
+
+        <div x-show="kmView === 'table'" class="overflow-x-auto">
+            <table id="tbl-total-km" class="w-full text-left border-collapse text-xs">
+                <thead>
+                    <tr class="bg-slate-50/80 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                        <th class="py-3 px-3">Pegawai / Mitra</th>
+                        <th class="py-3 px-3">Unit / Domisili</th>
+                        <th class="py-3 px-3 text-center">Jumlah Misi</th>
+                        <th class="py-3 px-3 text-right">Total Jarak (km)</th>
+                        <th class="py-3 px-3 text-right">Total Waktu (jam)</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100"></tbody>
+            </table>
+        </div>
+
+        <div x-show="kmView === 'chart'" x-cloak class="space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span id="chart-info-totalKm" class="text-[11px] font-semibold text-slate-500">Memuat data...</span>
+                <div class="flex items-center gap-1.5">
+                    <button type="button" onclick="window.toggleChartSort('totalKm')" id="chart-sort-totalKm" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-[11px] cursor-pointer">Urut: Terbanyak</button>
+                    <button type="button" onclick="window.pageChart('totalKm', -1)" class="px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold text-[11px] cursor-pointer">&larr; Prev</button>
+                    <button type="button" onclick="window.pageChart('totalKm', 1)" class="px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold text-[11px] cursor-pointer">Next &rarr;</button>
+                </div>
+            </div>
+            <div class="overflow-x-auto pb-2">
+                <div class="min-w-[680px] h-64">
+                    <canvas id="canvas-totalKm"></canvas>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -514,6 +621,7 @@
 @push('scripts')
 <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
 <script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
     const dtLanguage = {
@@ -594,6 +702,192 @@ document.addEventListener('DOMContentLoaded', function () {
             `
         }
     ];
+
+    const dtBelumMisi = $('#tbl-belum-misi').DataTable({
+        processing: true,
+        serverSide: true,
+        ajax: {
+            url: @json(route('dashboard.belum_misi_data')),
+            data: (d) => Object.assign(d, filterParams)
+        },
+        pageLength: 10,
+        lengthMenu: [[10, 20, 50, 100], [10, 20, 50, 100]],
+        order: [[3, 'desc']],
+        language: dtLanguage,
+        columns: [
+            {
+                data: 'user_name',
+                name: 'user_name',
+                render: (data) => `<p class="font-bold text-slate-800">${escapeHtml(data)}</p>`
+            },
+            {
+                data: 'tim_kerja',
+                name: 'tim_kerja',
+                render: (data) => `<span class="text-slate-600">${escapeHtml(data)}</span>`
+            },
+            {
+                data: 'kegiatan',
+                name: 'kegiatan',
+                render: (data, type, row) => `
+                    <div>
+                        <p class="font-semibold text-slate-700">${escapeHtml(row.kegiatan)}</p>
+                        <p class="text-[11px] text-slate-400">${escapeHtml(row.periode)} &bull; ${escapeHtml(row.tahapan)}</p>
+                    </div>
+                `
+            },
+            {
+                data: 'jumlah_hari',
+                name: 'jumlah_hari',
+                className: 'text-center',
+                render: (data) => `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200">${Number(data)} Hari</span>`
+            }
+        ]
+    });
+
+    const dtTotalKm = $('#tbl-total-km').DataTable({
+        processing: true,
+        serverSide: true,
+        ajax: {
+            url: @json(route('dashboard.total_km_data')),
+            data: (d) => Object.assign(d, filterParams)
+        },
+        pageLength: 10,
+        lengthMenu: [[10, 20, 50, 100], [10, 20, 50, 100]],
+        order: [[3, 'desc']],
+        language: dtLanguage,
+        columns: [
+            {
+                data: 'nama',
+                name: 'nama',
+                render: (data, type, row) => `
+                    <div>
+                        <p class="font-bold text-slate-800">${escapeHtml(row.nama)}</p>
+                        <p class="text-[10px] text-slate-400">${escapeHtml(row.tipe)}</p>
+                    </div>
+                `
+            },
+            {
+                data: 'info_unit',
+                name: 'info_unit',
+                render: (data) => `<span class="text-slate-600">${escapeHtml(data)}</span>`
+            },
+            {
+                data: 'jumlah_misi',
+                name: 'jumlah_misi',
+                className: 'text-center font-semibold text-slate-700',
+                render: (data) => Number(data)
+            },
+            {
+                data: 'total_km',
+                name: 'total_km',
+                className: 'text-right font-bold text-indigo-700',
+                render: (data) => `${Number(data).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} km`
+            },
+            {
+                data: 'total_jam',
+                name: 'total_jam',
+                className: 'text-right font-semibold text-emerald-700',
+                render: (data) => `${Number(data).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} jam`
+            }
+        ]
+    });
+
+    window.adjustDt = function (key) {
+        setTimeout(() => {
+            if (key === 'belumMisi') dtBelumMisi.columns.adjust();
+            if (key === 'totalKm') dtTotalKm.columns.adjust();
+        }, 50);
+    };
+
+    const chartState = {
+        belumMisi: { page: 0, sort: 'desc', rows: [], instance: null },
+        beban: { page: 0, sort: 'desc', rows: [], instance: null, sub: 'organik' },
+        totalKm: { page: 0, sort: 'desc', rows: [], instance: null }
+    };
+
+    function drawPagedChart(key) {
+        const st = chartState[key];
+        const sorted = [...st.rows].sort((a, b) => st.sort === 'asc' ? a.val - b.val : b.val - a.val);
+        const total = sorted.length;
+        const maxPage = Math.max(0, Math.ceil(total / 10) - 1);
+        st.page = Math.max(0, Math.min(st.page, maxPage));
+        const slice = sorted.slice(st.page * 10, st.page * 10 + 10);
+
+        const infoEl = document.getElementById('chart-info-' + key);
+        if (infoEl) {
+            infoEl.textContent = total === 0 ? 'Tidak ada data' : `Menampilkan ${st.page * 10 + 1}–${st.page * 10 + slice.length} dari ${total} pegawai`;
+        }
+        const sortBtn = document.getElementById('chart-sort-' + key);
+        if (sortBtn) {
+            sortBtn.textContent = st.sort === 'asc' ? 'Urut: Terkecil' : 'Urut: Terbanyak';
+        }
+
+        const canvas = document.getElementById('canvas-' + key);
+        if (!canvas || typeof Chart === 'undefined') return;
+        if (st.instance) st.instance.destroy();
+
+        const unit = key === 'totalKm' ? 'km' : (key === 'beban' ? 'jam' : 'hari');
+        const color = key === 'totalKm' ? 'rgba(99, 102, 241, 0.75)' : (key === 'beban' ? 'rgba(16, 185, 129, 0.75)' : 'rgba(245, 158, 11, 0.75)');
+
+        st.instance = new Chart(canvas.getContext('2d'), {
+            type: 'bar',
+            data: {
+                labels: slice.map(r => r.label),
+                datasets: [{
+                    label: unit,
+                    data: slice.map(r => r.val),
+                    backgroundColor: color,
+                    borderRadius: 8,
+                    maxBarThickness: 36
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: {
+                    y: { beginAtZero: true, grid: { color: '#f1f5f9' }, ticks: { font: { size: 11 } } },
+                    x: { grid: { display: false }, ticks: { font: { size: 10 }, maxRotation: 25, minRotation: 0 } }
+                }
+            }
+        });
+    }
+
+    window.renderBarChart = function (key, subTab) {
+        let url = '';
+        if (key === 'belumMisi') url = @json(route('dashboard.belum_misi_data'));
+        if (key === 'totalKm') url = @json(route('dashboard.total_km_data'));
+        if (key === 'beban') {
+            const sub = subTab || chartState.beban.sub || 'organik';
+            chartState.beban.sub = sub;
+            url = sub === 'mitra' ? @json(route('dashboard.beban_mitra_data')) : @json(route('dashboard.beban_organik_data'));
+        }
+        $.getJSON(url, Object.assign({ start: 0, length: 500 }, filterParams), function (res) {
+            const raw = res.data || [];
+            if (key === 'belumMisi') {
+                const map = {};
+                raw.forEach(r => { map[r.user_name] = (map[r.user_name] || 0) + Number(r.jumlah_hari || 0); });
+                chartState[key].rows = Object.keys(map).map(k => ({ label: k, val: map[k] }));
+            } else if (key === 'beban') {
+                chartState[key].rows = raw.map(r => ({ label: r.nama, val: Number(r.total_jam || 0) }));
+            } else {
+                chartState[key].rows = raw.map(r => ({ label: r.nama, val: Number(r.total_km || 0) }));
+            }
+            chartState[key].page = 0;
+            setTimeout(() => drawPagedChart(key), 30);
+        });
+    };
+
+    window.toggleChartSort = function (key) {
+        chartState[key].sort = chartState[key].sort === 'desc' ? 'asc' : 'desc';
+        chartState[key].page = 0;
+        drawPagedChart(key);
+    };
+
+    window.pageChart = function (key, delta) {
+        chartState[key].page += delta;
+        drawPagedChart(key);
+    };
 
     const dtOrganik = $('#tbl-beban-organik').DataTable({
         processing: true,

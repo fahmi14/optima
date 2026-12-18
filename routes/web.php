@@ -67,6 +67,8 @@ Route::middleware('auth')->group(function () {
     Route::get('/dashboard/beban-organik-data', [DashboardController::class, 'bebanOrganikData'])->name('dashboard.beban_organik_data');
     Route::get('/dashboard/beban-mitra-data', [DashboardController::class, 'bebanMitraData'])->name('dashboard.beban_mitra_data');
     Route::get('/dashboard/alokasi-honor-data', [DashboardController::class, 'alokasiHonorData'])->name('dashboard.alokasi_honor_data');
+    Route::get('/dashboard/belum-misi-data', [DashboardController::class, 'belumMisiData'])->name('dashboard.belum_misi_data');
+    Route::get('/dashboard/total-km-data', [DashboardController::class, 'totalKmData'])->name('dashboard.total_km_data');
 
     // Kalender Pekerjaan
     Route::get('/kalender', [KalenderController::class, 'index'])->name('kalender.index');
