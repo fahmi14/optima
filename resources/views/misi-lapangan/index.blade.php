@@ -30,6 +30,8 @@
         border-radius: 0.65rem;
     }
     table.dataTable.no-footer { border-bottom: 1px solid #f1f5f9; }
+    table.dataTable thead th.text-center,
+    table.dataTable tbody td.text-center { text-align: center !important; }
     .misi-ease {
         transition: all 0.32s cubic-bezier(0.22, 1, 0.36, 1);
     }
