@@ -56,6 +56,7 @@ Route::post('/dispensasi/{token}', [SuratController::class, 'publicDispensasiSub
 Route::get('/bukti/{token}', [PlanningController::class, 'showPublicBukti'])->name('bukti.public');
 Route::get('/kipapp/bukti/{penugasan}', [PlanningController::class, 'showKipappBukti'])->name('kipapp.bukti');
 Route::get('/perjadin/pdf/{token}', [PerjadinController::class, 'publicPdf'])->name('perjadin.pdf.public');
+Route::get('/download-apk', [PengaturanController::class, 'downloadApk'])->name('aplikasi-android.download');
 
 // Authenticated Routes
 Route::middleware('auth')->group(function () {
@@ -64,6 +65,8 @@ Route::middleware('auth')->group(function () {
     // Dashboard Utama / Eksekutif
     Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
     Route::get('/kegiatan-saya', [DashboardController::class, 'kegiatanSaya'])->name('kegiatan-saya.index');
+    Route::get('/aplikasi-android', [PengaturanController::class, 'aplikasiAndroid'])->name('aplikasi-android.index');
+    Route::post('/aplikasi-android/upload', [PengaturanController::class, 'uploadApk'])->name('aplikasi-android.upload');
     Route::get('/dashboard/beban-organik-data', [DashboardController::class, 'bebanOrganikData'])->name('dashboard.beban_organik_data');
     Route::get('/dashboard/beban-mitra-data', [DashboardController::class, 'bebanMitraData'])->name('dashboard.beban_mitra_data');
     Route::get('/dashboard/alokasi-honor-data', [DashboardController::class, 'alokasiHonorData'])->name('dashboard.alokasi_honor_data');

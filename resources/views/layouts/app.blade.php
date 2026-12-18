@@ -508,6 +508,11 @@
                         <i data-lucide="compass" class="w-4 h-4 {{ request()->routeIs('misi-lapangan.*') ? 'text-white' : 'text-slate-400' }}"></i>
                         <span>Misi Lapangan</span>
                     </a>
+
+                    <a href="{{ route('aplikasi-android.index') }}" class="flex items-center gap-3 px-3.5 py-2.5 text-xs font-semibold rounded-xl transition-all {{ request()->routeIs('aplikasi-android.*') ? 'bg-slate-800 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
+                        <i data-lucide="smartphone" class="w-4 h-4 {{ request()->routeIs('aplikasi-android.*') ? 'text-white' : 'text-slate-400' }}"></i>
+                        <span>Aplikasi Android</span>
+                    </a>
                 </div>
             </div>
 

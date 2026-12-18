@@ -27,6 +27,24 @@ class ApiOptimaController extends Controller
         private readonly MisiLapanganService $misiService
     ) {}
 
+    public function appVersion(): JsonResponse
+    {
+        $versionCode = (int) \App\Models\Pengaturan::get('android_apk_version_code', 1);
+        $versionName = (string) \App\Models\Pengaturan::get('android_apk_version_name', '1.0.0');
+        $notes = (string) \App\Models\Pengaturan::get('android_apk_notes', '');
+        $apkRelPath = (string) \App\Models\Pengaturan::get('android_apk_path', '');
+        $hasApk = $apkRelPath !== '' && is_file(public_path($apkRelPath));
+
+        return response()->json([
+            'ok' => true,
+            'version_code' => $versionCode,
+            'version_name' => $versionName,
+            'notes' => $notes,
+            'has_apk' => $hasApk,
+            'download_url' => route('aplikasi-android.download'),
+        ]);
+    }
+
     /**
      * Ambil daftar tugas petugas + kecamatan + desa untuk cache offline Android
      */

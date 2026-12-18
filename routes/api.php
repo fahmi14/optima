@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
     // Android Perjadin / Planning API (origin/main)
+    Route::get('/app-version', [ApiOptimaController::class, 'appVersion']);
     Route::post('/login', [ApiAuthController::class, 'login']);
 
     Route::middleware('api.token')->group(function () {
