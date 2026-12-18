@@ -1,5 +1,9 @@
 <!DOCTYPE html>
+@if($isWord ?? false)
+<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">
+@else
 <html lang="id">
+@endif
 <head>
     <meta charset="UTF-8">
     <title>Laporan Perjalanan Dinas - {{ $perjadin->user?->name }}</title>
@@ -54,11 +58,11 @@
             text-align: center;
         }
         .photo-wrap img {
-            width: auto;
-            max-width: 100%;
-            height: 215px;
-            object-fit: cover;
+            width: 100%;
+            max-width: 245px;
+            height: auto;
             display: block;
+            margin: 0 auto;
         }
         .photo-meta {
             font-size: 8pt;
@@ -209,24 +213,15 @@
                                 <td class="photo-cell">
                                     <div class="photo-wrap">
                                         @if($imgSrc)
-                                            <img src="{{ $imgSrc }}" alt="Foto Kegiatan">
+                                            @if($isWord ?? false)
+                                                <img src="{{ $imgSrc }}" width="240" style="width: 240px; height: auto;" alt="Foto Kegiatan">
+                                            @else
+                                                <img src="{{ $imgSrc }}" alt="Foto Kegiatan">
+                                            @endif
                                         @endif
                                     </div>
-                                    @php
-                                        $itemFoto = $perjadin->items->firstWhere('id', $foto->laporan_perjadin_item_id);
-                                        $respondenFoto = $itemFoto?->pejabat_ditemui ?: ($perjadin->pejabat_dikunjungi ?: null);
-                                    @endphp
                                     <div class="photo-meta">
-                                        @if($respondenFoto)
-                                            <strong>Responden / Pejabat: {{ $respondenFoto }}</strong><br>
-                                        @endif
-                                        {{ $foto->taken_at?->locale('id')->translatedFormat('l, d F Y H:i') ?? $jadwalText }}
-                                        @if($foto->lat && $foto->lng)
-                                            <br>{{ $foto->lat }}, {{ $foto->lng }}
-                                        @endif
-                                        @if($foto->caption)
-                                            <br>{{ $foto->caption }}
-                                        @endif
+                                        {{ $foto->caption ?: 'Dokumentasi Kegiatan Lapangan' }}
                                     </div>
                                 </td>
                             @endforeach
@@ -241,7 +236,11 @@
     </table>
 
     <!-- HALAMAN 2: SURAT PERNYATAAN -->
-    <div class="page-break"></div>
+    @if($isWord ?? false)
+        <br clear="all" style="page-break-before: always;" />
+    @else
+        <div class="page-break"></div>
+    @endif
     <div class="title" style="margin-bottom: 24px;">SURAT PERNYATAAN</div>
 
     <p style="margin-bottom: 8px;">Yang bertanda tangan di bawah ini :</p>
@@ -278,7 +277,7 @@
         Menerangkan bahwa dalam rangka melaksanakan perjalanan dinas dalam kota di Kabupaten Wonosobo
         untuk melaksanakan tugas kedinasan sesuai Surat Tugas Nomor:
         <strong>{{ $perjadin->no_surat_tugas ?: 'B-..../33070/KP.200/' . $perjadin->tanggal->format('Y') }}</strong>
-        tanggal <strong>{{ $perjadin->tgl_surat_tugas ? $perjadin->tgl_surat_tugas->translatedFormat('d F Y') : $jadwalText }}</strong>,
+        tanggal <strong>{{ $perjadin->tgl_surat_tugas ? $perjadin->tgl_surat_tugas->locale('id')->translatedFormat('d F Y') : $jadwalText }}</strong>,
         saya benar-benar tidak menggunakan kendaraan dinas pada tanggal <strong>{{ $jadwalText }}</strong>.
     </p>
 

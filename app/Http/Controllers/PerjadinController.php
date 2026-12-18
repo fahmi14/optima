@@ -467,69 +467,10 @@ class PerjadinController extends Controller
         $tglStr = $perjadin->tanggal?->format('Y-m-d') ?? date('Y-m-d');
         $filename = "{$safeName} {$tglStr} Laporan_Perjadin.doc";
 
-        $rowsHtml = '';
-        foreach ($perjadin->items as $idx => $it) {
-            $lokasi = trim(($it->desa_tujuan ? 'Desa ' . $it->desa_tujuan . ', ' : '') . ($it->kecamatan_tujuan ? 'Kec. ' . $it->kecamatan_tujuan : '-'));
-            $rowsHtml .= '<tr>'
-                . '<td style="text-align:center;">' . ($idx + 1) . '</td>'
-                . '<td>' . e($it->nama_kegiatan ?: '-') . '</td>'
-                . '<td>' . e($lokasi) . '</td>'
-                . '<td>' . e($it->pejabat_ditemui ?: '-') . '</td>'
-                . '<td>' . e($it->rincian_kegiatan ?: '-') . '</td>'
-                . '<td style="text-align:center;">' . e($it->status ?: '-') . '</td>'
-                . '</tr>';
-        }
-
-        $fotosHtml = '';
-        if ($perjadin->fotos->isNotEmpty()) {
-            $fotosHtml .= '<h4 style="margin-top:18px;">Dokumentasi Foto Lapangan</h4><table style="width:100%; border-collapse:collapse;" border="1" cellpadding="6">';
-            foreach ($perjadin->fotos->chunk(2) as $pair) {
-                $fotosHtml .= '<tr>';
-                foreach ($pair as $foto) {
-                    $absPath = public_path($foto->file_path);
-                    $imgTag = '';
-                    if (is_file($absPath)) {
-                        $ext = strtolower(pathinfo($absPath, PATHINFO_EXTENSION) ?: 'jpeg');
-                        if ($ext === 'jpg') {
-                            $ext = 'jpeg';
-                        }
-                        $b64 = base64_encode((string) file_get_contents($absPath));
-                        $imgTag = '<img src="data:image/' . $ext . ';base64,' . $b64 . '" width="225" style="height:auto;" />';
-                    }
-                    $responden = $foto->item?->pejabat_ditemui ?: ($perjadin->pejabat_dikunjungi ?: '-');
-                    $fotosHtml .= '<td style="width:50%; text-align:center; vertical-align:top;">'
-                        . $imgTag
-                        . '<div style="margin-top:6px; font-size:10pt;"><strong>Responden / Pejabat Ditemui: ' . e($responden) . '</strong></div>'
-                        . ($foto->caption ? '<div style="font-size:9pt; color:#475569;">' . e($foto->caption) . '</div>' : '')
-                        . '</td>';
-                }
-                if ($pair->count() === 1) {
-                    $fotosHtml .= '<td style="width:50%;"></td>';
-                }
-                $fotosHtml .= '</tr>';
-            }
-            $fotosHtml .= '</table>';
-        }
-
-        $html = '<!DOCTYPE html><html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">'
-            . '<head><meta charset="utf-8"><title>Laporan Perjalanan Dinas</title>'
-            . '<style>body{font-family:Calibri,Arial,sans-serif;font-size:11pt;} table{border-collapse:collapse;width:100%;} th,td{border:1px solid #cbd5e1;padding:6px;vertical-align:top;font-size:10pt;} th{background:#f1f5f9;}</style>'
-            . '</head><body>'
-            . '<h3 style="text-align:center;margin-bottom:2px;">LAPORAN PERJALANAN DINAS / KUNJUNGAN LAPANGAN</h3>'
-            . '<p style="text-align:center;margin-top:0;color:#64748b;">BPS Kabupaten Wonosobo</p>'
-            . '<table style="margin-bottom:14px;">'
-            . '<tr><td style="width:28%;font-weight:bold;">Nama Petugas</td><td>' . e($perjadin->user?->name ?? '-') . '</td></tr>'
-            . '<tr><td style="font-weight:bold;">Tanggal Kunjungan</td><td>' . e($perjadin->tanggal?->locale('id')->translatedFormat('l, d F Y') ?? '-') . '</td></tr>'
-            . '<tr><td style="font-weight:bold;">Waktu Berangkat</td><td>' . e($perjadin->waktu_berangkat?->format('H:i') ?? '-') . '</td></tr>'
-            . '<tr><td style="font-weight:bold;">Waktu Pulang</td><td>' . e($perjadin->waktu_pulang?->format('H:i') ?? '-') . '</td></tr>'
-            . '<tr><td style="font-weight:bold;">Status</td><td>' . e($perjadin->status ?: 'Draft') . '</td></tr>'
-            . '</table>'
-            . '<h4>Rincian Kegiatan Lapangan</h4>'
-            . '<table><thead><tr><th>No</th><th>Kegiatan</th><th>Lokasi</th><th>Pejabat / Responden</th><th>Temuan / Rincian</th><th>Status</th></tr></thead><tbody>'
-            . $rowsHtml
-            . '</tbody></table>'
-            . $fotosHtml
-            . '</body></html>';
+        $html = view('perjadin.pdf', [
+            'perjadin' => $perjadin,
+            'isWord' => true,
+        ])->render();
 
         return response($html, 200, [
             'Content-Type' => 'application/msword; charset=UTF-8',
