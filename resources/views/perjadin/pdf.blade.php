@@ -65,10 +65,12 @@
             margin: 0 auto;
         }
         .photo-meta {
-            font-size: 8pt;
-            color: #334155;
-            margin-top: 4px;
-            text-align: right;
+            font-size: 9pt;
+            font-weight: bold;
+            color: #1e293b;
+            margin: 6px 0 2px 0;
+            text-align: center !important;
+            width: 100%;
         }
         .page-break {
             page-break-before: always;
@@ -210,8 +212,8 @@
                                     $absPath = public_path($foto->file_path);
                                     $imgSrc = file_exists($absPath) ? 'data:image/' . pathinfo($absPath, PATHINFO_EXTENSION) . ';base64,' . base64_encode(file_get_contents($absPath)) : '';
                                 @endphp
-                                <td class="photo-cell">
-                                    <div class="photo-wrap">
+                                <td class="photo-cell" align="center" style="text-align: center;">
+                                    <div class="photo-wrap" align="center" style="text-align: center;">
                                         @if($imgSrc)
                                             @if($isWord ?? false)
                                                 <img src="{{ $imgSrc }}" width="240" style="width: 240px; height: auto;" alt="Foto Kegiatan">
@@ -220,9 +222,9 @@
                                             @endif
                                         @endif
                                     </div>
-                                    <div class="photo-meta">
+                                    <p class="photo-meta" align="center" style="text-align: center; margin: 6px 0 2px 0;">
                                         {{ $foto->caption ?: 'Dokumentasi Kegiatan Lapangan' }}
-                                    </div>
+                                    </p>
                                 </td>
                             @endforeach
                             @if($pair->count() === 1)
