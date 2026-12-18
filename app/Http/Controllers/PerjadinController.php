@@ -9,6 +9,7 @@ use App\Models\LaporanPerjadin;
 use App\Models\LaporanPerjadinFoto;
 use App\Models\LaporanPerjadinItem;
 use App\Models\Penugasan;
+use Carbon\Carbon;
 use Dompdf\Dompdf;
 use Dompdf\Options;
 use Illuminate\Http\RedirectResponse;
@@ -436,10 +437,27 @@ class PerjadinController extends Controller
             ->with('success', 'Laporan Perjalanan Dinas berhasil dihapus.');
     }
 
+    private function meetsReportRequirements(LaporanPerjadin $perjadin): bool
+    {
+        if (!$perjadin->waktu_berangkat || !$perjadin->waktu_pulang) {
+            return false;
+        }
+        $minutes = $perjadin->waktu_berangkat->diffInMinutes($perjadin->waktu_pulang, false);
+        $fotoCount = $perjadin->relationLoaded('fotos')
+            ? $perjadin->fotos->count()
+            : $perjadin->fotos()->count();
+
+        return $minutes >= 300 && $fotoCount >= 2;
+    }
+
     public function exportWord(LaporanPerjadin $perjadin)
     {
         if ($perjadin->user_id !== auth()->id() && !auth()->user()->hasAnyRole(['admin', 'katim', 'keuangan', 'pimpinan'])) {
             abort(403);
+        }
+
+        if (!$this->meetsReportRequirements($perjadin)) {
+            abort(403, 'Laporan belum memenuhi syarat (minimal durasi 5 jam dan 2 foto bukti).');
         }
 
         Carbon::setLocale('id');
@@ -525,12 +543,20 @@ class PerjadinController extends Controller
             abort(403);
         }
 
+        if (!$this->meetsReportRequirements($perjadin)) {
+            abort(403, 'Laporan belum memenuhi syarat (minimal durasi 5 jam dan 2 foto bukti).');
+        }
+
         return $this->renderPdfResponse($perjadin);
     }
 
     public function publicPdf(string $token): Response
     {
         $perjadin = LaporanPerjadin::where('pdf_token', $token)->firstOrFail();
+
+        if (!$this->meetsReportRequirements($perjadin)) {
+            abort(403, 'Laporan belum memenuhi syarat (minimal durasi 5 jam dan 2 foto bukti).');
+        }
 
         return $this->renderPdfResponse($perjadin);
     }

@@ -65,6 +65,23 @@ class MisiLapangan extends Model
         return $this->belongsTo(SubKegiatan::class, 'sumber_anggaran_sub_kegiatan_id');
     }
 
+    public function formatSumberAnggaranLabel(): string
+    {
+        $pokUraian = trim((string) ($this->pokItem?->uraian_rincian ?: ($this->subKegiatan?->pokTransportItem?->uraian_rincian ?? '')));
+        $master = $this->subKegiatan?->periodeKegiatan?->masterKegiatan;
+        $kegNama = trim((string) ($master?->nama_lengkap ?: ($master?->nama ?? '')));
+        $tahapanNama = trim((string) ($this->subKegiatan?->nama ?? ''));
+        $kegLabel = $kegNama !== ''
+            ? ($tahapanNama !== '' ? "{$kegNama} ({$tahapanNama})" : $kegNama)
+            : $tahapanNama;
+
+        if ($pokUraian !== '' && $kegLabel !== '') {
+            return "{$pokUraian} — {$kegLabel}";
+        }
+
+        return $kegLabel !== '' ? $kegLabel : ($pokUraian !== '' ? $pokUraian : '-');
+    }
+
     public function approverTimKerja(): BelongsTo
     {
         return $this->belongsTo(TimKerja::class, 'approver_tim_kerja_id');

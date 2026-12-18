@@ -124,6 +124,8 @@ class ApiOptimaController extends Controller
         $misiLapangans = MisiLapangan::with([
             'items.penugasan.subKegiatan.periodeKegiatan.masterKegiatan',
             'pokItem:id,uraian_rincian',
+            'subKegiatan.pokTransportItem:id,uraian_rincian',
+            'subKegiatan.periodeKegiatan.masterKegiatan',
             'approverTimKerja:id,nama,ketua_tim',
         ])
             ->where('user_id', $user->id)
@@ -419,7 +421,7 @@ class ApiOptimaController extends Controller
             'sumber_anggaran_key' => ($m->sumber_anggaran_sub_kegiatan_id && $m->sumber_anggaran_pok_item_id)
                 ? "{$m->sumber_anggaran_sub_kegiatan_id}:{$m->sumber_anggaran_pok_item_id}"
                 : '',
-            'sumber_anggaran_label' => $m->pokItem?->uraian_rincian ?? '-',
+            'sumber_anggaran_label' => $m->formatSumberAnggaranLabel(),
             'approver_nama' => $m->approverTimKerja?->ketua_tim ?: ($m->approverTimKerja?->nama ?? '-'),
             'total_jarak_km' => (float) $m->total_jarak_km,
             'total_waktu_perjalanan_jam' => (float) $m->total_waktu_perjalanan_jam,

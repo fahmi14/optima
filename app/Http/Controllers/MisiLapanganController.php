@@ -49,6 +49,8 @@ class MisiLapanganController extends Controller
                 'user:id,name,nip,role',
                 'items.penugasan.subKegiatan.periodeKegiatan.masterKegiatan',
                 'pokItem',
+                'subKegiatan.pokTransportItem',
+                'subKegiatan.periodeKegiatan.masterKegiatan',
                 'approverTimKerja',
             ])->orderByRaw("CASE WHEN status = 'Menunggu Persetujuan' THEN 0 ELSE 1 END")
               ->orderByDesc('tanggal_misi')

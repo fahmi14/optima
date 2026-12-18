@@ -139,7 +139,15 @@
                         @php
                             $dateKey = $lp->tanggal?->format('Y-m-d');
                             $misisOnDate = $dateKey ? $misiByDate->get($dateKey, collect()) : collect();
-                            $isDone = strtolower((string) $lp->status) === 'selesai' || ($lp->items->isNotEmpty() && $lp->items->every(fn ($i) => strtolower((string) $i->status) === 'selesai'));
+                            $durasiMenit = ($lp->waktu_berangkat && $lp->waktu_pulang)
+                                ? max(0, $lp->waktu_berangkat->diffInMinutes($lp->waktu_pulang, false))
+                                : 0;
+                            $durasiJam = round($durasiMenit / 60, 2);
+                            $fotoCount = $lp->fotos->count();
+                            $kurangJam = $durasiMenit < 300;
+                            $kurangFoto = $fotoCount < 2;
+                            $memenuhiSyarat = !$kurangJam && !$kurangFoto;
+                            $isDone = $memenuhiSyarat && (strtolower((string) $lp->status) === 'selesai' || ($lp->items->isNotEmpty() && $lp->items->every(fn ($i) => strtolower((string) $i->status) === 'selesai')));
                             $pdfUrl = $lp->pdfUrl() ?: route('perjadin.pdf', $lp);
                             $tglIndo = $lp->tanggal?->locale('id')->translatedFormat('l, d F Y') ?? '-';
                         @endphp
@@ -149,6 +157,7 @@
                                 <div class="text-[11px] text-slate-500 mt-0.5">
                                     Berangkat: <strong>{{ $lp->waktu_berangkat?->format('H:i') ?? '-' }}</strong>
                                     &bull; Pulang: <strong>{{ $lp->waktu_pulang?->format('H:i') ?? '-' }}</strong>
+                                    &bull; <span class="{{ $kurangJam ? 'text-rose-600 font-bold' : 'text-emerald-700 font-semibold' }}">{{ number_format($durasiJam, 1, ',', '.') }} jam</span>
                                 </div>
                             </td>
                             <td class="py-3.5 px-4">
@@ -163,14 +172,26 @@
                                 </div>
                             </td>
                             <td class="py-3.5 px-4 text-center whitespace-nowrap">
-                                <span class="px-2.5 py-1 text-[11px] font-bold rounded-full bg-sky-50 text-sky-700 border border-sky-200">
-                                    {{ $lp->fotos->count() }} Foto
+                                <span class="px-2.5 py-1 text-[11px] font-bold rounded-full border {{ $kurangFoto ? 'bg-rose-50 text-rose-700 border-rose-200' : 'bg-sky-50 text-sky-700 border-sky-200' }}">
+                                    {{ $fotoCount }} Foto
                                 </span>
                             </td>
                             <td class="py-3.5 px-4 text-center whitespace-nowrap">
-                                <span class="px-2.5 py-1 text-[11px] font-bold rounded-full border {{ $isDone ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-700 border-amber-200' }}">
-                                    {{ $isDone ? 'Clear' : 'Draft' }}
-                                </span>
+                                @if(!$memenuhiSyarat)
+                                    @php
+                                        $alasan = collect([
+                                            $kurangJam ? '< 5 jam' : null,
+                                            $kurangFoto ? 'Foto < 2' : null,
+                                        ])->filter()->implode(', ');
+                                    @endphp
+                                    <span class="px-2.5 py-1 text-[11px] font-bold rounded-full border bg-rose-50 text-rose-700 border-rose-200" title="Belum memenuhi syarat ({{ $alasan }})">
+                                        Belum Syarat ({{ $alasan }})
+                                    </span>
+                                @else
+                                    <span class="px-2.5 py-1 text-[11px] font-bold rounded-full border {{ $isDone ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-700 border-amber-200' }}">
+                                        {{ $isDone ? 'Clear' : 'Draft' }}
+                                    </span>
+                                @endif
                             </td>
                             <td class="py-3.5 px-4 text-center whitespace-nowrap">
                                 <div class="inline-flex items-center justify-center gap-1.5">
@@ -178,20 +199,22 @@
                                         class="w-8 h-8 rounded-full bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200/80 inline-flex items-center justify-center transition">
                                         <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
                                     </a>
-                                    <a href="{{ $pdfUrl }}" target="_blank" title="Lihat PDF"
-                                        class="w-8 h-8 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200/80 inline-flex items-center justify-center transition">
-                                        <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
-                                    </a>
-                                    <a href="{{ route('perjadin.word', $lp) }}" title="Download Word"
-                                        class="w-8 h-8 rounded-full bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200/80 inline-flex items-center justify-center transition">
-                                        <i data-lucide="file-down" class="w-3.5 h-3.5"></i>
-                                    </a>
-                                    <button type="button" @click="copyLink({{ $lp->id }}, '{{ $pdfUrl }}')" :title="copiedId === {{ $lp->id }} ? 'Link Tersalin!' : 'Salin Link PDF'"
-                                        :class="copiedId === {{ $lp->id }} ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-slate-50 hover:bg-slate-100 text-slate-600 border-slate-200/80'"
-                                        class="w-8 h-8 rounded-full border inline-flex items-center justify-center transition cursor-pointer">
-                                        <i x-show="copiedId !== {{ $lp->id }}" data-lucide="copy" class="w-3.5 h-3.5"></i>
-                                        <i x-show="copiedId === {{ $lp->id }}" x-cloak data-lucide="check" class="w-3.5 h-3.5"></i>
-                                    </button>
+                                    @if($memenuhiSyarat)
+                                        <a href="{{ $pdfUrl }}" target="_blank" title="Lihat PDF"
+                                            class="w-8 h-8 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200/80 inline-flex items-center justify-center transition">
+                                            <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
+                                        </a>
+                                        <a href="{{ route('perjadin.word', $lp) }}" title="Download Word"
+                                            class="w-8 h-8 rounded-full bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200/80 inline-flex items-center justify-center transition">
+                                            <i data-lucide="file-down" class="w-3.5 h-3.5"></i>
+                                        </a>
+                                        <button type="button" @click="copyLink({{ $lp->id }}, '{{ $pdfUrl }}')" :title="copiedId === {{ $lp->id }} ? 'Link Tersalin!' : 'Salin Link PDF'"
+                                            :class="copiedId === {{ $lp->id }} ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-slate-50 hover:bg-slate-100 text-slate-600 border-slate-200/80'"
+                                            class="w-8 h-8 rounded-full border inline-flex items-center justify-center transition cursor-pointer">
+                                            <i x-show="copiedId !== {{ $lp->id }}" data-lucide="copy" class="w-3.5 h-3.5"></i>
+                                            <i x-show="copiedId === {{ $lp->id }}" x-cloak data-lucide="check" class="w-3.5 h-3.5"></i>
+                                        </button>
+                                    @endif
                                     <button type="button" @click="openDeleteModal({{ $lp->id }}, '{{ addslashes($tglIndo) }}')" title="Hapus Laporan"
                                         class="w-8 h-8 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200/80 inline-flex items-center justify-center transition cursor-pointer">
                                         <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>

@@ -343,13 +343,7 @@
                                     @endforeach
                                 </td>
                                 <td class="py-3.5 px-5 text-[11px]">
-                                    @php
-                                        $sumberLabel = $m->pokItem?->uraian_rincian
-                                            ?: ($m->subKegiatan?->pokTransportItem?->uraian_rincian
-                                            ?: ($m->subKegiatan?->nama ? 'Translok ' . $m->subKegiatan->nama : '-'));
-                                    @endphp
-                                    <div class="font-semibold text-slate-700">{{ $sumberLabel }}</div>
-                                    <div class="text-slate-400">Ketua Tim: {{ $m->approverTimKerja?->ketua_tim ?: ($m->approverTimKerja?->nama ?? '-') }}</div>
+                                    <div class="font-semibold text-slate-700">{{ $m->formatSumberAnggaranLabel() }}</div>
                                 </td>
                                 <td class="py-3.5 px-5 text-right whitespace-nowrap">
                                     <div class="font-semibold text-slate-800">{{ number_format((float) $m->total_jarak_km, 2, ',', '.') }} km</div>
@@ -424,12 +418,7 @@
                                 @endforeach
                             </td>
                             <td class="py-3.5 px-5 text-[11px] text-slate-700 font-semibold">
-                                @php
-                                    $apSumberLabel = $ap->pokItem?->uraian_rincian
-                                        ?: ($ap->subKegiatan?->pokTransportItem?->uraian_rincian
-                                        ?: ($ap->subKegiatan?->nama ? 'Translok ' . $ap->subKegiatan->nama : '-'));
-                                @endphp
-                                {{ $apSumberLabel }}
+                                {{ $ap->formatSumberAnggaranLabel() }}
                             </td>
                             <td class="py-3.5 px-5 text-right whitespace-nowrap">
                                 <div class="font-semibold">{{ number_format((float) $ap->total_jarak_km, 2, ',', '.') }} km</div>
