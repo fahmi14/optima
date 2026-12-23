@@ -7,6 +7,7 @@ use App\Http\Controllers\ChatController;
 use App\Http\Controllers\DaftarPekerjaanController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\HariLiburController;
+use App\Http\Controllers\InputSatuPintuController;
 use App\Http\Controllers\IntegrasiKintraController;
 use App\Http\Controllers\KalenderController;
 use App\Http\Controllers\KecamatanController;
@@ -178,6 +179,20 @@ Route::middleware('auth')->group(function () {
 
     // Kegiatan & Penugasan (Admin & Ketua Tim)
     Route::middleware('role:admin,katim')->group(function () {
+        // Input 1 Pintu (Panduan Terintegrasi)
+        Route::prefix('input-satu-pintu')->name('input-satu-pintu.')->group(function () {
+            Route::get('/', [InputSatuPintuController::class, 'index'])->name('index');
+            Route::post('/rencana-sync', [InputSatuPintuController::class, 'storeOrSyncRencana'])->name('rencana-sync');
+            Route::put('/master/{master}', [InputSatuPintuController::class, 'updateMaster'])->name('master.update');
+            Route::get('/periode/{periode}', [InputSatuPintuController::class, 'getPeriodeDetails'])->name('periode.show');
+            Route::post('/master/{master}/periode', [InputSatuPintuController::class, 'storeOrUpdatePeriode'])->name('periode.store');
+            Route::post('/periode/{periode}/sub', [InputSatuPintuController::class, 'storeSubKegiatan'])->name('sub.store');
+            Route::get('/template-excel', [InputSatuPintuController::class, 'downloadTemplate'])->name('template');
+            Route::post('/parse-spreadsheet', [InputSatuPintuController::class, 'parseSpreadsheet'])->name('parse-spreadsheet');
+            Route::get('/search-users', [InputSatuPintuController::class, 'searchUsers'])->name('search-users');
+            Route::post('/sub/{sub}/store-final', [InputSatuPintuController::class, 'storeFinal'])->name('store-final');
+        });
+
         Route::get('/rencana-kegiatan', [RencanaKegiatanController::class, 'index'])->name('rencana-kegiatan.index');
         Route::get('/rencana-kegiatan/data', [RencanaKegiatanController::class, 'data'])->name('rencana-kegiatan.data');
         Route::get('/rencana-kegiatan/export', [RencanaKegiatanController::class, 'exportExcel'])->name('rencana-kegiatan.export');

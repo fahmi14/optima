@@ -521,6 +521,10 @@
                 <p class="px-3 text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2.5">Kegiatan &amp; SPJ</p>
                 <div class="space-y-1">
                     @if(auth()->user()->hasAnyRole(['admin', 'katim']))
+                    <a href="{{ route('input-satu-pintu.index') }}" class="flex items-center gap-3 px-3.5 py-2.5 text-xs font-semibold rounded-xl transition-all {{ request()->routeIs('input-satu-pintu.*') ? 'bg-slate-800 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
+                        <i data-lucide="route" class="w-4 h-4 {{ request()->routeIs('input-satu-pintu.*') ? 'text-white' : 'text-slate-400' }}"></i>
+                        <span>Input 1 Pintu</span>
+                    </a>
                     <a href="{{ route('rencana-kegiatan.index') }}" class="flex items-center gap-3 px-3.5 py-2.5 text-xs font-semibold rounded-xl transition-all {{ request()->routeIs('rencana-kegiatan.*') ? 'bg-slate-800 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
                         <i data-lucide="calendar-range" class="w-4 h-4 {{ request()->routeIs('rencana-kegiatan.*') ? 'text-white' : 'text-slate-400' }}"></i>
                         <span>Rencana Kegiatan</span>
